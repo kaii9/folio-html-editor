@@ -60,6 +60,7 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
             "folio-slash-menu",
             "folio-table-editor",
             "folio-image-editor",
+            "folio-lightbox",
             "folio-keyboard-ime",
             "folio-find",
             "folio-reader",
@@ -303,6 +304,12 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
 
         case .requestEditAtPoint(let scrollY, let cx, let cy):
             document.activeMainWindowController?.enterVisualEditingAtPoint(scrollY: scrollY, clientX: cx, clientY: cy)
+
+        case .downloadImage(let src, let suggestedName):
+            handleDownloadImage(src: src, suggestedName: suggestedName)
+
+        case .openImageExternal(let src):
+            handleOpenImageExternal(src: src)
 
         case .unknown(let type):
             print("[FolioBridge] Unknown message type: \(type)")
@@ -707,6 +714,173 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
                 try? rawData.write(to: targetFile)
                 let relativePath = "assets/\(fileName)"
                 insertBlock("image", payload: relativePath)
+            }
+        }
+    }
+
+    private func handleOpenImageExternal(src: String) {
+        let trimmed = src.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.lowercased().hasPrefix("data:image/") {
+            let filename = ImageLinkDetector.suggestedFilename(for: trimmed)
+            let ext = (filename as NSString).pathExtension.isEmpty ? "png" : (filename as NSString).pathExtension
+            let tempDir = FileManager.default.temporaryDirectory
+            let tempURL = tempDir.appendingPathComponent(UUID().uuidString).appendingPathExtension(ext)
+
+            if let commaIndex = trimmed.firstIndex(of: ",") {
+                let base64String = String(trimmed[trimmed.index(after: commaIndex)...])
+                if let data = Data(base64Encoded: base64String, options: .ignoreUnknownCharacters) {
+                    do {
+                        try data.write(to: tempURL)
+                        NSWorkspace.shared.open(tempURL)
+                        return
+                    } catch {
+                        print("[FolioBridge] Failed to write temp image file: \(error)")
+                    }
+                }
+            }
+        } else {
+            openResolvedLink(href: trimmed)
+        }
+    }
+
+    private func handleDownloadImage(src: String, suggestedName: String) {
+        let trimmed = src.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+
+        let defaultFilename = ImageLinkDetector.suggestedFilename(for: trimmed, alt: suggestedName)
+
+        let panel = NSSavePanel()
+        panel.title = "保存图片"
+        panel.prompt = "保存图片"
+        panel.nameFieldStringValue = defaultFilename
+        panel.canCreateDirectories = true
+
+        let window = self.view.window
+
+        let performSave: (URL) -> Void = { [weak self] destinationURL in
+            guard let self = self else { return }
+
+            let lower = trimmed.lowercased()
+            if lower.hasPrefix("data:") {
+                guard let commaIndex = trimmed.firstIndex(of: ",") else {
+                    self.showDownloadError(message: "无效的 Data URI 图片数据")
+                    return
+                }
+                let base64String = String(trimmed[trimmed.index(after: commaIndex)...])
+                guard let data = Data(base64Encoded: base64String, options: .ignoreUnknownCharacters) else {
+                    self.showDownloadError(message: "无法解析图片的 Base64 数据")
+                    return
+                }
+                do {
+                    try data.write(to: destinationURL)
+                    self.showDownloadSuccess(destinationURL: destinationURL)
+                } catch {
+                    self.showDownloadError(message: "写入文件失败：\(error.localizedDescription)")
+                }
+            } else if lower.hasPrefix("http://") || lower.hasPrefix("https://") {
+                guard let url = URL(string: trimmed) else {
+                    self.showDownloadError(message: "无效的图片下载 URL")
+                    return
+                }
+                URLSession.shared.dataTask(with: url) { [weak self] data, response, error in
+                    DispatchQueue.main.async {
+                        guard let self = self else { return }
+                        if let error = error {
+                            self.showDownloadError(message: "下载失败：\(error.localizedDescription)")
+                            return
+                        }
+                        if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+                            self.showDownloadError(message: "服务器返回异常状态码：HTTP \(http.statusCode)")
+                            return
+                        }
+                        guard let data = data else {
+                            self.showDownloadError(message: "未能获取到图片数据")
+                            return
+                        }
+                        do {
+                            try data.write(to: destinationURL)
+                            self.showDownloadSuccess(destinationURL: destinationURL)
+                        } catch {
+                            self.showDownloadError(message: "保存文件失败：\(error.localizedDescription)")
+                        }
+                    }
+                }.resume()
+            } else {
+                let resolved = LinkResolver.resolve(href: trimmed, documentURL: self.document.fileURL)
+                switch resolved {
+                case .localFile(let localURL):
+                    if let baseDir = self.document.fileURL?.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL {
+                        let canonicalLocal = localURL.resolvingSymlinksInPath().standardizedFileURL
+                        let basePrefix = baseDir.path.hasSuffix("/") ? baseDir.path : baseDir.path + "/"
+                        guard canonicalLocal.path.hasPrefix(basePrefix) else {
+                            self.showDownloadError(message: "出于安全限制，不允许读取文档目录以外的文件")
+                            return
+                        }
+                    }
+                    do {
+                        if FileManager.default.fileExists(atPath: destinationURL.path) {
+                            try FileManager.default.removeItem(at: destinationURL)
+                        }
+                        try FileManager.default.copyItem(at: localURL, to: destinationURL)
+                        self.showDownloadSuccess(destinationURL: destinationURL)
+                    } catch {
+                        self.showDownloadError(message: "复制文件失败：\(error.localizedDescription)")
+                    }
+                default:
+                    self.showDownloadError(message: "无法定位本地图片源文件：\(trimmed)")
+                }
+            }
+        }
+
+        if let window = window {
+            panel.beginSheetModal(for: window) { response in
+                if response == .OK, let destinationURL = panel.url {
+                    performSave(destinationURL)
+                }
+            }
+        } else {
+            if panel.runModal() == .OK, let destinationURL = panel.url {
+                performSave(destinationURL)
+            }
+        }
+    }
+
+    private func showDownloadSuccess(destinationURL: URL) {
+        DispatchQueue.main.async { [weak self] in
+            let alert = NSAlert()
+            alert.alertStyle = .informational
+            alert.messageText = "图片已保存"
+            alert.informativeText = destinationURL.lastPathComponent
+            alert.addButton(withTitle: "在访达中显示")
+            alert.addButton(withTitle: "好")
+
+            let handler: (NSApplication.ModalResponse) -> Void = { response in
+                if response == .alertFirstButtonReturn {
+                    NSWorkspace.shared.activateFileViewerSelecting([destinationURL])
+                }
+            }
+
+            if let window = self?.view.window {
+                alert.beginSheetModal(for: window, completionHandler: handler)
+            } else {
+                let response = alert.runModal()
+                handler(response)
+            }
+        }
+    }
+
+    private func showDownloadError(message: String) {
+        DispatchQueue.main.async { [weak self] in
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = "保存图片失败"
+            alert.informativeText = message
+            alert.addButton(withTitle: "好")
+
+            if let window = self?.view.window {
+                alert.beginSheetModal(for: window, completionHandler: nil)
+            } else {
+                alert.runModal()
             }
         }
     }

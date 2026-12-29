@@ -7,6 +7,9 @@ public final class HTMLDocument: NSDocument {
     public var currentBodyHTML: String
     public var activeMainWindowController: MainWindowController?
     public var securityPolicy: DocumentSecurityPolicy = .trusted
+    public private(set) var securityReport: HTMLSecurityReport = HTMLSecurityReport(findings: [], externalDomains: [])
+    public private(set) var shouldPromptSecurityReview: Bool = false
+    public private(set) var contentSHA256ForSecurity: String = ""
     private var fileWatcher: FileWatcher?
     public private(set) var contentVersion: UInt64 = 0
 
@@ -29,6 +32,12 @@ public final class HTMLDocument: NSDocument {
                     self?.activeMainWindowController?.showExternalChangeBanner()
                 }
                 if !isRenamingFile && hasLoadedDiskContent {
+                    if shouldPromptSecurityReview {
+                        if let remembered = DocumentTrustStore.shared.decision(for: url, contentSHA256: contentSHA256ForSecurity) {
+                            securityPolicy = remembered
+                            shouldPromptSecurityReview = false
+                        }
+                    }
                     if recordedInitialSnapshotURLPath != url.standardizedFileURL.path {
                         let baseline = initialSessionHTML.isEmpty ? HTMLRoundTripper.recompose(model: model, newBodyInnerHTML: currentBodyHTML) : initialSessionHTML
                         recordedInitialSnapshotURLPath = url.standardizedFileURL.path
@@ -80,6 +89,7 @@ public final class HTMLDocument: NSDocument {
         }
 
         VersionSnapshotStore.shared.migrateSnapshots(from: oldURL, to: newURL)
+        DocumentTrustStore.shared.migrate(from: oldURL, to: newURL)
         isRenamingFile = true
         defer { isRenamingFile = false }
         recordedInitialSnapshotURLPath = newURL.standardizedFileURL.path
@@ -101,6 +111,7 @@ public final class HTMLDocument: NSDocument {
         self.currentBodyHTML = decomposed.bodyInnerHTML
         self.initialSessionHTML = blankHTML
         super.init()
+        evaluateSecurityForLoadedHTML(blankHTML, fileURL: nil)
     }
 
     public func loadTemplate(_ template: SummaryTemplate) {
@@ -156,6 +167,7 @@ public final class HTMLDocument: NSDocument {
         self.currentBodyHTML = decomposed.bodyInnerHTML
         self.initialSessionHTML = htmlString
         self.hasLoadedDiskContent = true
+        evaluateSecurityForLoadedHTML(htmlString, fileURL: self.fileURL)
         if let url = self.fileURL {
             self.recordedInitialSnapshotURLPath = url.standardizedFileURL.path
             VersionSnapshotStore.shared.saveSnapshotAsync(html: htmlString, for: url, kind: .initial)
@@ -212,6 +224,13 @@ public final class HTMLDocument: NSDocument {
 
         try super.write(to: url, ofType: typeName, for: saveOperation, originalContentsURL: absoluteOriginalContentsURL)
         let savedHTML = HTMLRoundTripper.recompose(model: model, newBodyInnerHTML: currentBodyHTML)
+        let newSHA = FileContentFingerprint(data: Data(savedHTML.utf8)).sha256Hex
+        let newReport = HTMLSecurityScanner.scan(html: savedHTML)
+        self.contentSHA256ForSecurity = newSHA
+        self.securityReport = newReport
+        if AppPreferences.shared.autoScanUnknownHTML && !newReport.isClean {
+            DocumentTrustStore.shared.save(policy: securityPolicy, for: url, contentSHA256: newSHA)
+        }
         let normalizedPath = url.standardizedFileURL.path
         let snapshotKind: VersionSnapshotKind = (recordedInitialSnapshotURLPath == nil) ? .initial : .autoSave
         recordedInitialSnapshotURLPath = normalizedPath
@@ -232,6 +251,49 @@ public final class HTMLDocument: NSDocument {
         updateChangeCount(.changeCleared)
         fileWatcher?.syncBaselineFromDisk()
         activeMainWindowController?.refreshAnnotations()
+        activeMainWindowController?.syncSecurityState(promptIfNeeded: true)
+    }
+
+    // MARK: - Security Policy & Evaluation
+
+    public func evaluateSecurityForLoadedHTML(_ htmlString: String, fileURL: URL?) {
+        let sha = FileContentFingerprint(data: Data(htmlString.utf8)).sha256Hex
+        self.contentSHA256ForSecurity = sha
+        let report = HTMLSecurityScanner.scan(html: htmlString)
+        self.securityReport = report
+
+        if !AppPreferences.shared.autoScanUnknownHTML {
+            self.securityPolicy = .trusted
+            self.shouldPromptSecurityReview = false
+        } else if report.isClean {
+            self.securityPolicy = .trusted
+            self.shouldPromptSecurityReview = false
+        } else if let url = fileURL, let remembered = DocumentTrustStore.shared.decision(for: url, contentSHA256: sha) {
+            self.securityPolicy = remembered
+            self.shouldPromptSecurityReview = false
+        } else {
+            self.securityPolicy = .isolated
+            self.shouldPromptSecurityReview = true
+        }
+    }
+
+    public func applySecurityPolicy(_ policy: DocumentSecurityPolicy, rememberForFile: Bool) {
+        let policyChanged = (self.securityPolicy != policy)
+        self.securityPolicy = policy
+        self.shouldPromptSecurityReview = false
+
+        if rememberForFile, let url = fileURL {
+            let sha: String
+            if !contentSHA256ForSecurity.isEmpty {
+                sha = contentSHA256ForSecurity
+            } else {
+                let fullHTML = currentFullHTMLSnapshot()
+                sha = FileContentFingerprint(data: Data(fullHTML.utf8)).sha256Hex
+            }
+            DocumentTrustStore.shared.save(policy: policy, for: url, contentSHA256: sha)
+        }
+
+        activeMainWindowController?.handleSecurityPolicyApplied(policy, needsReload: policyChanged)
     }
 
     public enum ContentUpdateOrigin {

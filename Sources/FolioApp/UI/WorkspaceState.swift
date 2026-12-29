@@ -49,6 +49,11 @@ public final class WorkspaceState: ObservableObject {
     @Published public var copyFeedbackToken: UUID? = nil
     @Published public var isMergeDropTarget: Bool = false
     @Published public var isHTMLDropTargeted: Bool = false
+    @Published public var securityPolicy: DocumentSecurityPolicy = .trusted
+    @Published public var securityReport: HTMLSecurityReport = HTMLSecurityReport(findings: [], externalDomains: [])
+
+    public var onSelectSecurityPolicy: ((DocumentSecurityPolicy, Bool) -> Void)?
+    public var onShowSecurityReport: (() -> Void)?
 
     public var onSelectLayoutMode: ((WorkspaceLayoutMode) -> Void)?
     public var onToggleVisualEditing: (() -> Void)?

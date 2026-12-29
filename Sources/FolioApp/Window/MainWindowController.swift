@@ -56,6 +56,8 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
     private var pendingSourceRefreshWorkItem: DispatchWorkItem?
     private var versionHistorySheetWindow: NSWindow?
     private var versionHistoryCloseObserver: NSObjectProtocol?
+    private var securityReviewSheetWindow: NSWindow?
+    private var hasPresentedInitialSecurityPrompt: Bool = false
 
     public init(document: HTMLDocument) {
         self.htmlDocument = document
@@ -116,6 +118,14 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
             historyWin.close()
             historyWin.contentViewController = nil
             versionHistorySheetWindow = nil
+        }
+        if let sheetWin = securityReviewSheetWindow {
+            if let parent = window, parent.sheets.contains(sheetWin) {
+                parent.endSheet(sheetWin)
+            }
+            sheetWin.orderOut(nil)
+            sheetWin.contentViewController = nil
+            securityReviewSheetWindow = nil
         }
         webEditorVC?.cleanup()
     }
@@ -260,6 +270,12 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         workspaceState.onOpenVersionHistory = { [weak self] in
             self?.showVersionHistorySheet()
         }
+        workspaceState.onSelectSecurityPolicy = { [weak self] policy, remember in
+            self?.htmlDocument?.applySecurityPolicy(policy, rememberForFile: remember)
+        }
+        workspaceState.onShowSecurityReport = { [weak self] in
+            self?.presentSecurityReviewSheet(isInitialPrompt: false)
+        }
         workspaceState.onRenameDocument = { [weak self] newName in
             guard let self = self, let doc = self.htmlDocument else { return nil }
             if doc.fileURL != nil {
@@ -383,6 +399,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         lastSyncedSourceVersion = htmlDocument.contentVersion
         syncDocumentStatus()
         refreshAnnotations()
+        syncSecurityState(promptIfNeeded: false)
     }
 
     public func syncDocumentStatus() {
@@ -1216,6 +1233,106 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
 
                 self.versionHistorySheetWindow = historyWindow
                 historyWindow.makeKeyAndOrderFront(nil)
+            }
+        }
+    }
+
+    // MARK: - Security State & Review Sheet
+
+    public override func showWindow(_ sender: Any?) {
+        super.showWindow(sender)
+        if !hasPresentedInitialSecurityPrompt, htmlDocument?.shouldPromptSecurityReview == true {
+            hasPresentedInitialSecurityPrompt = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
+                self?.presentSecurityReviewSheet(isInitialPrompt: true)
+            }
+        }
+    }
+
+    public func syncSecurityState(promptIfNeeded: Bool) {
+        guard let doc = htmlDocument else { return }
+        workspaceState.securityPolicy = doc.securityPolicy
+        workspaceState.securityReport = doc.securityReport
+        if promptIfNeeded && doc.shouldPromptSecurityReview {
+            presentSecurityReviewSheet(isInitialPrompt: true)
+        }
+    }
+
+    public func handleSecurityPolicyApplied(_ policy: DocumentSecurityPolicy, needsReload: Bool = true) {
+        workspaceState.securityPolicy = policy
+        if let doc = htmlDocument {
+            workspaceState.securityReport = doc.securityReport
+        }
+        if needsReload {
+            webEditorVC?.captureScrollY { [weak self] savedY in
+                self?.webEditorVC?.loadDocument(restoreScrollY: savedY)
+            }
+        }
+        workspaceState.statusText = "安全模式已切换：\(policy.title)"
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { [weak self] in
+            self?.syncDocumentStatus()
+        }
+    }
+
+    public func presentSecurityReviewSheet(isInitialPrompt: Bool) {
+        if securityReviewSheetWindow != nil { return }
+        guard let window = self.window, let doc = self.htmlDocument else { return }
+
+        let documentTitle = doc.displayName ?? "未命名"
+        let hasSavedFileURL = (doc.fileURL != nil)
+        let report = doc.securityReport
+        let currentPolicy = doc.securityPolicy
+
+        let sheetWindow = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 520, height: 320),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
+        sheetWindow.title = "安全检查 · \(documentTitle)"
+        sheetWindow.isReleasedWhenClosed = false
+
+        let closeSheet: () -> Void = { [weak self, weak sheetWindow] in
+            guard let self = self, let sheet = sheetWindow else { return }
+            if self.window?.sheets.contains(sheet) == true {
+                self.window?.endSheet(sheet)
+            }
+            sheet.orderOut(nil)
+            sheet.contentViewController = nil
+            if self.securityReviewSheetWindow === sheet {
+                self.securityReviewSheetWindow = nil
+            }
+        }
+
+        let sheetView = SecurityReviewSheetView(
+            documentTitle: documentTitle,
+            hasSavedFileURL: hasSavedFileURL,
+            report: report,
+            currentPolicy: currentPolicy,
+            isInitialPrompt: isInitialPrompt,
+            onChoosePolicy: { [weak self] chosenPolicy, remember in
+                self?.htmlDocument?.applySecurityPolicy(chosenPolicy, rememberForFile: remember)
+                closeSheet()
+            },
+            onDismiss: {
+                closeSheet()
+            }
+        )
+
+        let hostingVC = NSHostingController(rootView: sheetView)
+        sheetWindow.contentViewController = hostingVC
+        let fittingSize = hostingVC.view.fittingSize
+        if fittingSize.width > 0 && fittingSize.height > 0 {
+            sheetWindow.setContentSize(NSSize(width: max(520, fittingSize.width), height: fittingSize.height))
+        }
+        self.securityReviewSheetWindow = sheetWindow
+
+        window.beginSheet(sheetWindow) { [weak self, weak sheetWindow] _ in
+            guard let sheet = sheetWindow else { return }
+            sheet.orderOut(nil)
+            sheet.contentViewController = nil
+            if self?.securityReviewSheetWindow === sheet {
+                self?.securityReviewSheetWindow = nil
             }
         }
     }

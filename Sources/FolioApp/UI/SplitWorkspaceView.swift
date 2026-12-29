@@ -13,6 +13,7 @@ public struct SplitWorkspaceView: View {
     @State private var dragStartRatio: Double? = nil
     @State private var isHoveringDivider: Bool = false
     @State private var isCursorPushed: Bool = false
+    @State private var isSecurityPopoverPresented: Bool = false
 
     public init(
         state: WorkspaceState,
@@ -28,6 +29,20 @@ public struct SplitWorkspaceView: View {
 
     private var isDragging: Bool {
         dragStartRatio != nil
+    }
+
+    private var securityShieldColor: Color {
+        if state.securityReport.isClean {
+            return Color.secondary
+        }
+        switch state.securityPolicy {
+        case .isolated:
+            return Color.orange
+        case .scriptsOnly:
+            return Color.accentColor
+        case .trusted:
+            return Color.green
+        }
     }
 
     public var body: some View {
@@ -228,6 +243,37 @@ public struct SplitWorkspaceView: View {
                 .buttonStyle(.plain)
                 .help(state.isVisualEditing ? "退出可视化编辑回到只读阅读 (⌘E)" : "进入可视化编辑修改正文 (⌘E)")
                 .accessibilityLabel(state.isVisualEditing ? "完成编辑" : "编辑正文")
+
+                FolioHairline(.vertical)
+                    .frame(height: 14)
+
+                Button {
+                    isSecurityPopoverPresented.toggle()
+                } label: {
+                    Image(systemName: state.securityPolicy.symbolName)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(securityShieldColor)
+                        .frame(width: 24, height: 22)
+                }
+                .buttonStyle(FolioInteractiveButtonStyle(isSelected: isSecurityPopoverPresented, horizontalPadding: 4, verticalPadding: 3))
+                .focusEffectDisabled()
+                .popover(isPresented: $isSecurityPopoverPresented, arrowEdge: .bottom) {
+                    SecurityStatusPopoverView(
+                        currentPolicy: state.securityPolicy,
+                        report: state.securityReport,
+                        hasSavedFileURL: webVC.document?.fileURL != nil,
+                        onSelectPolicy: { policy, remember in
+                            isSecurityPopoverPresented = false
+                            state.onSelectSecurityPolicy?(policy, remember)
+                        },
+                        onOpenReport: {
+                            isSecurityPopoverPresented = false
+                            state.onShowSecurityReport?()
+                        }
+                    )
+                }
+                .help("安全模式：\(state.securityPolicy.title)（点击切换或查看扫描报告）")
+                .accessibilityLabel("安全模式")
 
                 FolioHairline(.vertical)
                     .frame(height: 14)

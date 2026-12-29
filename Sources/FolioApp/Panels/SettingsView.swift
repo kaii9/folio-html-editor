@@ -8,6 +8,8 @@ public struct SettingsView: View {
     @State private var sourceFontSize: Double = AppPreferences.shared.sourceFontSize
     @State private var autoWrapLines: Bool = AppPreferences.shared.autoWrapLines
     @State private var autoBackup: Bool = AppPreferences.shared.autoBackup
+    @State private var autoScanUnknownHTML: Bool = AppPreferences.shared.autoScanUnknownHTML
+    @State private var trustedDocumentCount: Int = DocumentTrustStore.shared.count()
 
     public init() {}
 
@@ -68,8 +70,33 @@ public struct SettingsView: View {
                         AppPreferences.shared.autoBackup = newValue
                     }
             }
+
+            Section("安全与隔离") {
+                Toggle("打开陌生 HTML 时自动安全检查并在发现风险时弹窗", isOn: $autoScanUnknownHTML)
+                    .onChange(of: autoScanUnknownHTML) { _, newValue in
+                        AppPreferences.shared.autoScanUnknownHTML = newValue
+                    }
+
+                Text("关闭后将以信任模式打开文件；原生应用桥接始终受独立沙箱保护。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                HStack {
+                    Text("已记住的文件安全决策：\(trustedDocumentCount) 条")
+                    Spacer()
+                    Button("清除记录") {
+                        DocumentTrustStore.shared.clearAll()
+                        trustedDocumentCount = 0
+                    }
+                    .disabled(trustedDocumentCount == 0)
+                }
+            }
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: 400)
+        .frame(minWidth: 460, minHeight: 400)
+        .onAppear {
+            autoScanUnknownHTML = AppPreferences.shared.autoScanUnknownHTML
+            trustedDocumentCount = DocumentTrustStore.shared.count()
+        }
     }
 }

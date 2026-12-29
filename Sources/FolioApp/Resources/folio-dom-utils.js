@@ -18,10 +18,39 @@
     return meta && meta.getAttribute("content") === "edit";
   }
 
+  // Check if target is non-editable (chrome, form control, or not contenteditable in edit mode)
+  function isNonEditableTarget(node) {
+    if (!node) return true;
+    let el = node.nodeType === Node.TEXT_NODE ? node.parentElement : node;
+    if (!el) return true;
+
+    if ((el.matches && el.matches("[data-folio-chrome-id]")) || (el.closest && el.closest("[data-folio-chrome-id]"))) {
+      return true;
+    }
+
+    const tag = el.tagName ? el.tagName.toUpperCase() : "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || tag === "BUTTON") {
+      return true;
+    }
+    if (el.closest && el.closest("input, textarea, select, button")) {
+      return true;
+    }
+
+    if (isEditMode() && !el.isContentEditable) {
+      return true;
+    }
+
+    return false;
+  }
+
   // Find nearest editable content block per Section 4.3
   function findClosestBlock(node) {
     if (!node) return null;
     let el = node.nodeType === Node.TEXT_NODE ? node.parentElement : node;
+
+    if (isNonEditableTarget(el)) {
+      return null;
+    }
 
     while (el && el !== document.body && el !== document.documentElement) {
       const tag = el.tagName ? el.tagName.toUpperCase() : "";
@@ -148,6 +177,23 @@
 
     const clone = document.body.cloneNode(true);
 
+    // Restore pristine chrome if captured
+    if (window.__folioPristineChrome instanceof Map) {
+      const chromeNodes = Array.from(clone.querySelectorAll("[data-folio-chrome-id]")).reverse();
+      chromeNodes.forEach((el) => {
+        const id = el.getAttribute("data-folio-chrome-id");
+        if (id && window.__folioPristineChrome.has(id)) {
+          const tpl = document.createElement("template");
+          tpl.innerHTML = window.__folioPristineChrome.get(id);
+          el.replaceWith(tpl.content);
+        }
+      });
+    }
+
+    // Remove any residual internal scripts
+    const internalScripts = clone.querySelectorAll('script[data-folio-internal="true"]');
+    internalScripts.forEach((s) => s.remove());
+
     // 1. Synchronize live checkbox .checked state to the HTML 'checked' attribute
     const origCheckboxes = document.body.querySelectorAll('input[type="checkbox"]');
     const cloneCheckboxes = clone.querySelectorAll('input[type="checkbox"]');
@@ -193,6 +239,7 @@
 
   window.__folioInternal.utils = {
     isEditMode: isEditMode,
+    isNonEditableTarget: isNonEditableTarget,
     findClosestBlock: findClosestBlock,
     calculateWordCount: calculateWordCount,
     extractBreadcrumb: extractBreadcrumb,

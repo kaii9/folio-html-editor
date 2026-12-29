@@ -188,13 +188,19 @@ public enum HTMLRoundTripper {
             cleaned = uiRegex.stringByReplacingMatches(in: cleaned, range: NSRange(cleaned.startIndex..., in: cleaned), withTemplate: "")
         }
 
-        // 2. Remove data-folio-* attributes (e.g. data-folio-ce, data-folio-id, data-folio-had-ce, etc.)
+        // 2. Remove internal scripts (e.g. capture script)
+        let internalScriptPattern = "(?i)<script\\b[^>]*\\bdata-folio-internal=[\"']true[\"'][^>]*>[\\s\\S]*?<\\/script\\s*>"
+        if let scriptRegex = try? NSRegularExpression(pattern: internalScriptPattern) {
+            cleaned = scriptRegex.stringByReplacingMatches(in: cleaned, range: NSRange(cleaned.startIndex..., in: cleaned), withTemplate: "")
+        }
+
+        // 3. Remove data-folio-* attributes (e.g. data-folio-ce, data-folio-id, data-folio-had-ce, etc.)
         let dataFolioPattern = "\\s+data-folio-[a-zA-Z0-9_-]+(?:=(?:\"[^\"]*\"|'[^']*'|[^\\s>]*))?"
         if let dataRegex = try? NSRegularExpression(pattern: dataFolioPattern) {
             cleaned = dataRegex.stringByReplacingMatches(in: cleaned, range: NSRange(cleaned.startIndex..., in: cleaned), withTemplate: "")
         }
 
-        // 3. Remove contenteditable attributes
+        // 4. Remove contenteditable attributes
         let cePattern = "\\s+contenteditable(?:=(?:\"[^\"]*\"|'[^']*'|[^\\s>]*))?"
         if let ceRegex = try? NSRegularExpression(pattern: cePattern) {
             cleaned = ceRegex.stringByReplacingMatches(in: cleaned, range: NSRange(cleaned.startIndex..., in: cleaned), withTemplate: "")
@@ -263,6 +269,69 @@ public enum HTMLRoundTripper {
                        model.trailing
 
         return (fullHTML, scriptMap)
+    }
+
+    private static let chromeCaptureScript = """
+    <script data-folio-internal="true">(function(){try{var map=new Map();var idx=0;var nodes=document.querySelectorAll("aside, nav, [popover], #resume-toast, header");for(var i=0;i<nodes.length;i++){var el=nodes[i];if(el.hasAttribute("data-folio-chrome-id")||(el.closest&&el.closest("[data-folio-chrome-id]"))){continue;}var tag=el.tagName?el.tagName.toUpperCase():"";if(tag==="HEADER"){if(el.closest&&el.closest("main, article"))continue;if(!el.querySelector("button, input, select, nav"))continue;}else if(tag==="ASIDE"||tag==="NAV"){var insideMain=el.closest?el.closest("main, article"):null;if(insideMain){var parentAside=el.closest?el.closest("aside"):null;if(!parentAside||insideMain.contains(parentAside))continue;}}var cid="c"+idx;idx++;map.set(cid,el.outerHTML);el.setAttribute("data-folio-chrome-id",cid);}window.__folioPristineChrome=map;}catch(e){}if(document.currentScript){document.currentScript.remove();}})();</script>
+    """
+
+    /// 构建保留页面脚本运行的交互式编辑 HTML：
+    /// - 注入 `<meta name="folio-mode" content="edit">`
+    /// - 不冻结 `<head>` 与 `<body>` 内的原 `<script>`，使目录、搜索、筛选、折叠等交互在编辑模式下继续工作
+    /// - 在 `<body>` 首个原 `<script>` 之前（或 `<body>` 末尾）注入自清理快照脚本（`data-folio-internal="true"`），
+    ///   在页面脚本执行前抓取侧栏/顶栏等非正文 chrome 的原始 `outerHTML` 存入 `window.__folioPristineChrome`
+    public static func buildInteractiveEditableHTML(from model: HTMLDocumentModel) -> String {
+        let captureScript = chromeCaptureScript
+
+        var interactiveBody = model.bodyInnerHTML
+        let scriptPattern = "(?i)<script\\b"
+        if let regex = try? NSRegularExpression(pattern: scriptPattern),
+           let match = regex.firstMatch(in: interactiveBody, range: NSRange(interactiveBody.startIndex..., in: interactiveBody)),
+           let range = Range(match.range, in: interactiveBody) {
+            interactiveBody.insert(contentsOf: captureScript, at: range.lowerBound)
+        } else {
+            interactiveBody.append(captureScript)
+        }
+
+        if model.isFragment {
+            let wrapped = """
+            <!DOCTYPE html>
+            <html>
+            <head>
+              <meta charset="utf-8">
+              <meta name="viewport" content="width=device-width, initial-scale=1.0">
+              <meta name="folio-mode" content="edit">
+              <style>
+                body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.6; padding: 2rem; color: #1d1d1f; background: #ffffff; }
+                @media (prefers-color-scheme: dark) { body { color: #f5f5f7; background: #1c1c1e; } }
+              </style>
+            </head>
+            <body data-folio-fragment="true">
+            \(interactiveBody)
+            </body>
+            </html>
+            """
+            return wrapped
+        }
+
+        var editableHead = model.headSection
+        if !editableHead.isEmpty {
+            let headOpenPattern = "(?i)<head(\\s[^>]*)?>"
+            if let headRegex = try? NSRegularExpression(pattern: headOpenPattern),
+               let match = headRegex.firstMatch(in: editableHead, range: NSRange(editableHead.startIndex..., in: editableHead)),
+               let range = Range(match.range, in: editableHead) {
+                editableHead.insert(contentsOf: "\n  <meta name=\"folio-mode\" content=\"edit\">", at: range.upperBound)
+            }
+        }
+
+        return model.preamble +
+               model.htmlOpenTag +
+               model.betweenHtmlAndHead +
+               editableHead +
+               model.betweenHeadAndBody +
+               model.bodyOpenTag +
+               interactiveBody +
+               model.trailing
     }
 
     /// Recomposes an updated body inner HTML with the original document shell.

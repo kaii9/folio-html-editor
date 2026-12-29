@@ -8,16 +8,42 @@
 
   let isComposing = false;
 
+  function isEditableEventTarget(e) {
+    if (!e || !e.target) return false;
+    let el = e.target.nodeType === Node.TEXT_NODE ? e.target.parentElement : e.target;
+    if (!el || el.nodeType !== Node.ELEMENT_NODE) return false;
+
+    const tag = el.tagName ? el.tagName.toUpperCase() : "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+      return false;
+    }
+    if (el.closest && el.closest("input, textarea, select")) {
+      return false;
+    }
+
+    if (!el.isContentEditable) {
+      return false;
+    }
+
+    if (el.closest && el.closest("[data-folio-chrome-id]")) {
+      return false;
+    }
+
+    return true;
+  }
+
   function initKeyboardAndIME() {
     const utils = window.__folioInternal.utils;
 
     // 1. IME Tracking
-    document.addEventListener("compositionstart", () => {
+    document.addEventListener("compositionstart", (e) => {
+      if (!isEditableEventTarget(e)) return;
       isComposing = true;
     });
 
-    document.addEventListener("compositionend", () => {
+    document.addEventListener("compositionend", (e) => {
       isComposing = false;
+      if (!isEditableEventTarget(e)) return;
       utils.postToSwift({
         type: "contentChanged",
         bodyHTML: utils.getCleanBodyHTML(),
@@ -41,6 +67,7 @@
 
   function handleKeyDown(e) {
     if (!window.__folioInternal.utils.isEditMode()) return;
+    if (!isEditableEventTarget(e)) return;
 
     // Intercept ⌘Z / ⇧⌘Z for native macOS UndoManager
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
@@ -230,6 +257,7 @@
   function handlePaste(e) {
     const utils = window.__folioInternal.utils;
     if (!utils || !utils.isEditMode()) return;
+    if (!isEditableEventTarget(e)) return;
     const items = (e.clipboardData || {}).items || [];
 
     for (let i = 0; i < items.length; i++) {

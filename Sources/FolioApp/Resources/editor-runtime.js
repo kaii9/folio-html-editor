@@ -12,6 +12,41 @@
   const utils = internal.utils;
 
   let shadowRoot = null;
+  let activeEditableRoot = null;
+
+  function applyEditableRoot() {
+    if (!utils.isEditMode() || !document.body) return;
+
+    const mainEl = document.querySelector("main");
+    const hasChromeOutsideMain = !!(mainEl && Array.from(document.querySelectorAll("[data-folio-chrome-id], aside, nav, header")).some((el) => !mainEl.contains(el) && !el.contains(mainEl)));
+
+    if (mainEl && hasChromeOutsideMain) {
+      document.body.removeAttribute("contenteditable");
+      document.body.removeAttribute("data-folio-ce");
+
+      mainEl.contentEditable = "true";
+      mainEl.setAttribute("data-folio-ce", "true");
+
+      const controls = mainEl.querySelectorAll("button, input, select, textarea, summary");
+      controls.forEach((ctrl) => {
+        ctrl.contentEditable = "false";
+        ctrl.setAttribute("data-folio-noneditable", "true");
+      });
+
+      activeEditableRoot = mainEl;
+    } else {
+      document.body.contentEditable = "true";
+      document.body.setAttribute("data-folio-ce", "true");
+
+      const controls = document.querySelectorAll("button, input, select, textarea, summary, aside, nav, [data-folio-chrome-id]");
+      controls.forEach((ctrl) => {
+        ctrl.contentEditable = "false";
+        ctrl.setAttribute("data-folio-noneditable", "true");
+      });
+
+      activeEditableRoot = document.body;
+    }
+  }
 
   function initFolio() {
     const isEdit = utils.isEditMode();
@@ -46,6 +81,9 @@
     // Initialize in-page finder (active in both Read and Edit modes)
     if (internal.finder) internal.finder.init(shadowRoot);
 
+    // Initialize lightbox module (available in both Read and Edit modes)
+    if (internal.lightbox) internal.lightbox.init(shadowRoot);
+
     // Initialize reader capsule bar if in Read mode
     if (!isEdit && internal.reader) {
       internal.reader.init(shadowRoot);
@@ -59,8 +97,7 @@
 
     // 3. Configure body for editing if in Edit Mode
     if (isEdit && document.body) {
-      document.body.contentEditable = "true";
-      document.body.setAttribute("data-folio-ce", "true");
+      applyEditableRoot();
 
       // Initialize UI Modules inside Shadow DOM
       if (internal.selectionBar) internal.selectionBar.init(shadowRoot);
@@ -128,8 +165,9 @@
   let inputDebounceTimer = null;
   function setupInputAndSelectionListeners() {
     // 350ms Debounced input reporting (isCheckpoint: true ensures UndoManager records checkpoints)
-    document.addEventListener("input", () => {
+    document.addEventListener("input", (e) => {
       if (!utils.isEditMode()) return;
+      if (utils.isNonEditableTarget && utils.isNonEditableTarget(e.target)) return;
       if (internal.keyboard && internal.keyboard.isComposing()) return;
 
       if (inputDebounceTimer) clearTimeout(inputDebounceTimer);
@@ -149,6 +187,22 @@
     let downX = 0;
     let downY = 0;
 
+    function scrollToAnchor(rawHref) {
+      try {
+        const id = decodeURIComponent(rawHref.slice(1));
+        const target = document.getElementById(id) || (document.getElementsByName && document.getElementsByName(id)[0]);
+        if (target) {
+          target.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      } catch (err) {
+        const rawId = rawHref.slice(1);
+        const target = document.getElementById(rawId) || (document.getElementsByName && document.getElementsByName(rawId)[0]);
+        if (target) {
+          target.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      }
+    }
+
     document.addEventListener("mousedown", (e) => {
       downX = e.clientX;
       downY = e.clientY;
@@ -165,6 +219,40 @@
       const rawHref = link.getAttribute("href");
       if (!rawHref || !rawHref.trim()) return;
 
+      // 图片包裹链接拦截（解决阅读与编辑模式点击 <a><img/></a> 强跳浏览器）
+      const img = (e.target && e.target.tagName === "IMG") ? e.target : (e.target && e.target.closest ? e.target.closest("img") : null);
+      if (img) {
+        if (utils.isEditMode()) {
+          e.preventDefault();
+          return;
+        } else {
+          const isImageLink = /\.(png|jpe?g|gif|webp|svg|avif|bmp)(\?|#|$)/i.test(rawHref) ||
+            rawHref.startsWith("data:image/") ||
+            rawHref.trim() === (img.getAttribute("src") || "").trim() ||
+            (link.href && img.src && link.href === img.src);
+
+          if (isImageLink) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (internal.lightbox && internal.lightbox.open) {
+              internal.lightbox.open(img);
+            }
+            return;
+          }
+        }
+      }
+
+      // 页面内目录锚点链接（rawHref.startsWith("#")）
+      if (rawHref.startsWith("#")) {
+        const isChromeLink = !!(link.closest && link.closest("[data-folio-chrome-id], aside, nav"));
+        if (isChromeLink) {
+          pushNavHistory();
+          e.preventDefault();
+          scrollToAnchor(rawHref);
+          return;
+        }
+      }
+
       // 3. 仅在 Visual 编辑模式（utils.isEditMode() 为 true）时应用编辑保护
       if (utils.isEditMode()) {
         if (e.altKey) return;
@@ -179,19 +267,7 @@
 
       if (rawHref.startsWith("#")) {
         pushNavHistory();
-        try {
-          const id = decodeURIComponent(rawHref.slice(1));
-          const target = document.getElementById(id) || (document.getElementsByName && document.getElementsByName(id)[0]);
-          if (target) {
-            target.scrollIntoView({ behavior: "smooth", block: "start" });
-          }
-        } catch (err) {
-          const rawId = rawHref.slice(1);
-          const target = document.getElementById(rawId) || (document.getElementsByName && document.getElementsByName(rawId)[0]);
-          if (target) {
-            target.scrollIntoView({ behavior: "smooth", block: "start" });
-          }
-        }
+        scrollToAnchor(rawHref);
       } else {
         utils.postToSwift({ type: "linkClicked", href: rawHref, isExternal: true });
       }
@@ -851,8 +927,9 @@
       }
     },
     placeCaretAtPoint: function(x, y) {
-      if (!document.body) return;
-      document.body.focus();
+      const root = activeEditableRoot || document.body;
+      if (!root) return;
+      root.focus();
 
       const cx = Number(x);
       const cy = Number(y);
@@ -922,8 +999,7 @@
       document.body.innerHTML = bodyHTML;
 
       if (utils.isEditMode()) {
-        document.body.contentEditable = "true";
-        document.body.setAttribute("data-folio-ce", "true");
+        applyEditableRoot();
       }
 
       // Restore scroll and caret

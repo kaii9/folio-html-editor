@@ -13,10 +13,21 @@
     { label: "粉红", color: "rgba(244, 114, 182, 0.28)" }
   ];
 
+  let shadowRoot = null;
   let barEl = null;
   let clearBtn = null;
   let clearDivider = null;
+  let noteBtn = null;
+  let notePopoverEl = null;
+  let noteInputEl = null;
+  let noteTooltipEl = null;
   let selDebounceTimer = null;
+
+  let savedTargetMark = null;
+  let savedRange = null;
+  let savedText = "";
+  let savedContextBefore = "";
+  let savedContextAfter = "";
 
   function getSelectedMarkNode(sel) {
     if (!sel || sel.rangeCount === 0) return null;
@@ -30,6 +41,7 @@
   }
 
   function initReader(shadow) {
+    shadowRoot = shadow;
     const internal = window.__folioInternal;
     const ICONS = internal.ICONS || {};
     const utils = internal.utils;
@@ -90,6 +102,7 @@
 
         sel.removeAllRanges();
         barEl.style.display = "none";
+        closeNotePopover();
       });
 
       barEl.appendChild(dot);
@@ -148,16 +161,39 @@
 
       if (sel) sel.removeAllRanges();
       barEl.style.display = "none";
+      closeNotePopover();
     });
 
     barEl.appendChild(clearBtn);
+
+    // Note divider
+    const noteDivider = document.createElement("div");
+    noteDivider.className = "folio-divider";
+    barEl.appendChild(noteDivider);
+
+    // 3. Annotation / Note button (after dots and clearBtn, before copyBtn)
+    noteBtn = document.createElement("button");
+    noteBtn.className = "folio-btn";
+    noteBtn.title = "批注";
+    noteBtn.innerHTML = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5h11a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-6l-3.5 2.5v-2.5h-1.5a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1z"/></svg>';
+
+    noteBtn.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+    });
+
+    noteBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      openNotePopover();
+    });
+
+    barEl.appendChild(noteBtn);
 
     // Main divider before copy
     const mainDivider = document.createElement("div");
     mainDivider.className = "folio-divider";
     barEl.appendChild(mainDivider);
 
-    // 3. Copy button
+    // 4. Copy button
     const copyBtn = document.createElement("button");
     copyBtn.className = "folio-btn";
     copyBtn.title = "复制";
@@ -180,16 +216,154 @@
         }
       }
       barEl.style.display = "none";
+      closeNotePopover();
     });
 
     barEl.appendChild(copyBtn);
 
     shadow.appendChild(barEl);
 
+    // Note Popover (Inside Shadow DOM)
+    notePopoverEl = document.createElement("div");
+    notePopoverEl.className = "folio-note-popover folio-animated-pop";
+    notePopoverEl.style.cssText = `
+      position: fixed;
+      z-index: 10001;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      background: var(--folio-surface, rgba(255, 255, 255, 0.88));
+      backdrop-filter: var(--folio-blur, blur(24px) saturate(190%));
+      -webkit-backdrop-filter: var(--folio-blur, blur(24px) saturate(190%));
+      border: 1px solid var(--folio-border, rgba(0, 0, 0, 0.1));
+      border-radius: var(--folio-radius-md, 8px);
+      box-shadow: var(--folio-shadow-bar, 0 8px 24px rgba(0, 0, 0, 0.12));
+      box-sizing: border-box;
+    `;
+
+    noteInputEl = document.createElement("input");
+    noteInputEl.type = "text";
+    noteInputEl.placeholder = "添加批注笔记...";
+    noteInputEl.style.cssText = `
+      width: 170px;
+      height: 24px;
+      padding: 2px 7px;
+      font-size: 12px;
+      font-family: var(--folio-font-ui, -apple-system, BlinkMacSystemFont, sans-serif);
+      color: var(--folio-fg, #1d1d1f);
+      background: rgba(0, 0, 0, 0.04);
+      border: 1px solid var(--folio-border, rgba(0, 0, 0, 0.12));
+      border-radius: var(--folio-radius-sm, 6px);
+      outline: none;
+      box-sizing: border-box;
+    `;
+
+    noteInputEl.addEventListener("keydown", (e) => {
+      e.stopPropagation();
+      if (e.key === "Enter") {
+        e.preventDefault();
+        commitNote();
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        closeNotePopover();
+        if (barEl) barEl.style.display = "none";
+      }
+    });
+
+    const noteConfirmBtn = document.createElement("button");
+    noteConfirmBtn.className = "folio-btn";
+    noteConfirmBtn.style.cssText = `
+      height: 24px;
+      padding: 0 8px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: #ffffff;
+      background: var(--folio-accent, #007aff);
+      border: none;
+      border-radius: var(--folio-radius-sm, 6px);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+    `;
+    noteConfirmBtn.textContent = "保存";
+    noteConfirmBtn.title = "保存笔记 (Enter)";
+
+    noteConfirmBtn.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+    });
+    noteConfirmBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      commitNote();
+    });
+
+    notePopoverEl.appendChild(noteInputEl);
+    notePopoverEl.appendChild(noteConfirmBtn);
+    notePopoverEl.addEventListener("mousedown", (e) => {
+      e.stopPropagation();
+    });
+
+    shadow.appendChild(notePopoverEl);
+
+    // Note Tooltip (Inside Shadow DOM)
+    noteTooltipEl = document.createElement("div");
+    noteTooltipEl.className = "folio-note-tooltip";
+    noteTooltipEl.style.cssText = `
+      position: fixed;
+      z-index: 10002;
+      display: none;
+      max-width: 280px;
+      padding: 6px 10px;
+      font-size: 11.5px;
+      line-height: 1.45;
+      font-family: var(--folio-font-ui, -apple-system, BlinkMacSystemFont, sans-serif);
+      color: var(--folio-fg, #1d1d1f);
+      background: var(--folio-surface, rgba(255, 255, 255, 0.9));
+      backdrop-filter: var(--folio-blur, blur(20px) saturate(180%));
+      -webkit-backdrop-filter: var(--folio-blur, blur(20px) saturate(180%));
+      border: 1px solid var(--folio-border, rgba(0, 0, 0, 0.1));
+      border-radius: var(--folio-radius-sm, 7px);
+      box-shadow: var(--folio-shadow-bar, 0 6px 18px rgba(0, 0, 0, 0.12));
+      pointer-events: none;
+      white-space: pre-wrap;
+      word-break: break-word;
+    `;
+    shadow.appendChild(noteTooltipEl);
+
+    // Hover listener for <mark data-note="...">
+    document.addEventListener("mouseover", (e) => {
+      if (utils && utils.isEditMode()) {
+        hideTooltip();
+        return;
+      }
+      let target = e.target;
+      while (target && target !== document.body) {
+        if (target.tagName === "MARK" && target.hasAttribute("data-note")) {
+          const note = (target.getAttribute("data-note") || "").trim();
+          if (note) {
+            showTooltip(target, note);
+            return;
+          }
+        }
+        target = target.parentElement;
+      }
+      hideTooltip();
+    });
+
+    document.addEventListener("mouseout", (e) => {
+      const related = e.relatedTarget;
+      if (!related || (related.tagName !== "MARK" && (typeof related.closest !== "function" || !related.closest("mark[data-note]")))) {
+        hideTooltip();
+      }
+    });
+
     // Listen to selection change with 80ms debounce
     document.addEventListener("selectionchange", () => {
       if (utils.isEditMode()) {
         barEl.style.display = "none";
+        closeNotePopover();
         return;
       }
 
@@ -200,39 +374,238 @@
     // Hide on scroll
     window.addEventListener("scroll", () => {
       if (barEl) barEl.style.display = "none";
+      closeNotePopover();
+      hideTooltip();
     }, { passive: true });
 
     document.addEventListener("mousedown", (e) => {
       const path = e.composedPath ? e.composedPath() : [];
-      if (barEl && barEl.style.display !== "none" && !path.includes(barEl)) {
+      if (barEl && barEl.style.display !== "none" && !path.includes(barEl) && !path.includes(notePopoverEl)) {
         barEl.style.display = "none";
+        closeNotePopover();
       }
     });
 
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && barEl && barEl.style.display !== "none") {
-        barEl.style.display = "none";
+      if (e.key === "Escape") {
+        if (barEl && barEl.style.display !== "none") {
+          barEl.style.display = "none";
+        }
+        closeNotePopover();
       }
     });
   }
 
+  function openNotePopover() {
+    const sel = window.getSelection();
+    const markNode = getSelectedMarkNode(sel);
+
+    if (markNode) {
+      savedTargetMark = markNode;
+      savedRange = null;
+      savedText = markNode.textContent || "";
+      savedContextBefore = "";
+      savedContextAfter = "";
+      noteInputEl.value = markNode.getAttribute("data-note") || "";
+    } else {
+      if (!sel || sel.isCollapsed || sel.rangeCount === 0) return;
+      savedTargetMark = null;
+      savedRange = sel.getRangeAt(0).cloneRange();
+      savedText = sel.toString();
+      if (!savedText) return;
+
+      savedContextBefore = "";
+      savedContextAfter = "";
+
+      const startNode = savedRange.startContainer;
+      if (startNode && startNode.nodeType === Node.TEXT_NODE) {
+        const textBefore = startNode.textContent.slice(0, savedRange.startOffset);
+        savedContextBefore = textBefore.slice(-24);
+      }
+
+      const endNode = savedRange.endContainer;
+      if (endNode && endNode.nodeType === Node.TEXT_NODE) {
+        const textAfter = endNode.textContent.slice(savedRange.endOffset);
+        savedContextAfter = textAfter.slice(0, 24);
+      }
+
+      noteInputEl.value = "";
+    }
+
+    if (!barEl) return;
+    const barRect = barEl.getBoundingClientRect();
+    notePopoverEl.style.display = "flex";
+
+    const popoverWidth = notePopoverEl.offsetWidth || 230;
+    let left = barRect.left + (barRect.width / 2) - (popoverWidth / 2);
+    left = Math.max(8, Math.min(left, window.innerWidth - popoverWidth - 8));
+
+    let top = barRect.bottom + 6;
+    if (top + 45 > window.innerHeight && barRect.top > 55) {
+      top = barRect.top - 42;
+    }
+
+    notePopoverEl.style.left = `${left}px`;
+    notePopoverEl.style.top = `${top}px`;
+
+    setTimeout(() => {
+      noteInputEl.focus();
+      noteInputEl.select();
+    }, 20);
+  }
+
+  function commitNote() {
+    const utils = window.__folioInternal.utils;
+    const noteText = noteInputEl ? noteInputEl.value.trim() : "";
+
+    if (savedTargetMark) {
+      if (noteText) {
+        savedTargetMark.setAttribute("data-note", noteText);
+      } else {
+        savedTargetMark.removeAttribute("data-note");
+      }
+
+      const marks = Array.from(document.querySelectorAll("mark"));
+      const markIndex = marks.indexOf(savedTargetMark);
+      if (markIndex !== -1 && utils) {
+        utils.postToSwift({
+          type: "readHighlight",
+          action: "updateNote",
+          index: markIndex,
+          note: noteText
+        });
+      }
+    } else if (savedRange && savedText) {
+      const mark = document.createElement("mark");
+      mark.style.cssText = "background: rgba(250, 204, 21, 0.35); border-radius: 3px; padding: 0 2px;";
+      if (noteText) {
+        mark.setAttribute("data-note", noteText);
+      }
+      try {
+        savedRange.surroundContents(mark);
+      } catch (e) {
+        // Fallback if selection partially crosses tags
+      }
+
+      if (utils) {
+        utils.postToSwift({
+          type: "readHighlight",
+          action: "add",
+          text: savedText,
+          contextBefore: savedContextBefore,
+          contextAfter: savedContextAfter,
+          color: "rgba(250, 204, 21, 0.35)",
+          note: noteText
+        });
+      }
+    }
+
+    closeNotePopover();
+    if (barEl) barEl.style.display = "none";
+    const sel = window.getSelection();
+    if (sel) sel.removeAllRanges();
+  }
+
+  function closeNotePopover() {
+    if (notePopoverEl) notePopoverEl.style.display = "none";
+    savedTargetMark = null;
+    savedRange = null;
+    savedText = "";
+    savedContextBefore = "";
+    savedContextAfter = "";
+  }
+
+  function showTooltip(markEl, text) {
+    if (!noteTooltipEl) return;
+    noteTooltipEl.textContent = text;
+    noteTooltipEl.style.display = "block";
+
+    const markRect = markEl.getBoundingClientRect();
+    const tipWidth = noteTooltipEl.offsetWidth || 160;
+    const tipHeight = noteTooltipEl.offsetHeight || 30;
+
+    let left = markRect.left + (markRect.width / 2) - (tipWidth / 2);
+    left = Math.max(8, Math.min(left, window.innerWidth - tipWidth - 8));
+
+    let top = markRect.top - tipHeight - 6;
+    if (top < 8) {
+      top = markRect.bottom + 6;
+    }
+
+    noteTooltipEl.style.left = `${left}px`;
+    noteTooltipEl.style.top = `${top}px`;
+  }
+
+  function hideTooltip() {
+    if (noteTooltipEl) noteTooltipEl.style.display = "none";
+  }
+
+  function scrollToAnnotation(index) {
+    const marks = document.querySelectorAll("mark");
+    if (index < 0 || index >= marks.length) return;
+    const target = marks[index];
+    if (!target) return;
+
+    target.scrollIntoView({ behavior: "smooth", block: "center" });
+
+    if (shadowRoot) {
+      const flash = document.createElement("div");
+      flash.className = "folio-heading-flash-box";
+      flash.style.opacity = "1";
+      shadowRoot.appendChild(flash);
+
+      const startTime = performance.now();
+      let animId = null;
+
+      function updateFlashPosition() {
+        const elapsed = performance.now() - startTime;
+        const rect = target.getBoundingClientRect();
+        flash.style.left = `${rect.left}px`;
+        flash.style.top = `${rect.top}px`;
+        flash.style.width = `${rect.width}px`;
+        flash.style.height = `${rect.height}px`;
+
+        if (elapsed < 600) {
+          animId = requestAnimationFrame(updateFlashPosition);
+        }
+      }
+
+      updateFlashPosition();
+
+      setTimeout(() => {
+        flash.style.opacity = "0";
+      }, 550);
+
+      setTimeout(() => {
+        if (animId) cancelAnimationFrame(animId);
+        flash.remove();
+      }, 950);
+    }
+  }
+
   function updateCapsulePosition() {
     if (!barEl) return;
+    if (notePopoverEl && notePopoverEl.style.display !== "none") {
+      return;
+    }
     const utils = window.__folioInternal.utils;
     if (utils && utils.isEditMode()) {
       barEl.style.display = "none";
+      closeNotePopover();
       return;
     }
 
     const sel = window.getSelection();
     if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
       barEl.style.display = "none";
+      closeNotePopover();
       return;
     }
 
     // Ensure selection is inside document.body
     if (!document.body || !document.body.contains(sel.anchorNode) || !document.body.contains(sel.focusNode)) {
       barEl.style.display = "none";
+      closeNotePopover();
       return;
     }
 
@@ -240,6 +613,7 @@
     const rect = range.getBoundingClientRect();
     if (!rect || (rect.width === 0 && rect.height === 0)) {
       barEl.style.display = "none";
+      closeNotePopover();
       return;
     }
 
@@ -271,6 +645,7 @@
   }
 
   window.__folioInternal.reader = {
-    init: initReader
+    init: initReader,
+    scrollToAnnotation: scrollToAnnotation
   };
 })();

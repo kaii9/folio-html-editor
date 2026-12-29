@@ -8,10 +8,13 @@ public final class SidebarViewModel: ObservableObject {
     @Published public var activeHeadingID: String? = nil
     @Published public var folderURL: URL? = nil
     @Published public var folderFiles: [URL] = []
+    @Published public var annotations: [ReadingAnnotation] = []
 
     public var onSelectHeading: ((String) -> Void)?
     public var onOpenFile: ((URL) -> Void)?
     public var onOpenFolderPrompt: (() -> Void)?
+    public var onSelectAnnotation: ((Int) -> Void)?
+    public var onDeleteAnnotation: ((Int) -> Void)?
 
     public init() {}
 }
@@ -30,10 +33,15 @@ public struct SidebarView: View {
         VStack(spacing: 0) {
             headerView
 
-            if viewModel.selectedTab == 0 {
+            switch viewModel.selectedTab {
+            case 0:
                 outlineListView
-            } else {
+            case 1:
                 fileBrowserView
+            case 2:
+                annotationsListView
+            default:
+                outlineListView
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -44,7 +52,7 @@ public struct SidebarView: View {
 
     private var headerView: some View {
         HStack(spacing: 12) {
-            // Dual text tabs: 文稿 (1) & 大纲 (0)
+            // Triple text tabs: 文稿 (1) & 大纲 (0) & 批注 (2)
             HStack(spacing: 12) {
                 Button {
                     let anim: Animation? = reduceMotion ? nil : .easeOut(duration: 0.14)
@@ -73,6 +81,28 @@ public struct SidebarView: View {
                 .buttonStyle(.plain)
                 .help("文档结构大纲")
                 .accessibilityLabel("文档结构大纲")
+
+                Button {
+                    let anim: Animation? = reduceMotion ? nil : .easeOut(duration: 0.14)
+                    withAnimation(anim) {
+                        viewModel.selectedTab = 2
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text("批注")
+                            .font(.system(size: 12.5, weight: viewModel.selectedTab == 2 ? .semibold : .regular))
+                            .foregroundStyle(viewModel.selectedTab == 2 ? Color.primary : Color.secondary)
+
+                        if !viewModel.annotations.isEmpty {
+                            Text("\(viewModel.annotations.count)")
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(Color.secondary.opacity(0.85))
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+                .help("文档批注与高亮列表")
+                .accessibilityLabel("文档批注与高亮列表")
             }
 
             Spacer(minLength: 0)
@@ -284,6 +314,120 @@ public struct SidebarView: View {
                 .padding(.horizontal, 12)
             }
         }
+    }
+
+    // MARK: - Annotations Tab
+
+    private var annotationsListView: some View {
+        ScrollView {
+            if viewModel.annotations.isEmpty {
+                VStack(spacing: 8) {
+                    Image(systemName: "highlighter")
+                        .font(.system(size: 26))
+                        .foregroundStyle(.secondary.opacity(0.55))
+                        .padding(.top, 40)
+                    Text("暂无高亮与批注")
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(.secondary)
+                    Text("阅读模式下选中文字即可荧光高亮或添加笔记")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary.opacity(0.8))
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 16)
+                }
+                .frame(maxWidth: .infinity)
+            } else {
+                LazyVStack(alignment: .leading, spacing: 6) {
+                    ForEach(viewModel.annotations) { item in
+                        HStack(alignment: .top, spacing: 8) {
+                            Button {
+                                viewModel.onSelectAnnotation?(item.index)
+                            } label: {
+                                HStack(alignment: .top, spacing: 8) {
+                                    Circle()
+                                        .fill(annotationDotColor(from: item.color))
+                                        .frame(width: 8, height: 8)
+                                        .padding(.top, 4)
+
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(item.text)
+                                            .font(.system(size: 12.5, weight: .regular))
+                                            .foregroundStyle(Color.primary)
+                                            .lineLimit(2)
+                                            .truncationMode(.tail)
+                                            .multilineTextAlignment(.leading)
+
+                                        if let note = item.note, !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                            HStack(alignment: .top, spacing: 6) {
+                                                RoundedRectangle(cornerRadius: 1)
+                                                    .fill(Color.accentColor)
+                                                    .frame(width: 2)
+                                                Text(note)
+                                                    .font(.system(size: 11.5))
+                                                    .foregroundStyle(Color.secondary)
+                                                    .lineLimit(3)
+                                                    .multilineTextAlignment(.leading)
+                                            }
+                                            .padding(.top, 1)
+                                        }
+                                    }
+
+                                    Spacer(minLength: 0)
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+
+                            Button {
+                                viewModel.onDeleteAnnotation?(item.index)
+                            } label: {
+                                Image(systemName: "trash")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(Color.secondary.opacity(0.6))
+                                    .padding(4)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .help("删除批注")
+                            .accessibilityLabel("删除批注")
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 6)
+                        .background(
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .fill(Color.primary.opacity(0.03))
+                        )
+                    }
+                }
+                .padding(.horizontal, 6)
+                .padding(.vertical, 6)
+            }
+        }
+    }
+
+    private func annotationDotColor(from colorString: String) -> Color {
+        let trimmed = colorString.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.hasPrefix("rgba") || trimmed.hasPrefix("rgb") {
+            let digits = trimmed.components(separatedBy: CharacterSet(charactersIn: "0123456789.").inverted)
+                .filter { !$0.isEmpty }
+            if digits.count >= 3 {
+                let r = Double(digits[0]) ?? 250
+                let g = Double(digits[1]) ?? 204
+                let b = Double(digits[2]) ?? 21
+                let a = digits.count >= 4 ? (Double(digits[3]) ?? 1.0) : 1.0
+                return Color(red: r / 255.0, green: g / 255.0, blue: b / 255.0, opacity: max(a, 0.85))
+            }
+        } else if trimmed.hasPrefix("#") {
+            var hexInt: UInt64 = 0
+            let scanner = Scanner(string: trimmed.trimmingCharacters(in: CharacterSet(charactersIn: "#")))
+            if scanner.scanHexInt64(&hexInt) {
+                let r = Double((hexInt >> 16) & 0xFF) / 255.0
+                let g = Double((hexInt >> 8) & 0xFF) / 255.0
+                let b = Double(hexInt & 0xFF) / 255.0
+                return Color(red: r, green: g, blue: b)
+            }
+        }
+        return Color.yellow
     }
 
     private var filteredFiles: [URL] {

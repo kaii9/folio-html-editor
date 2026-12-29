@@ -1,79 +1,203 @@
-# Folio — macOS 原生 HTML 总结文档编辑器
+[English](README.md) | [简体中文](README.zh-CN.md)
 
-Folio 是一款专为 macOS 打造的高性能、现代、无损 HTML 总结文档编辑器。基于原生 AppKit、SwiftUI 与 WebKit 架构，提供所见即所得与纯源码编辑双重体验，绝不污染或破坏原始 HTML 文件结构。
+# Folio
 
----
+**Native macOS HTML Reader & Lossless Visual/Source Editor**
 
-## 核心特性
+> Read HTML like a browser, edit content like Word, inspect/style like a design tool, and edit code like a native IDE — without corrupting your original HTML.
 
-- **100% 原生体验**：macOS Sequoia 质感三栏布局、原汁原味深浅双主题自适应、全键盘操作。
-- **无损回写 (Lossless Round-Trip)**：
-  - 壳体隔离：`<head>`、`<style>`、BOM 及 `<body>` 外部结构原样保留。
-  - 脚本安全冻结：编辑态安全占位，保存与预览态无损还原。
-  - 零 DOM 污染：所有编辑辅助浮层与工具栏均挂载于 Shadow DOM 内，绝不向正文残留脏属性或标签。
-- **三模式无缝协同**：
-  - **Visual（默认，`⌘1`）**：沉浸式所见即所得编辑。
-  - **Split（分屏，`⌘2`）**：左侧源码 + 右侧视图双向 300ms 防抖联动。
-  - **Source（源码，`⌘3`）**：原生 `NSTextView` 等宽代码编辑、行号标尺、增量语法高亮、查找替换与一键格式化。
-  - **Preview（纯净预览，`⇧⌘P`）**：只读纯净展示，原始页面交互脚本原生运行。
-- **面向总结文档的高效排版**：
-  - **划词悬浮工具栏**：加粗、斜体、下划线、删除线、行内代码、荧光高亮色板、文字颜色、超链接弹窗。
-  - **块级手柄与 `/` 斜杠命令**：插入标题、正文、列表、待办清单、提示框 (Callout)、代码块、表格、折叠块 (`<details>`)、分割线。
-  - **块操作与快捷键**：`⌥↑` / `⌥↓` 调整顺序、`⌘D` 复制块、`⌘⌫` 删除块、手柄拖拽排序。
-  - **表格就地编辑**：`Tab` / `⇧Tab` 快速切格，末格回车或 `Tab` 自动加行，悬浮条增删行列。
-  - **图片剪贴与拖拽**：支持一键 Base64 内嵌（单文件随处分享不丢图）或相对 `assets/` 目录保存。
-  - **右侧检查器 (`⌥⌘I`)**：元素属性微调（Tag、ID、Class 标签、对齐、边距）与 `<style>` 样式热重载。
-  - **大纲与文件管理**：左侧栏实时目录树平滑跳转、打开文件夹浏览全部总结、外部文件变更监听提示、导出 PDF 与打印。
+`macOS 14+ (Apple Silicon & Intel)` · `Swift 6` · `AppKit + SwiftUI + WebKit` · `Zero Third-Party Dependencies` · `128 Unit Tests`
 
 ---
 
-## 快捷键速查表
+## Overview
 
-| 快捷键 | 对应功能 |
+HTML is the most universal and durable document format on the web. However, traditional editors either treat it as raw source code (losing interactive typography) or run it through heavy WYSIWYG sanitizers that strip custom styles, alter script tags, and discard document structures.
+
+**Folio** is built from the ground up for macOS to bridge this gap:
+- **Instant Browser-Grade Reading**: Browse articles, research summaries, and interactive technical reports with zero layout distortion, responsive layouts, and native scrolling performance.
+- **In-Place Visual Editing**: Double-click any element to edit text and headings, adjust tables, rearrange blocks, and format images—while keeping all underlying scripts and styles intact.
+- **Native High-Performance Code Editor**: Seamlessly switch or split-screen to inspect clean source code with syntax highlighting, an $O(\log N)$ line ruler, and instant bidirectional element locator.
+- **Strict DOM Isolation & Sandbox Security**: Overlays run in an independent Shadow DOM; bridge communications are isolated in a private `WKContentWorld`; untrusted scripts and outbound tracking are quarantined by default.
+
+---
+
+## Core Features
+
+### 1. Lossless Round-Trip Editing
+- **Full Shell Preservation**: Preserves original `<!DOCTYPE>`, `<head>`, `<meta>`, `<style>`, `<script>`, comments, and formatting. The original DOM skeleton is never destructively rewritten.
+- **Zero DOM Pollution**: All editing helpers—hover formatting bars, slash command palettes, block drag handles, and table insertion controls—are isolated inside a dedicated Shadow DOM (`#__folio_ui_root__`). Saving produces zero dirty attributes, temporary IDs, or wrapper tags.
+- **Interactive Script Retention**: Interactive features in the original document (menus, table filters, search bars, collapsible accordions) stay fully operational during editing. Folio snapshots navigation chrome and structural containers so editing the body never breaks page behavior.
+
+### 2. Click-to-Edit Visual Workspace
+- **Seamless Click-to-Edit**: In Read mode, double-click any paragraph or element to enter visual editing mode immediately, placing the caret exactly where you clicked while maintaining your current scroll offset.
+- **Floating Formatting Bar & Slash Commands**: Select text to reveal the inline typography toolbar (bold, italic, underline, strikethrough, inline code, highlight markers, links). Type `/` at the beginning of a line to trigger the block insertion menu (H1–H3, paragraphs, callout boxes, code blocks, bullet/numbered lists, task lists, tables, dividers).
+- **Inline Table Editor**: Navigate cells with `Tab` and `Shift-Tab`. Pressing `Enter` or `Tab` in the last cell automatically appends a new row. Hover over table edges to insert or remove rows and columns.
+- **Highlights & Marginalia**: Highlight text in multiple shades, attach notes, and navigate or search annotations directly from the left sidebar.
+- **Rich Image Workspace**:
+  - In both Read and Edit modes, click any image or GIF to open the native **Liquid Glass Lightbox** with smooth zoom, pan, image download, and external preview.
+  - In Edit mode, clicking an image opens an action toolbar: zoom preview, file replacement, preset width buttons (50%, 75%, 100%), Alt text editor, transparent PNG extraction, and deletion.
+
+### 3. Native Code Editor & Bidirectional Locator
+- **Three Fluid Workspace Layouts**:
+  - **Source Mode (`⌘1`)**: Full-width native code editing.
+  - **Split Mode (`⌘2`)**: Synchronized side-by-side source and rendered view. The split divider can be dragged freely; double-clicking restores the optimal 46% / 54% ratio.
+  - **Read Mode (`⌘3`)**: Distraction-free, pure rendering environment.
+- **Engineered for Large Documents**: Built on TextKit 1 non-contiguous layout with cached syntax tokens and an $O(\log N)$ binary-search line number ruler. Smoothly navigates documents with tens of thousands of lines.
+- **Bidirectional Element Locator**:
+  - **Preview to Source**: In Split mode, `⌘ + Click` any rendered element to highlight and scroll directly to its corresponding HTML source range without triggering hyperlink navigation.
+  - **Source to Preview**: `⌘ + Click` inside the code editor or right-click **Locate in Preview** to instantly highlight and scroll to the element in the rendered preview.
+
+### 4. Smart Reading Experience
+- **Outline Navigation & Reading Memory**: Automatically parses heading hierarchies (`H1`–`H6`) into a navigable sidebar outline with real-time scroll tracking. Remembers and restores the exact scroll position upon reopening.
+- **Eye-Care Reading Themes**: Switch between **Default**, **Warm Paper (Sepia)**, and **Night (Dark)** palettes. Theme adjustments are applied as view-layer styles and never alter the underlying document source code.
+- **Zero-Latency Search (`⌘F` / `⌥⌘F`)**: Integrated search powered by the WebKit CSS Custom Highlight API highlights occurrences instantly without mutating the DOM or breaking element boundaries.
+- **Optimized for Media-Heavy Documents**: Leverages `content-visibility: auto` to prevent frame drops in long documents containing dozens of animated GIFs. Embedded video `<iframe>`s render in-place without triggering unwanted external browser launches.
+
+### 5. Version History, Diff & One-Click Rollback
+- **Automatic Snapshots & Manual Baselines**: Automatically records an initial snapshot upon opening and on every save. Supports manual named snapshots (`⌃⌘S`) and migrates version histories automatically when files are renamed within the app.
+- **Dedicated Diff Window (`⌃⌘H`)**:
+  - **Source Diff**: High-performance, millisecond-level line diff highlighting additions, deletions, and modifications with hunk jump controls and a "Show Changes Only" filter.
+  - **Visual Diff**: Side-by-side dual-pane rendered comparison with optional synchronized proportional scrolling.
+- **Safe Rollback**: Revert to any historical version with a single click. A safety snapshot is captured prior to rollback, and changes remain fully undoable via `⌘Z`.
+
+### 6. Untrusted HTML Security Sandbox
+- **Isolated Execution Runtime**: Folio's bridge (`folioBridge`) and helper scripts execute within an isolated private `WKContentWorld` (`FolioEditorWorld`), completely inaccessible to untrusted document scripts.
+- **Static Security Inspection**: Clean static documents open instantly without friction. Documents containing external scripts, outbound network calls (`fetch`, `XMLHttpRequest`, WebSocket), automated redirects, external iframes, or form actions trigger a non-blocking quarantined load and present a risk analysis sheet.
+- **Three-Tier Policy**:
+  - *Keep Quarantined*: Disables all page scripts and blocks all outbound network requests.
+  - *Allow Local Scripts Only*: Permits local inline/relative scripts while keeping external network requests disabled.
+  - *Trust File*: Restores full web capabilities for trusted documents (native bridge remains isolated in `WKContentWorld`).
+  - Decisions are memorized by `(Path, SHA-256)` and automatically re-evaluated if content changes.
+- **Enforced via Native HTTP CSP**: Security policies are enforced at the transport layer via native `Content-Security-Policy` headers and asset whitelists. The policy can be audited or changed at any time via the toolbar shield icon.
+
+### 7. macOS Native Multi-Window & Export
+- **Flexible Window Management**: Supports hybrid multi-window, tabbed windows, and standalone document windows. Seamlessly cycle across documents with `⌘\`` and `⇧⌘\``. Drag a window's title bar onto another window to combine them into native macOS tabs.
+- **Convenient File Operations**: Drag `.html` files directly into the app to open them, rename files in-place with automatic history migration, and access persistent recent documents.
+- **Professional Export Capabilities**:
+  - **Single-File HTML Bundle**: Automatically inlines local images, referenced stylesheets, and scripts into a standalone, portable HTML file.
+  - **PDF Export**: Clean vector document generation via macOS print pipeline.
+  - **High-Resolution PNG**: Exports full-page 2x Retina screenshots or individual element snapshots with transparent backgrounds.
+
+---
+
+## Keyboard Shortcuts
+
+| Shortcut | Action |
 | :--- | :--- |
-| `⌘N` | 新建空白总结文档 |
-| `⇧⌘N` | 从内置模板新建 (现代空白 / 读书与技术总结 / 会议纪要) |
-| `⌘O` | 打开单个 HTML 文件 |
-| `⇧⌘O` | 打开总结文件夹并在侧边栏浏览 |
-| `⌘S` | 保存文档 |
-| `⇧⌘S` | 另存为... |
-| `⌘W` | 关闭窗口 |
-| `⌘1` | 切换至 Visual 模式 |
-| `⌘2` | 切换至 Split 模式 |
-| `⌘3` | 切换至 Source 模式 |
-| `⇧⌘P` | 切换至纯净只读预览模式 |
-| `⌘0` | 切换左侧大纲/文件栏 |
-| `⌥⌘I` | 切换右侧检查器 |
-| `⌘B` / `⌘I` / `⌘U` / `⇧⌘X` | 加粗 / 斜体 / 下划线 / 删除线 |
-| `⌘\`` | 行内代码 `<code>` |
-| `⌘K` | 插入或修改超链接 |
-| `⌘\` | 清除行内格式 |
-| `⌥↑` / `⌥↓` | 向上 / 向下移动当前内容块 |
-| `⌘D` | 复制当前内容块 |
-| `⌘⌫` | 删除当前内容块 |
-| `/` | 唤起斜杠插入命令菜单 |
-| `Tab` / `⇧Tab` | 表格单元格跳转（末格自动增行） |
-| `⌘+` / `⌘-` / `⌥⌘0` | 放大 / 缩小 / 实际大小 |
-| `⌘,` | 打开偏好设置 |
+| **Workspace & Views** | |
+| `⌘1` | Switch to Source Mode |
+| `⌘2` | Switch to Split Mode |
+| `⌘3` | Switch to Read Mode |
+| `⌘E` | Toggle Visual Editing / Read-only |
+| `⌘0` | Toggle Left Sidebar (Outline / Files / Notes) |
+| `⌥⌘I` | Toggle Right Style Inspector |
+| `⌘[` / `⌘]` | Navigate Backward / Forward in Reading History |
+| `⌘+` (`⌘=`) | Zoom In |
+| `⌘-` | Zoom Out |
+| `⌥⌘0` | Actual Size (Reset Zoom) |
+| **File & Snapshot Operations** | |
+| `⌘N` | New Blank Document |
+| `⇧⌘N` | New Document from Template |
+| `⌘O` | Open File... |
+| `⇧⌘O` | Open Folder in Sidebar... |
+| `⌘S` | Save Document |
+| `⇧⌘S` | Save As... |
+| `⌃⌘S` | Create Version Snapshot |
+| `⌃⌘H` | Version History & Diff Viewer |
+| **Search & Code Editing** | |
+| `⌘F` | Find |
+| `⌥⌘F` | Find and Replace |
+| `⌘G` | Find Next |
+| `⇧⌘G` | Find Previous |
+| `⌘/` | Toggle Comment (Source Editor) |
+| `⇧⌥⌘V` | Paste and Match Style (Plain Text) |
+| `⌘,` | Preferences |
+| **Typography & Inline Formatting** | |
+| `⌘B` | Bold |
+| `⌘I` | Italic |
+| `⌘U` | Underline |
+| `⇧⌘X` | Strikethrough |
+| `⌃\`` | Inline Code (`<code>`) |
+| `⇧⌘H` | Highlight Mark (`<mark>`) |
+| `⌘K` | Insert / Edit Hyperlink |
+| `⌘\` | Clear Formatting |
+| **Window & Tab Management** | |
+| `⌘\`` | Cycle to Next Document Window / Tab |
+| `⇧⌘\`` | Cycle to Previous Document Window / Tab |
+| `⌘W` | Close Window |
 
 ---
 
-## 构建与打包
+## Installation & Build
 
-本项目严格遵循 Swift Package Manager 规范，无需安装 Xcode.app，仅依赖 Command Line Tools 即可完成构建与打包。
+### Requirements
+- **macOS**: 14.0+ (Sonoma or Sequoia)
+- **Architecture**: Apple Silicon (arm64) & Intel (x86_64)
+- **Toolchain**: Swift 6.0+ (Xcode Command Line Tools installed; **full Xcode.app is not required**)
 
-### 运行单元测试
+### Build Commands
+
 ```bash
+# 1. Run unit test suite (128 tests)
 swift test
-```
 
-### 开发态直接启动
-```bash
-swift run FolioApp
-```
-
-### 打包发布原生 `.app`
-```bash
+# 2. Build release bundle (outputs to dist/Folio.app)
 ./scripts/build_app.sh release
+
+# 3. Build, sign, and install directly to /Applications/Folio.app
+./scripts/build_app.sh release --install
 ```
-构建产物输出于 `dist/Folio.app`，已完成标准目录组装、资源复制、应用图标生成与本地 ad-hoc 签名，可直接双击运行或拖动至 `/Applications`。
+
+The build script compiles SPM targets, generates high-resolution squircle application icons, assembles standard macOS bundle structures, applies local ad-hoc code signatures, and registers the app with LaunchServices.
+
+---
+
+## Architecture Overview
+
+```
+Folio/
+├── Package.swift               # Swift 6.0 manifest (zero third-party dependencies)
+├── Sources/
+│   ├── FolioCore/             # Pure Swift logic engine (no UI / WebKit dependencies)
+│   │   ├── HTMLRoundTripper.swift       # Shell extraction and lossless recomposition
+│   │   ├── HTMLSecurityScanner.swift    # Static script and threat detection
+│   │   ├── HTMLDiffEngine.swift         # Myers diff and hunk calculation
+│   │   ├── SingleFileBundler.swift      # Inlines CSS, JS, and image assets into single HTML
+│   │   ├── SourceLineIndex.swift        # O(log N) line and column coordinate index
+│   │   ├── SourceLocator.swift          # Preview ↔ Source bidirectional range mapping
+│   │   ├── HTMLHighlightPatcher.swift   # Annotation highlights and note management
+│   │   ├── StyleBlockManager.swift      # <style> rules and CSS variable manipulation
+│   │   ├── VersionSnapshotStore.swift   # Version history and snapshot storage
+│   │   ├── DocumentTrustStore.swift     # Security policy memory by (Path, SHA-256)
+│   │   └── ReadingProgressStore.swift   # Scroll progress tracking and restoration
+│   │
+│   └── FolioApp/              # AppKit + SwiftUI + WebKit application host
+│       ├── AppDelegate.swift            # Menus, system actions, and keyboard shortcuts
+│       ├── Window/                      # Window controllers and tab cycle mechanics
+│       ├── UI/                          # SwiftUI toolbars, status bars, and layout views
+│       ├── SourceEditor/                # TextKit 1 code editor, line ruler, syntax highlighter
+│       ├── WebEditor/                   # WKWebView controller, private WKContentWorld bridge
+│       ├── Panels/                      # Sidebar, Inspector, History, Security, Settings
+│       └── Resources/                   # Isolated JavaScript runtimes & CSS overlays
+│           ├── editor-runtime.js        # Core editing engine and Shadow DOM mounting
+│           ├── folio-selection-bar.js   # Floating text formatting toolbar
+│           ├── folio-slash-menu.js      # "/" block insertion palette
+│           ├── folio-table-editor.js    # Interactive table editor
+│           ├── folio-image-editor.js    # Floating image toolbar & transparent PNG export
+│           ├── folio-lightbox.js        # Liquid Glass zoom lightbox
+│           ├── folio-find.js            # CSS Custom Highlight API search runner
+│           └── folio-reader.js          # Reading themes and outline tracker
+│
+├── Tests/
+│   └── FolioCoreTests/        # 128 Swift Testing unit tests
+└── scripts/
+    ├── build_app.sh           # Automated packaging and installation script
+    └── generate_icon.swift    # Procedural squircle icon generator
+```
+
+---
+
+## License
+
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.

@@ -10,6 +10,7 @@ public final class HTMLDocument: NSDocument {
     public private(set) var contentVersion: UInt64 = 0
 
     public private(set) var initialSessionHTML: String = ""
+    private var hasLoadedDiskContent: Bool = false
     private var isRenamingFile: Bool = false
     private var recordedInitialSnapshotURLPath: String? = nil
 
@@ -26,7 +27,7 @@ public final class HTMLDocument: NSDocument {
                 fileWatcher?.onFileDidChangeExternally = { [weak self] in
                     self?.activeMainWindowController?.showExternalChangeBanner()
                 }
-                if !isRenamingFile {
+                if !isRenamingFile && hasLoadedDiskContent {
                     if recordedInitialSnapshotURLPath != url.standardizedFileURL.path {
                         let baseline = initialSessionHTML.isEmpty ? HTMLRoundTripper.recompose(model: model, newBodyInnerHTML: currentBodyHTML) : initialSessionHTML
                         recordedInitialSnapshotURLPath = url.standardizedFileURL.path
@@ -153,6 +154,7 @@ public final class HTMLDocument: NSDocument {
         self.model = decomposed
         self.currentBodyHTML = decomposed.bodyInnerHTML
         self.initialSessionHTML = htmlString
+        self.hasLoadedDiskContent = true
         if let url = self.fileURL {
             self.recordedInitialSnapshotURLPath = url.standardizedFileURL.path
             VersionSnapshotStore.shared.saveSnapshotAsync(html: htmlString, for: url, kind: .initial)
@@ -209,7 +211,11 @@ public final class HTMLDocument: NSDocument {
 
         try super.write(to: url, ofType: typeName, for: saveOperation, originalContentsURL: absoluteOriginalContentsURL)
         let savedHTML = HTMLRoundTripper.recompose(model: model, newBodyInnerHTML: currentBodyHTML)
-        VersionSnapshotStore.shared.saveSnapshotAsync(html: savedHTML, for: url, kind: .autoSave)
+        let normalizedPath = url.standardizedFileURL.path
+        let snapshotKind: VersionSnapshotKind = (recordedInitialSnapshotURLPath == nil) ? .initial : .autoSave
+        recordedInitialSnapshotURLPath = normalizedPath
+        hasLoadedDiskContent = true
+        VersionSnapshotStore.shared.saveSnapshotAsync(html: savedHTML, for: url, kind: snapshotKind)
         fileWatcher?.syncBaselineFromDisk()
     }
 

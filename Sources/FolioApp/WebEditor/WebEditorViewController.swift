@@ -3,6 +3,77 @@ import WebKit
 import UniformTypeIdentifiers
 import FolioCore
 
+public final class FolioWebView: WKWebView {
+    public var onDropHTMLFiles: (([URL]) -> Void)?
+    public var onHTMLDragHoverChanged: ((Bool) -> Void)?
+
+    public override init(frame: CGRect, configuration: WKWebViewConfiguration) {
+        super.init(frame: frame, configuration: configuration)
+        registerForDraggedTypes([.fileURL])
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        registerForDraggedTypes([.fileURL])
+    }
+
+    private func htmlFileURLs(from sender: any NSDraggingInfo) -> [URL] {
+        let objects = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true])
+        let urls: [URL] = (objects as? [URL]) ?? (objects as? [NSURL])?.map { $0 as URL } ?? []
+        return DroppedFileFilter.extractHTMLFileURLs(from: urls)
+    }
+
+    public override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        let htmlURLs = htmlFileURLs(from: sender)
+        if !htmlURLs.isEmpty {
+            onHTMLDragHoverChanged?(true)
+            return .copy
+        }
+        return super.draggingEntered(sender)
+    }
+
+    public override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        let htmlURLs = htmlFileURLs(from: sender)
+        if !htmlURLs.isEmpty {
+            return .copy
+        }
+        return super.draggingUpdated(sender)
+    }
+
+    public override func draggingExited(_ sender: (any NSDraggingInfo)?) {
+        onHTMLDragHoverChanged?(false)
+        super.draggingExited(sender)
+    }
+
+    public override func draggingEnded(_ sender: any NSDraggingInfo) {
+        onHTMLDragHoverChanged?(false)
+        super.draggingEnded(sender)
+    }
+
+    public override func prepareForDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        if !htmlFileURLs(from: sender).isEmpty {
+            return true
+        }
+        return super.prepareForDragOperation(sender)
+    }
+
+    public override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        onHTMLDragHoverChanged?(false)
+        let htmlURLs = htmlFileURLs(from: sender)
+        if !htmlURLs.isEmpty {
+            if Thread.isMainThread {
+                onDropHTMLFiles?(htmlURLs)
+            } else {
+                DispatchQueue.main.async { [weak self] in
+                    self?.onDropHTMLFiles?(htmlURLs)
+                }
+            }
+            return true
+        }
+        return super.performDragOperation(sender)
+    }
+}
+
 public final class WebEditorViewController: NSViewController, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
 
     public unowned var document: HTMLDocument
@@ -83,13 +154,26 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
         config.userContentController = userContent
         config.mediaTypesRequiringUserActionForPlayback = .all
 
-        // 3. Create WKWebView
-        webView = WKWebView(frame: .zero, configuration: config)
-        webView.navigationDelegate = self
-        webView.uiDelegate = self
-        webView.translatesAutoresizingMaskIntoConstraints = false
+        // 3. Create FolioWebView
+        let folioWebView = FolioWebView(frame: .zero, configuration: config)
+        folioWebView.onHTMLDragHoverChanged = { [weak self] hovering in
+            DispatchQueue.main.async {
+                self?.document.activeMainWindowController?.workspaceState.isHTMLDropTargeted = hovering
+            }
+        }
+        folioWebView.onDropHTMLFiles = { urls in
+            DispatchQueue.main.async {
+                for url in urls {
+                    NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, _ in }
+                }
+            }
+        }
+        folioWebView.navigationDelegate = self
+        folioWebView.uiDelegate = self
+        folioWebView.translatesAutoresizingMaskIntoConstraints = false
 
-        self.view = webView
+        self.webView = folioWebView
+        self.view = folioWebView
     }
 
     public override func viewDidLoad() {

@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import FolioCore
 
 public struct FolioWorkspaceView: View {
@@ -10,6 +11,7 @@ public struct FolioWorkspaceView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var isFindFieldFocused: Bool
+    @State private var isChromeHTMLDropTargeted: Bool = false
 
     public init(
         state: WorkspaceState,
@@ -29,6 +31,7 @@ public struct FolioWorkspaceView: View {
         VStack(spacing: 0) {
             // 1. Top Liquid Glass Toolbar
             TopToolbarView(state: state)
+                .onDrop(of: [.fileURL], isTargeted: $isChromeHTMLDropTargeted) { handleHTMLDrop(providers: $0) }
 
             // 2. Middle HStack (Sidebar + Center Workspace + Inspector)
             HStack(spacing: 0) {
@@ -44,6 +47,7 @@ public struct FolioWorkspaceView: View {
                 .allowsHitTesting(state.isSidebarOpen)
                 .accessibilityHidden(!state.isSidebarOpen)
                 .animation(reduceMotion ? nil : .smooth(duration: 0.24, extraBounce: 0), value: state.isSidebarOpen)
+                .onDrop(of: [.fileURL], isTargeted: $isChromeHTMLDropTargeted) { handleHTMLDrop(providers: $0) }
 
                 // Center Main Area
                 VStack(spacing: 0) {
@@ -71,13 +75,21 @@ public struct FolioWorkspaceView: View {
                 .allowsHitTesting(state.isInspectorOpen)
                 .accessibilityHidden(!state.isInspectorOpen)
                 .animation(reduceMotion ? nil : .smooth(duration: 0.24, extraBounce: 0), value: state.isInspectorOpen)
+                .onDrop(of: [.fileURL], isTargeted: $isChromeHTMLDropTargeted) { handleHTMLDrop(providers: $0) }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             // 3. Bottom Status Bar
             BottomStatusBarView(state: state)
+                .onDrop(of: [.fileURL], isTargeted: $isChromeHTMLDropTargeted) { handleHTMLDrop(providers: $0) }
         }
         .frame(minWidth: 780, minHeight: 520)
+        .overlay {
+            if state.isHTMLDropTargeted || isChromeHTMLDropTargeted {
+                htmlDropOverlay
+            }
+        }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: state.isHTMLDropTargeted || isChromeHTMLDropTargeted)
         .onChange(of: state.isFindBarVisible) { _, isVisible in
             if isVisible {
                 DispatchQueue.main.async {
@@ -320,5 +332,81 @@ public struct FolioWorkspaceView: View {
             }
             return .ignored
         }
+    }
+
+    // MARK: - HTML Drag & Drop Handling
+
+    private func handleHTMLDrop(providers: [NSItemProvider]) -> Bool {
+        let validProviders = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
+        guard !validProviders.isEmpty else { return false }
+
+        let group = DispatchGroup()
+        let lock = NSLock()
+        var collectedURLs: [URL] = []
+
+        for provider in validProviders {
+            group.enter()
+            provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, error in
+                defer { group.leave() }
+                guard error == nil, let item else { return }
+
+                var extractedURL: URL?
+                if let url = item as? URL {
+                    extractedURL = url
+                } else if let nsURL = item as? NSURL {
+                    extractedURL = nsURL as URL
+                } else if let data = item as? Data {
+                    if let url = URL(dataRepresentation: data, relativeTo: nil) {
+                        extractedURL = url
+                    } else if let string = String(data: data, encoding: .utf8),
+                              let url = URL(string: string.trimmingCharacters(in: .whitespacesAndNewlines)) {
+                        extractedURL = url
+                    }
+                } else if let str = item as? String, let url = URL(string: str) {
+                    extractedURL = url
+                }
+
+                if let extractedURL {
+                    lock.lock()
+                    collectedURLs.append(extractedURL)
+                    lock.unlock()
+                }
+            }
+        }
+
+        group.notify(queue: .main) {
+            let htmlURLs = DroppedFileFilter.extractHTMLFileURLs(from: collectedURLs)
+            for url in htmlURLs {
+                NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, _ in }
+            }
+        }
+
+        return true
+    }
+
+    private var htmlDropOverlay: some View {
+        ZStack(alignment: .bottom) {
+            RoundedRectangle(cornerRadius: FolioMetrics.cornerRadiusMD, style: .continuous)
+                .strokeBorder(Color.accentColor.opacity(0.65), lineWidth: 2)
+                .padding(2)
+
+            HStack(spacing: 8) {
+                Image(systemName: "doc.badge.plus")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Color.accentColor)
+
+                Text("松开以打开 HTML 文件")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Color.primary)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .folioGlassPill(cornerRadius: 20)
+            .shadow(color: Color.black.opacity(0.12), radius: 10, x: 0, y: 4)
+            .padding(.bottom, 48)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .allowsHitTesting(false)
+        .transition(.opacity)
     }
 }

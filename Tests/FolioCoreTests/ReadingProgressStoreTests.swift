@@ -67,4 +67,31 @@ import Testing
         #expect(store.load(filePath: file3) != nil)
         #expect(store.load(filePath: file4) != nil)
     }
+
+    @Test func testSaveAsyncUpdatesImmediatelyAndPersistsAcrossInstances() {
+        let (store, defaults, suiteName) = makeIsolatedStore()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let filePath = "/tmp/folio/documents/async_guide.html"
+
+        store.saveAsync(filePath: filePath, scrollY: 680.0, progress: 0.42, timestamp: 2000.0)
+
+        // 1. Immediately readable from memory cache
+        let immediate = store.load(filePath: filePath)
+        #expect(immediate != nil)
+        #expect(immediate?.scrollY == 680.0)
+        #expect(immediate?.progress == 0.42)
+        #expect(immediate?.updatedAt == 2000.0)
+
+        // 2. Flush pending writes to ensure background queue completes
+        store.flushPendingWritesForTesting()
+
+        // 3. Construct a brand new instance and verify persistence
+        let newStore = ReadingProgressStore(defaults: defaults, storageKey: "test.reading.progress")
+        let persisted = newStore.load(filePath: filePath)
+        #expect(persisted != nil)
+        #expect(persisted?.scrollY == 680.0)
+        #expect(persisted?.progress == 0.42)
+        #expect(persisted?.updatedAt == 2000.0)
+    }
 }

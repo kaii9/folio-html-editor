@@ -48,8 +48,30 @@
     }
   }
 
+  function setupScrollPerformanceHints() {
+    if (!document.getElementById("__folio_perf_style__")) {
+      const styleEl = document.createElement("style");
+      styleEl.id = "__folio_perf_style__";
+      styleEl.textContent = "figure, .video-embed {\n  content-visibility: auto;\n  contain-intrinsic-size: auto 360px;\n}\n";
+      const target = document.head || document.documentElement;
+      if (target) {
+        target.appendChild(styleEl);
+      }
+    }
+    if (!utils.isEditMode() && document.body) {
+      const images = document.body.querySelectorAll("img");
+      for (let i = 0; i < images.length; i++) {
+        const img = images[i];
+        if (!img.getAttribute("decoding")) {
+          img.decoding = "async";
+        }
+      }
+    }
+  }
+
   function initFolio() {
     const isEdit = utils.isEditMode();
+    setupScrollPerformanceHints();
 
     // 1. Mount isolated Shadow DOM container on documentElement (NEVER inside body)
     let host = document.getElementById("__folio_ui_root__");
@@ -297,8 +319,70 @@
   // MARK: - Outline Scroll Spy
   let lastActiveHeadingId = null;
   let scrollSpyDebounceTimer = null;
+  let outlineObserver = null;
+  const visibleHeadings = new Set();
+
+  function updateActiveHeadingFromVisible() {
+    const headings = document.querySelectorAll("h1, h2, h3, h4");
+    if (!headings || headings.length === 0) return;
+
+    let activeHeading = null;
+    for (let i = 0; i < headings.length; i++) {
+      if (visibleHeadings.has(headings[i])) {
+        activeHeading = headings[i];
+        break;
+      }
+    }
+
+    if (!activeHeading && visibleHeadings.size === 0 && window.scrollY <= 100 && headings.length > 0) {
+      activeHeading = headings[0];
+    }
+
+    if (activeHeading) {
+      const id = activeHeading.getAttribute("id") || activeHeading.id;
+      if (id && id !== lastActiveHeadingId) {
+        lastActiveHeadingId = id;
+        utils.postToSwift({ type: "activeHeadingChanged", id: id });
+      }
+    }
+  }
+
+  function refreshOutlineScrollSpy() {
+    if (typeof IntersectionObserver === "undefined") {
+      return;
+    }
+
+    if (!outlineObserver) {
+      outlineObserver = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            visibleHeadings.add(entry.target);
+          } else {
+            visibleHeadings.delete(entry.target);
+          }
+        });
+        updateActiveHeadingFromVisible();
+      }, {
+        rootMargin: "-10% 0px -75% 0px",
+        threshold: 0
+      });
+    } else {
+      outlineObserver.disconnect();
+      visibleHeadings.clear();
+    }
+
+    const headings = document.querySelectorAll("h1, h2, h3, h4");
+    headings.forEach((h) => {
+      outlineObserver.observe(h);
+    });
+  }
 
   function setupOutlineScrollSpy() {
+    if (typeof IntersectionObserver !== "undefined") {
+      refreshOutlineScrollSpy();
+      return;
+    }
+
     function checkActiveHeading() {
       const headings = document.querySelectorAll("h1, h2, h3, h4");
       if (!headings || headings.length === 0) return;
@@ -423,6 +507,7 @@
         type: "outlineChanged",
         items: items
       });
+      refreshOutlineScrollSpy();
     }
   }
 
@@ -675,20 +760,23 @@
     }, true);
 
     window.addEventListener("scroll", () => {
-      isMetaKeyPressed = false;
-      hideInspectOverlay();
+      if (isMetaKeyPressed || (inspectBoxEl && inspectBoxEl.style.display !== "none")) {
+        isMetaKeyPressed = false;
+        hideInspectOverlay();
+      }
     }, true);
   }
 
   // MARK: - Reading Progress Bar & Throttled Reporting
   let readingProgressBar = null;
+  let cachedMaxScroll = 0;
+  let lastReportedPercent = -1;
   let lastProgressReportTime = 0;
-  let progressReportTimer = null;
+  let idleReportTimer = null;
 
-  function calculateReadingProgress() {
+  function refreshCachedMaxScroll() {
     const docElem = document.documentElement;
     const body = document.body;
-    const scrollTop = window.scrollY || (docElem ? docElem.scrollTop : 0) || (body ? body.scrollTop : 0) || 0;
     const scrollHeight = Math.max(
       docElem ? docElem.scrollHeight : 0,
       body ? body.scrollHeight : 0,
@@ -697,10 +785,19 @@
       docElem ? docElem.clientHeight : 0
     );
     const clientHeight = window.innerHeight || (docElem ? docElem.clientHeight : 0) || 0;
-    const maxScroll = Math.max(0, scrollHeight - clientHeight);
+    cachedMaxScroll = Math.max(0, scrollHeight - clientHeight);
+    return cachedMaxScroll;
+  }
+
+  function calculateReadingProgress() {
+    const scrollTop = window.scrollY || 0;
+    let max = cachedMaxScroll;
+    if (max <= 0) {
+      max = refreshCachedMaxScroll();
+    }
     return {
       scrollTop: scrollTop,
-      progress: maxScroll > 0 ? Math.min(1, Math.max(0, scrollTop / maxScroll)) : 0
+      progress: max > 0 ? Math.min(1, Math.max(0, scrollTop / max)) : 0
     };
   }
 
@@ -711,12 +808,42 @@
     readingProgressBar.className = "folio-reading-progress-bar";
     root.appendChild(readingProgressBar);
 
+    refreshCachedMaxScroll();
+
+    window.addEventListener("resize", () => {
+      refreshCachedMaxScroll();
+      updateProgressBar(false);
+    }, { passive: true });
+
+    window.addEventListener("load", () => {
+      refreshCachedMaxScroll();
+      updateProgressBar(false);
+    }, { passive: true });
+
+    if (typeof ResizeObserver !== "undefined" && document.body) {
+      let resizeThrottleTimer = null;
+      const ro = new ResizeObserver(() => {
+        if (!resizeThrottleTimer) {
+          resizeThrottleTimer = setTimeout(() => {
+            resizeThrottleTimer = null;
+            refreshCachedMaxScroll();
+          }, 200);
+        }
+      });
+      ro.observe(document.body);
+    }
+
     let rafPending = false;
 
     function updateProgressBar(shouldReport) {
       rafPending = false;
       if (!readingProgressBar) return;
-      const { scrollTop, progress } = calculateReadingProgress();
+      const scrollTop = window.scrollY || 0;
+      let max = cachedMaxScroll;
+      if (max <= 0) {
+        max = refreshCachedMaxScroll();
+      }
+      const progress = max > 0 ? Math.min(1, Math.max(0, scrollTop / max)) : 0;
       readingProgressBar.style.transform = "scaleX(" + progress + ")";
       readingProgressBar.style.opacity = scrollTop > 10 ? "0.85" : "0";
       if (shouldReport) {
@@ -735,31 +862,32 @@
   }
 
   function scheduleReadingProgressReport(scrollY, progress) {
+    const currentPercent = Math.round(progress * 100);
     const now = Date.now();
-    const elapsed = now - lastProgressReportTime;
 
-    const doReport = () => {
-      lastProgressReportTime = Date.now();
-      const current = calculateReadingProgress();
+    if (now - lastProgressReportTime >= 800 && currentPercent !== lastReportedPercent) {
+      lastProgressReportTime = now;
+      lastReportedPercent = currentPercent;
       utils.postToSwift({
         type: "readingProgress",
-        scrollY: Math.round(current.scrollTop),
-        progress: Number(current.progress.toFixed(4))
+        scrollY: Math.round(scrollY),
+        progress: Number(progress.toFixed(4))
       });
-    };
-
-    if (elapsed >= 400) {
-      if (progressReportTimer) {
-        clearTimeout(progressReportTimer);
-        progressReportTimer = null;
-      }
-      doReport();
-    } else if (!progressReportTimer) {
-      progressReportTimer = setTimeout(() => {
-        progressReportTimer = null;
-        doReport();
-      }, 400 - elapsed);
     }
+
+    if (idleReportTimer) {
+      clearTimeout(idleReportTimer);
+    }
+    idleReportTimer = setTimeout(() => {
+      idleReportTimer = null;
+      lastProgressReportTime = Date.now();
+      lastReportedPercent = Math.round(progress * 100);
+      utils.postToSwift({
+        type: "readingProgress",
+        scrollY: Math.round(scrollY),
+        progress: Number(progress.toFixed(4))
+      });
+    }, 350);
   }
 
   // MARK: - Restored Progress Toast

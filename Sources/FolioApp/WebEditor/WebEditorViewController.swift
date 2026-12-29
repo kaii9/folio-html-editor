@@ -296,10 +296,12 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
 
         case .readingProgress(let scrollY, let progress):
             if let state = document.activeMainWindowController?.workspaceState {
-                state.readingProgress = progress
+                if Int((state.readingProgress * 100).rounded()) != Int((progress * 100).rounded()) {
+                    state.readingProgress = progress
+                }
             }
             if let path = document.fileURL?.path {
-                ReadingProgressStore.shared.save(filePath: path, scrollY: scrollY, progress: progress)
+                ReadingProgressStore.shared.saveAsync(filePath: path, scrollY: scrollY, progress: progress)
             }
 
         case .requestEditAtPoint(let scrollY, let cx, let cy):

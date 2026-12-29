@@ -1,16 +1,33 @@
 import Foundation
 
+public struct ReadingAnnotation: Equatable, Identifiable, Codable, Sendable {
+    public let id: String
+    public let index: Int
+    public let text: String
+    public let note: String?
+    public let color: String
+
+    public init(id: String, index: Int, text: String, note: String?, color: String) {
+        self.id = id
+        self.index = index
+        self.text = text
+        self.note = note
+        self.color = color
+    }
+}
+
 public enum HTMLHighlightPatcher {
 
     /// 在纯净 bodyHTML 的可见文本节点区间内精准定位 `selectedText`（避开 HTML 标签内部及 script/style/template），
     /// 利用 contextBefore / contextAfter 消除重复文本歧义，包裹为 `<mark style="...">...</mark>`。
-    /// 若未找到匹配，返回 nil。
+    /// 若提供了 note，则写入 `data-note="..."` 属性（进行 HTML 转义）。若未找到匹配，返回 nil。
     public static func applyHighlight(
         in bodyHTML: String,
         selectedText: String,
         contextBefore: String = "",
         contextAfter: String = "",
-        color: String = "rgba(250, 204, 21, 0.35)"
+        color: String = "rgba(250, 204, 21, 0.35)",
+        note: String? = nil
     ) -> String? {
         guard !selectedText.isEmpty,
               !selectedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
@@ -73,7 +90,14 @@ public enum HTMLHighlightPatcher {
         }
 
         // 5. 替换最佳匹配项为 <mark ...>selectedText</mark>
-        let markTag = "<mark style=\"background: \(color); border-radius: 3px; padding: 0 2px;\">\(selectedText)</mark>"
+        let markTag: String
+        let trimmedNote = note?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let trimmedNote = trimmedNote, !trimmedNote.isEmpty {
+            let escapedNote = escapeHTMLAttribute(trimmedNote)
+            markTag = "<mark style=\"background: \(color); border-radius: 3px; padding: 0 2px;\" data-note=\"\(escapedNote)\">\(selectedText)</mark>"
+        } else {
+            markTag = "<mark style=\"background: \(color); border-radius: 3px; padding: 0 2px;\">\(selectedText)</mark>"
+        }
         var result = bodyHTML
         result.replaceSubrange(bestRange, with: markTag)
         return result
@@ -143,7 +167,175 @@ public enum HTMLHighlightPatcher {
         return result
     }
 
+    /// 提取 bodyHTML 中按出现顺序的所有 `<mark ...>...</mark>` 高亮与批注。
+    public static func extractAnnotations(from bodyHTML: String) -> [ReadingAnnotation] {
+        let markPattern = "(?i)<mark\\b([^>]*)>([\\s\\S]*?)<\\/mark\\s*>"
+        guard let markRegex = try? NSRegularExpression(pattern: markPattern) else {
+            return []
+        }
+
+        let fullNSRange = NSRange(bodyHTML.startIndex..., in: bodyHTML)
+        let matches = markRegex.matches(in: bodyHTML, range: fullNSRange)
+
+        var annotations: [ReadingAnnotation] = []
+
+        for (index, match) in matches.enumerated() {
+            guard let attrsRange = Range(match.range(at: 1), in: bodyHTML),
+                  let innerRange = Range(match.range(at: 2), in: bodyHTML) else {
+                continue
+            }
+
+            let attrs = String(bodyHTML[attrsRange])
+            let innerHTML = String(bodyHTML[innerRange])
+            let text = stripHTMLTags(innerHTML).trimmingCharacters(in: .whitespacesAndNewlines)
+
+            // 提取 data-note（做 HTML 实体反转义）
+            var note: String? = nil
+            let notePattern = "(?i)data-note\\s*=\\s*(\"([^\"]*)\"|'([^']*)')"
+            if let noteRegex = try? NSRegularExpression(pattern: notePattern),
+               let noteMatch = noteRegex.firstMatch(in: attrs, range: NSRange(attrs.startIndex..., in: attrs)) {
+                let valNSRange = noteMatch.range(at: 2).location != NSNotFound ? noteMatch.range(at: 2) : noteMatch.range(at: 3)
+                if let valRange = Range(valNSRange, in: attrs) {
+                    let rawVal = String(attrs[valRange])
+                    let unescaped = unescapeHTMLAttribute(rawVal)
+                    let trimmed = unescaped.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !trimmed.isEmpty {
+                        note = unescaped
+                    }
+                }
+            }
+
+            // 提取 background: 颜色（缺省回退 "rgba(250, 204, 21, 0.35)"）
+            var color = "rgba(250, 204, 21, 0.35)"
+            let colorPattern = "(?i)background:\\s*([^;\"']+)"
+            if let colorRegex = try? NSRegularExpression(pattern: colorPattern),
+               let colorMatch = colorRegex.firstMatch(in: attrs, range: NSRange(attrs.startIndex..., in: attrs)),
+               let colorRange = Range(colorMatch.range(at: 1), in: attrs) {
+                let matchedColor = String(attrs[colorRange]).trimmingCharacters(in: .whitespacesAndNewlines)
+                if !matchedColor.isEmpty {
+                    color = matchedColor
+                }
+            }
+
+            annotations.append(
+                ReadingAnnotation(
+                    id: "ann-\(index)",
+                    index: index,
+                    text: text,
+                    note: note,
+                    color: color
+                )
+            )
+        }
+
+        return annotations
+    }
+
+    /// 精确定位第 targetIndex 个 `<mark ...>...</mark>`，若 note 非空则更新或插入 data-note="\(escapedNote)"，
+    /// 若 note 为 nil 或空则移除 data-note="..." 属性；越界返回 nil。
+    public static func updateHighlightNote(
+        in bodyHTML: String,
+        at targetIndex: Int,
+        note: String?
+    ) -> String? {
+        guard targetIndex >= 0 else { return nil }
+
+        let markPattern = "(?i)<mark\\b([^>]*)>([\\s\\S]*?)<\\/mark\\s*>"
+        guard let markRegex = try? NSRegularExpression(pattern: markPattern) else {
+            return nil
+        }
+
+        let fullNSRange = NSRange(bodyHTML.startIndex..., in: bodyHTML)
+        let matches = markRegex.matches(in: bodyHTML, range: fullNSRange)
+
+        guard targetIndex < matches.count else {
+            return nil
+        }
+
+        let targetMatch = matches[targetIndex]
+        guard let fullRange = Range(targetMatch.range, in: bodyHTML),
+              let attrsRange = Range(targetMatch.range(at: 1), in: bodyHTML),
+              let innerRange = Range(targetMatch.range(at: 2), in: bodyHTML) else {
+            return nil
+        }
+
+        var attrs = String(bodyHTML[attrsRange])
+        let trimmedNote = note?.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        let noteAttrPattern = "(?i)\\s*data-note\\s*=\\s*(\"[^\"]*\"|'[^']*')"
+        let noteAttrRegex = try? NSRegularExpression(pattern: noteAttrPattern)
+
+        if let trimmedNote = trimmedNote, !trimmedNote.isEmpty {
+            let escapedNote = escapeHTMLAttribute(trimmedNote)
+            let newAttrString = " data-note=\"\(escapedNote)\""
+            if let noteAttrRegex = noteAttrRegex,
+               let existingMatch = noteAttrRegex.firstMatch(in: attrs, range: NSRange(attrs.startIndex..., in: attrs)),
+               let existingRange = Range(existingMatch.range, in: attrs) {
+                attrs.replaceSubrange(existingRange, with: newAttrString)
+            } else {
+                attrs.append(newAttrString)
+            }
+        } else {
+            // 移除 data-note
+            if let noteAttrRegex = noteAttrRegex {
+                let range = NSRange(attrs.startIndex..., in: attrs)
+                attrs = noteAttrRegex.stringByReplacingMatches(in: attrs, options: [], range: range, withTemplate: "")
+            }
+        }
+
+        let newOpenTag = "<mark\(attrs)>"
+        let openTagRange = fullRange.lowerBound..<innerRange.lowerBound
+
+        var result = bodyHTML
+        result.replaceSubrange(openTagRange, with: newOpenTag)
+        return result
+    }
+
+    /// 精确定位第 targetIndex 个 `<mark ...>inner</mark>`，替换为 inner（保留原文本）；越界返回 nil。
+    public static func removeHighlight(in bodyHTML: String, at targetIndex: Int) -> String? {
+        guard targetIndex >= 0 else { return nil }
+
+        let markPattern = "(?i)<mark\\b[^>]*>([\\s\\S]*?)<\\/mark\\s*>"
+        guard let markRegex = try? NSRegularExpression(pattern: markPattern) else {
+            return nil
+        }
+
+        let fullNSRange = NSRange(bodyHTML.startIndex..., in: bodyHTML)
+        let matches = markRegex.matches(in: bodyHTML, range: fullNSRange)
+
+        guard targetIndex < matches.count else {
+            return nil
+        }
+
+        let targetMatch = matches[targetIndex]
+        guard let fullRange = Range(targetMatch.range, in: bodyHTML),
+              let innerRange = Range(targetMatch.range(at: 1), in: bodyHTML) else {
+            return nil
+        }
+
+        let innerText = String(bodyHTML[innerRange])
+        var result = bodyHTML
+        result.replaceSubrange(fullRange, with: innerText)
+        return result
+    }
+
     // MARK: - Private Helpers
+
+    private static func escapeHTMLAttribute(_ string: String) -> String {
+        return string
+            .replacingOccurrences(of: "&", with: "&amp;")
+            .replacingOccurrences(of: "\"", with: "&quot;")
+            .replacingOccurrences(of: "<", with: "&lt;")
+            .replacingOccurrences(of: ">", with: "&gt;")
+    }
+
+    private static func unescapeHTMLAttribute(_ string: String) -> String {
+        return string
+            .replacingOccurrences(of: "&quot;", with: "\"")
+            .replacingOccurrences(of: "&lt;", with: "<")
+            .replacingOccurrences(of: "&gt;", with: ">")
+            .replacingOccurrences(of: "&amp;", with: "&")
+    }
 
     private static func extractSurroundingPlainText(
         from html: String,

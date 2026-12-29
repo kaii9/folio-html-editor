@@ -220,4 +220,154 @@ import Foundation
         let tabUnindented = SourceLocator.indentLines(in: tabIndented, selectedRange: NSRange(location: 0, length: (tabIndented as NSString).length), unindent: true)
         #expect(tabUnindented.newText == "Tab缩进行\n一格空格行\n")
     }
+
+    @Test func testExtractElementHintInsideOpeningTagAndInnerText() {
+        let html = """
+        <!DOCTYPE html>
+        <html>
+        <body>
+          <h2 id="sec-1" class="title">架构设计</h2>
+        </body>
+        </html>
+        """
+        let nsHTML = html as NSString
+        let openTagRange = nsHTML.range(of: "<h2 id=\"sec-1\" class=\"title\">")
+        #expect(openTagRange.location != NSNotFound)
+        let textRange = nsHTML.range(of: "架构设计")
+        #expect(textRange.location != NSNotFound)
+
+        // 1. 点击在开标签内部
+        let tagClickOffset = openTagRange.location + 8
+        let hintFromTag = SourceLocator.extractElementHint(in: html, atUTF16Offset: tagClickOffset)
+        #expect(hintFromTag != nil)
+        if let h1 = hintFromTag {
+            #expect(h1.tag == "h2")
+            #expect(h1.elementID == "sec-1")
+            #expect(h1.classes == ["title"])
+            #expect(h1.textSnippet == "架构设计")
+            #expect(nsHTML.substring(with: h1.sourceRange) == "<h2 id=\"sec-1\" class=\"title\">架构设计</h2>")
+        }
+
+        // 2. 点击在正文文字内部
+        let textClickOffset = textRange.location + 2
+        let hintFromText = SourceLocator.extractElementHint(in: html, atUTF16Offset: textClickOffset)
+        #expect(hintFromText != nil)
+        if let h2 = hintFromText {
+            #expect(h2.tag == "h2")
+            #expect(h2.elementID == "sec-1")
+            #expect(h2.classes == ["title"])
+            #expect(h2.textSnippet == "架构设计")
+            #expect(nsHTML.substring(with: h2.sourceRange) == "<h2 id=\"sec-1\" class=\"title\">架构设计</h2>")
+        }
+    }
+
+    @Test func testExtractElementHintDistinguishesMinifiedInlineButtons() {
+        let html = """
+        <div class="hero-actions"><a class="button" href="#route">查看学习顺序</a><a class="button secondary" href="#orientation">从材料与业务开始</a><button class="quiet" id="print-guide">打印 / 保存为 PDF</button></div>
+        """
+        let nsHTML = html as NSString
+
+        let btn1TextRange = nsHTML.range(of: "查看学习顺序")
+        let btn2TextRange = nsHTML.range(of: "从材料与业务开始")
+        let btn3TextRange = nsHTML.range(of: "打印 / 保存为 PDF")
+
+        // 按钮 1
+        let hint1 = SourceLocator.extractElementHint(in: html, atUTF16Offset: btn1TextRange.location + 1)
+        #expect(hint1 != nil)
+        if let h = hint1 {
+            #expect(h.tag == "a")
+            #expect(h.classes == ["button"])
+            #expect(h.href == "#route")
+            #expect(h.textSnippet == "查看学习顺序")
+            #expect(nsHTML.substring(with: h.sourceRange) == "<a class=\"button\" href=\"#route\">查看学习顺序</a>")
+        }
+
+        // 按钮 2
+        let hint2 = SourceLocator.extractElementHint(in: html, atUTF16Offset: btn2TextRange.location + 1)
+        #expect(hint2 != nil)
+        if let h = hint2 {
+            #expect(h.tag == "a")
+            #expect(h.classes == ["button", "secondary"])
+            #expect(h.href == "#orientation")
+            #expect(h.textSnippet == "从材料与业务开始")
+            #expect(nsHTML.substring(with: h.sourceRange) == "<a class=\"button secondary\" href=\"#orientation\">从材料与业务开始</a>")
+        }
+
+        // 按钮 3
+        let hint3 = SourceLocator.extractElementHint(in: html, atUTF16Offset: btn3TextRange.location + 1)
+        #expect(hint3 != nil)
+        if let h = hint3 {
+            #expect(h.tag == "button")
+            #expect(h.classes == ["quiet"])
+            #expect(h.elementID == "print-guide")
+            #expect(h.textSnippet == "打印 / 保存为 PDF")
+            #expect(nsHTML.substring(with: h.sourceRange) == "<button class=\"quiet\" id=\"print-guide\">打印 / 保存为 PDF</button>")
+        }
+    }
+
+    @Test func testExtractElementHintIgnoresHeadStyleAndScriptRegions() {
+        let html = """
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <title>测试文档</title>
+          <style>
+            body { font-size: 14px; }
+          </style>
+        </head>
+        <body>
+          <!-- 这是 HTML 注释 -->
+          <script>
+            console.log("hello");
+          </script>
+          <p>正文内容</p>
+        </body>
+        </html>
+        """
+        let nsHTML = html as NSString
+
+        // 点击在 <head> 内 (<title>)
+        let titleRange = nsHTML.range(of: "测试文档")
+        #expect(SourceLocator.extractElementHint(in: html, atUTF16Offset: titleRange.location) == nil)
+
+        // 点击在 <style> 内
+        let styleRange = nsHTML.range(of: "font-size")
+        #expect(SourceLocator.extractElementHint(in: html, atUTF16Offset: styleRange.location) == nil)
+
+        // 点击在注释内
+        let commentRange = nsHTML.range(of: "HTML 注释")
+        #expect(SourceLocator.extractElementHint(in: html, atUTF16Offset: commentRange.location) == nil)
+
+        // 点击在 <script> 内
+        let scriptRange = nsHTML.range(of: "console.log")
+        #expect(SourceLocator.extractElementHint(in: html, atUTF16Offset: scriptRange.location) == nil)
+
+        // 点击在正文内应正常定位
+        let pRange = nsHTML.range(of: "正文内容")
+        let pHint = SourceLocator.extractElementHint(in: html, atUTF16Offset: pRange.location)
+        #expect(pHint != nil)
+        #expect(pHint?.tag == "p")
+    }
+
+    @Test func testExtractElementHintHandlesSelfClosingImageTag() {
+        let html = """
+        <div class="gallery">
+          <img class="hero-img" src="a.png" alt="示例">
+        </div>
+        """
+        let nsHTML = html as NSString
+        let imgRange = nsHTML.range(of: "<img class=\"hero-img\" src=\"a.png\" alt=\"示例\">")
+        #expect(imgRange.location != NSNotFound)
+
+        // 点击在 img 标签内
+        let imgOffset = imgRange.location + 10
+        let hint = SourceLocator.extractElementHint(in: html, atUTF16Offset: imgOffset)
+        #expect(hint != nil)
+        if let h = hint {
+            #expect(h.tag == "img")
+            #expect(h.classes == ["hero-img"])
+            #expect(h.textSnippet == nil)
+            #expect(h.sourceRange == imgRange)
+        }
+    }
 }

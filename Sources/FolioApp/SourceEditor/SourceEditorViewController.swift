@@ -1,10 +1,63 @@
 import AppKit
 import FolioCore
 
+public final class FolioSourceTextView: NSTextView {
+
+    public var onCommandClickOffset: ((Int) -> Void)?
+    public var onContextLocatePreview: ((Int) -> Void)?
+
+    private var contextClickOffset: Int?
+
+    public override init(frame frameRect: NSRect, textContainer container: NSTextContainer?) {
+        super.init(frame: frameRect, textContainer: container)
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+    }
+
+    public override func mouseDown(with event: NSEvent) {
+        if event.modifierFlags.contains(.command) && event.clickCount == 1 {
+            let pt = convert(event.locationInWindow, from: nil)
+            let idx = characterIndexForInsertion(at: pt)
+            onCommandClickOffset?(idx)
+            return
+        }
+        super.mouseDown(with: event)
+    }
+
+    public override func menu(for event: NSEvent) -> NSMenu? {
+        let baseMenu = super.menu(for: event) ?? NSMenu()
+        let pt = convert(event.locationInWindow, from: nil)
+        let clickIdx = characterIndexForInsertion(at: pt)
+        let selectedRange = selectedRange()
+        let effectiveOffset: Int
+        if selectedRange.length > 0 && selectedRange.location <= clickIdx && clickIdx < selectedRange.location + selectedRange.length {
+            effectiveOffset = selectedRange.location
+        } else {
+            effectiveOffset = clickIdx
+        }
+        self.contextClickOffset = effectiveOffset
+
+        let item = NSMenuItem(title: "在预览中定位", action: #selector(locateInPreviewAction(_:)), keyEquivalent: "")
+        item.target = self
+
+        baseMenu.insertItem(item, at: 0)
+        baseMenu.insertItem(NSMenuItem.separator(), at: 1)
+        return baseMenu
+    }
+
+    @objc private func locateInPreviewAction(_ sender: Any?) {
+        let offset = contextClickOffset ?? selectedRange().location
+        onContextLocatePreview?(offset)
+    }
+}
+
 public final class SourceEditorViewController: NSViewController, NSTextViewDelegate {
 
     public let scrollView: NSScrollView
     public let textView: NSTextView
+    private let sourceTextView: FolioSourceTextView
     private var rulerView: LineNumberRulerView!
     public let syntaxHighlighter = HTMLSyntaxHighlighter()
 
@@ -12,6 +65,7 @@ public final class SourceEditorViewController: NSViewController, NSTextViewDeleg
     private var scrollThrottleTimer: Timer?
     public var onTextDidChange: ((String) -> Void)?
     public var onStatsChanged: ((Int, Int) -> Void)?
+    public var onLocateInPreview: ((SourceElementHint) -> Void)?
 
     private var pendingText: String?
     private var lastLayoutWidth: CGFloat = 0
@@ -19,10 +73,20 @@ public final class SourceEditorViewController: NSViewController, NSTextViewDeleg
     public private(set) var cachedCharCount: Int = 0
 
     public override init(nibName nibNameOrNil: NSNib.Name?, bundle nibBundleOrNil: Bundle?) {
-        let sv = NSTextView.scrollableTextView()
+        let sv = NSScrollView(frame: NSRect(x: 0, y: 0, width: 600, height: 600))
+        let textStorage = NSTextStorage()
+        let layoutManager = NSLayoutManager()
+        textStorage.addLayoutManager(layoutManager)
+        let textContainer = NSTextContainer(containerSize: NSSize(width: 572, height: CGFloat.greatestFiniteMagnitude))
+        textContainer.widthTracksTextView = true
+        layoutManager.addTextContainer(textContainer)
+        let tv = FolioSourceTextView(frame: NSRect(x: 0, y: 0, width: 600, height: 600), textContainer: textContainer)
+        sv.documentView = tv
         self.scrollView = sv
-        self.textView = (sv.documentView as? NSTextView) ?? NSTextView()
+        self.sourceTextView = tv
+        self.textView = tv
         super.init(nibName: nibNameOrNil, bundle: nibBundleOrNil)
+        setupSourceTextViewCallbacks()
     }
 
     public convenience init() {
@@ -30,10 +94,37 @@ public final class SourceEditorViewController: NSViewController, NSTextViewDeleg
     }
 
     required init?(coder: NSCoder) {
-        let sv = NSTextView.scrollableTextView()
+        let sv = NSScrollView(frame: NSRect(x: 0, y: 0, width: 600, height: 600))
+        let textStorage = NSTextStorage()
+        let layoutManager = NSLayoutManager()
+        textStorage.addLayoutManager(layoutManager)
+        let textContainer = NSTextContainer(containerSize: NSSize(width: 572, height: CGFloat.greatestFiniteMagnitude))
+        textContainer.widthTracksTextView = true
+        layoutManager.addTextContainer(textContainer)
+        let tv = FolioSourceTextView(frame: NSRect(x: 0, y: 0, width: 600, height: 600), textContainer: textContainer)
+        sv.documentView = tv
         self.scrollView = sv
-        self.textView = (sv.documentView as? NSTextView) ?? NSTextView()
+        self.sourceTextView = tv
+        self.textView = tv
         super.init(coder: coder)
+        setupSourceTextViewCallbacks()
+    }
+
+    private func setupSourceTextViewCallbacks() {
+        sourceTextView.onCommandClickOffset = { [weak self] offset in
+            self?.handleLocateInPreview(at: offset)
+        }
+        sourceTextView.onContextLocatePreview = { [weak self] offset in
+            self?.handleLocateInPreview(at: offset)
+        }
+    }
+
+    private func handleLocateInPreview(at offset: Int) {
+        guard let hint = SourceLocator.extractElementHint(in: textView.string, atUTF16Offset: offset) else {
+            return
+        }
+        textView.showFindIndicator(for: hint.sourceRange)
+        onLocateInPreview?(hint)
     }
 
     deinit {

@@ -7,6 +7,8 @@
 
   window.__folioInternal = window.__folioInternal || {};
 
+  const supportsCSSHighlights = (typeof CSS !== "undefined" && !!CSS.highlights && typeof Highlight !== "undefined");
+
   let shadowRoot = null;
   let layerEl = null;
   let matches = [];
@@ -26,6 +28,22 @@
     return false;
   }
 
+  function ensureHighlightStyle() {
+    if (supportsCSSHighlights && document.head && !document.getElementById("__folio_find_highlight_style__")) {
+      const styleEl = document.createElement("style");
+      styleEl.id = "__folio_find_highlight_style__";
+      styleEl.textContent =
+        "::highlight(folio-find) {\n" +
+        "  background-color: rgba(255, 214, 10, 0.42);\n" +
+        "}\n" +
+        "::highlight(folio-find-active) {\n" +
+        "  background-color: rgba(255, 149, 0, 0.72);\n" +
+        "  color: #1d1d1f;\n" +
+        "}";
+      document.head.appendChild(styleEl);
+    }
+  }
+
   function onScrollOrResize() {
     if (matches.length > 0 && activeIndex >= 0) {
       if (rafId) cancelAnimationFrame(rafId);
@@ -38,6 +56,12 @@
 
   function init(root) {
     shadowRoot = root;
+
+    if (supportsCSSHighlights) {
+      ensureHighlightStyle();
+      return;
+    }
+
     if (!shadowRoot) return;
 
     if (!layerEl) {
@@ -49,6 +73,20 @@
       window.addEventListener("resize", onScrollOrResize, { passive: true });
     } else if (layerEl.parentNode !== shadowRoot) {
       shadowRoot.appendChild(layerEl);
+    }
+  }
+
+  function updateActiveHighlight() {
+    if (supportsCSSHighlights) {
+      if (activeIndex >= 0 && activeIndex < matches.length) {
+        const activeHL = new Highlight(matches[activeIndex]);
+        activeHL.priority = 10;
+        CSS.highlights.set("folio-find-active", activeHL);
+      } else {
+        CSS.highlights.delete("folio-find-active");
+      }
+    } else {
+      renderHighlights();
     }
   }
 
@@ -82,17 +120,30 @@
   function scrollToActive() {
     if (activeIndex < 0 || activeIndex >= matches.length) return;
     const rect = matches[activeIndex].getBoundingClientRect();
-    if (rect.top < 60 || rect.bottom > (window.innerHeight - 60)) {
-      window.scrollBy({
-        top: rect.top - window.innerHeight * 0.4,
-        behavior: "smooth"
-      });
+    if (rect.top < 64 || rect.bottom > (window.innerHeight - 64)) {
+      try {
+        window.scrollBy({
+          top: rect.top - window.innerHeight * 0.4,
+          left: 0,
+          behavior: "instant"
+        });
+      } catch (e) {
+        window.scrollBy(0, rect.top - window.innerHeight * 0.4);
+      }
     }
   }
 
   function clear() {
     matches = [];
     activeIndex = -1;
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    if (supportsCSSHighlights) {
+      CSS.highlights.delete("folio-find");
+      CSS.highlights.delete("folio-find-active");
+    }
     if (layerEl) {
       layerEl.innerHTML = "";
     }
@@ -145,13 +196,23 @@
     }
 
     if (matches.length === 0) {
+      if (supportsCSSHighlights) {
+        CSS.highlights.delete("folio-find");
+        CSS.highlights.delete("folio-find-active");
+      }
       if (layerEl) layerEl.innerHTML = "";
       return { total: 0, current: 0 };
     }
 
     activeIndex = 0;
+    if (supportsCSSHighlights) {
+      ensureHighlightStyle();
+      const allHL = new Highlight(...matches);
+      allHL.priority = 1;
+      CSS.highlights.set("folio-find", allHL);
+    }
     scrollToActive();
-    renderHighlights();
+    updateActiveHighlight();
     return { total: matches.length, current: 1 };
   }
 
@@ -161,7 +222,7 @@
     }
     activeIndex = (activeIndex + 1) % matches.length;
     scrollToActive();
-    renderHighlights();
+    updateActiveHighlight();
     return { total: matches.length, current: activeIndex + 1 };
   }
 
@@ -171,7 +232,7 @@
     }
     activeIndex = (activeIndex - 1 + matches.length) % matches.length;
     scrollToActive();
-    renderHighlights();
+    updateActiveHighlight();
     return { total: matches.length, current: activeIndex + 1 };
   }
 

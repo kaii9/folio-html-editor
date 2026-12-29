@@ -54,6 +54,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
     private var isSyncingVisualToSource: Bool = false
     private var lastSyncedSourceVersion: UInt64 = .max
     private var pendingSourceRefreshWorkItem: DispatchWorkItem?
+    private var versionHistorySheetWindow: NSWindow?
 
     public init(document: HTMLDocument) {
         self.htmlDocument = document
@@ -105,6 +106,12 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         invalidateTimers()
         if let win = window {
             WindowMergeCoordinator.shared.cancelDragIfNeeded(for: win)
+        }
+        if let sheet = versionHistorySheetWindow {
+            window?.endSheet(sheet)
+            sheet.orderOut(nil)
+            sheet.contentViewController = nil
+            versionHistorySheetWindow = nil
         }
         webEditorVC?.cleanup()
     }
@@ -1088,22 +1095,94 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
     }
 
     public func showVersionHistorySheet() {
-        guard let window = self.window else { return }
-        let snapshots = htmlDocument?.listVersionSnapshots() ?? []
-        let alert = NSAlert()
-        alert.alertStyle = .informational
-        alert.messageText = "历史版本与对比"
-        if snapshots.isEmpty {
-            alert.informativeText = htmlDocument?.fileURL == nil ? "当前文档尚未保存到磁盘，暂无版本快照。" : "暂无历史版本快照。"
-        } else {
-            let latest = snapshots[0]
-            let formatter = DateFormatter()
-            formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
-            let dateStr = formatter.string(from: Date(timeIntervalSince1970: latest.timestamp))
-            alert.informativeText = "当前共有 \(snapshots.count) 个历史快照。\n最新快照：\(latest.label) (\(dateStr))"
+        guard versionHistorySheetWindow == nil else { return }
+        guard self.window != nil, let doc = self.htmlDocument else { return }
+
+        doc.captureLatestFullHTML { [weak self] latestHTML in
+            DispatchQueue.main.async {
+                guard let self = self,
+                      let window = self.window,
+                      let doc = self.htmlDocument,
+                      self.versionHistorySheetWindow == nil else { return }
+
+                let documentTitle = doc.displayName ?? "未命名"
+                let vm = VersionHistoryViewModel(
+                    documentURL: doc.fileURL,
+                    documentTitle: documentTitle,
+                    currentHTML: latestHTML,
+                    initialSessionHTML: doc.initialSessionHTML,
+                    onRefreshSnapshots: { [weak doc] in
+                        doc?.listVersionSnapshots() ?? []
+                    },
+                    onLoadSnapshotHTML: { [weak doc] id in
+                        doc?.loadVersionSnapshotHTML(id: id)
+                    },
+                    onCreateManualSnapshot: { [weak doc] label, completion in
+                        doc?.createManualVersionSnapshot(label: label, completion: completion)
+                    },
+                    onDeleteSnapshot: { [weak doc] id in
+                        doc?.deleteVersionSnapshot(id: id)
+                    },
+                    onRestoreSnapshot: { [weak self] id, completion in
+                        guard let self = self, let doc = self.htmlDocument else {
+                            completion(false)
+                            return
+                        }
+                        doc.restoreVersionSnapshot(id: id) { [weak self] success in
+                            DispatchQueue.main.async {
+                                guard let self = self else {
+                                    completion(false)
+                                    return
+                                }
+                                if success {
+                                    self.workspaceState.statusText = "已恢复到历史版本（已自动保存回滚前备份）"
+                                    DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { [weak self] in
+                                        self?.syncDocumentStatus()
+                                    }
+                                    completion(true)
+                                } else {
+                                    completion(false)
+                                }
+                            }
+                        }
+                    },
+                    onCaptureCurrentHTML: { [weak doc] completion in
+                        doc?.captureLatestFullHTML(completion: completion)
+                    },
+                    onClose: { [weak self] in
+                        DispatchQueue.main.async {
+                            guard let self = self, let sheet = self.versionHistorySheetWindow else { return }
+                            self.window?.endSheet(sheet)
+                            sheet.orderOut(nil)
+                            sheet.contentViewController = nil
+                            self.versionHistorySheetWindow = nil
+                        }
+                    }
+                )
+
+                let sheetWindow = NSWindow(
+                    contentRect: NSRect(x: 0, y: 0, width: 1060, height: 680),
+                    styleMask: [.titled, .resizable],
+                    backing: .buffered,
+                    defer: false
+                )
+                sheetWindow.title = "历史版本与对比 · \(documentTitle)"
+                sheetWindow.minSize = NSSize(width: 860, height: 560)
+                sheetWindow.isReleasedWhenClosed = false
+                sheetWindow.contentViewController = NSHostingController(rootView: VersionHistoryView(viewModel: vm))
+
+                self.versionHistorySheetWindow = sheetWindow
+                window.beginSheet(sheetWindow) { [weak self] _ in
+                    DispatchQueue.main.async {
+                        sheetWindow.orderOut(nil)
+                        sheetWindow.contentViewController = nil
+                        if self?.versionHistorySheetWindow === sheetWindow {
+                            self?.versionHistorySheetWindow = nil
+                        }
+                    }
+                }
+            }
         }
-        alert.addButton(withTitle: "好")
-        alert.beginSheetModal(for: window, completionHandler: nil)
     }
 }
 

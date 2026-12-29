@@ -1,8 +1,11 @@
 import AppKit
+import FolioCore
 
 public final class LineNumberRulerView: NSRulerView {
 
     private var lineNumberAttributes: [NSAttributedString.Key: Any] = [:]
+    private var cachedLineIndex: SourceLineIndex?
+    private var cachedUTF16Length: Int = -1
 
     public init(textView: NSTextView) {
         super.init(scrollView: textView.enclosingScrollView!, orientation: .verticalRuler)
@@ -10,6 +13,11 @@ public final class LineNumberRulerView: NSRulerView {
         self.ruleThickness = 44
         self.clipsToBounds = true
         updateFontAttributes()
+    }
+
+    public func invalidateLineCache() {
+        cachedLineIndex = nil
+        cachedUTF16Length = -1
     }
 
     required init(coder: NSCoder) {
@@ -53,50 +61,66 @@ public final class LineNumberRulerView: NSRulerView {
         path.stroke()
 
         let visibleRect = scrollView?.contentView.bounds ?? .zero
-        let text = textView.string as NSString
-        let numberOfGlyphs = layoutManager.numberOfGlyphs
+        let textString = textView.string
+        let utf16Length = (textString as NSString).length
+        let textOrigin = textView.textContainerOrigin
 
-        // Handle empty document
-        if numberOfGlyphs == 0 || text.length == 0 {
-            let yPos = textView.textContainerOrigin.y - visibleRect.origin.y + 1
+        // Handle empty document without forcing layoutManager.numberOfGlyphs
+        if utf16Length == 0 {
+            let yPos = textOrigin.y - visibleRect.origin.y + 1
             let drawRect = NSRect(x: 4, y: yPos, width: self.ruleThickness - 12, height: 18)
             ("1" as NSString).draw(in: drawRect, withAttributes: self.lineNumberAttributes)
             return
         }
 
-        let visibleGlyphRange = layoutManager.glyphRange(forBoundingRect: visibleRect, in: textContainer)
+        let lineIndex: SourceLineIndex
+        if let existing = cachedLineIndex, cachedUTF16Length == utf16Length {
+            lineIndex = existing
+        } else {
+            let rebuilt = SourceLineIndex(text: textString)
+            cachedLineIndex = rebuilt
+            cachedUTF16Length = utf16Length
+            lineIndex = rebuilt
+        }
+
+        let containerRect = visibleRect.offsetBy(dx: -textOrigin.x, dy: -textOrigin.y)
+        let visibleGlyphRange = layoutManager.glyphRange(forBoundingRect: containerRect, in: textContainer)
         let visibleCharRange = layoutManager.characterRange(forGlyphRange: visibleGlyphRange, actualGlyphRange: nil)
+        guard visibleCharRange.location != NSNotFound else { return }
 
-        var lineNumber = 1
+        let indexRange = lineIndex.lineIndexRange(for: visibleCharRange)
 
-        // Count lines up to visible range start
-        text.enumerateSubstrings(in: NSRange(location: 0, length: visibleCharRange.location), options: [.byLines, .substringNotRequired]) { _, _, _, _ in
-            lineNumber += 1
+        for lineIdx in indexRange {
+            let charStart = lineIndex.lineStarts[lineIdx]
+            if charStart < utf16Length {
+                let charGlyphRange = layoutManager.glyphRange(
+                    forCharacterRange: NSRange(location: charStart, length: 1),
+                    actualCharacterRange: nil
+                )
+                guard charGlyphRange.location != NSNotFound else { continue }
+                let lineRect = layoutManager.lineFragmentRect(forGlyphAt: charGlyphRange.location, effectiveRange: nil)
+                let yPos = lineRect.origin.y + textOrigin.y - visibleRect.origin.y
+                let labelString = "\(lineIdx + 1)" as NSString
+                let drawRect = NSRect(x: 4, y: yPos + 1, width: self.ruleThickness - 12, height: lineRect.height)
+                labelString.draw(in: drawRect, withAttributes: self.lineNumberAttributes)
+            } else if layoutManager.extraLineFragmentRect.height > 0 {
+                let extraRect = layoutManager.extraLineFragmentRect
+                let yPos = extraRect.origin.y + textOrigin.y - visibleRect.origin.y
+                let labelString = "\(lineIdx + 1)" as NSString
+                let drawRect = NSRect(x: 4, y: yPos + 1, width: self.ruleThickness - 12, height: extraRect.height)
+                labelString.draw(in: drawRect, withAttributes: self.lineNumberAttributes)
+            }
         }
 
-        // Enumerate visible lines
-        text.enumerateSubstrings(in: visibleCharRange, options: [.byLines, .substringNotRequired]) { _, lineRange, _, _ in
-            let glyphRange = layoutManager.glyphRange(forCharacterRange: lineRange, actualCharacterRange: nil)
-            guard glyphRange.location != NSNotFound, glyphRange.location < numberOfGlyphs else { return }
-            let lineRect = layoutManager.lineFragmentRect(forGlyphAt: glyphRange.location, effectiveRange: nil)
-
-            // Convert coordinate to ruler
-            let textOrigin = textView.textContainerOrigin
-            let yPos = lineRect.origin.y + textOrigin.y - visibleRect.origin.y
-
-            let labelString = "\(lineNumber)" as NSString
-            let drawRect = NSRect(x: 4, y: yPos + 1, width: self.ruleThickness - 12, height: lineRect.height)
-            labelString.draw(in: drawRect, withAttributes: self.lineNumberAttributes)
-
-            lineNumber += 1
-        }
-
-        // If document ends with a newline, render line number for the trailing empty line
-        if (text as String).hasSuffix("\n") && layoutManager.extraLineFragmentRect.height > 0 {
+        // Handle trailing empty line when the viewport extends to the very end of the document
+        if NSMaxRange(visibleCharRange) >= utf16Length,
+           let lastStart = lineIndex.lineStarts.last,
+           lastStart == utf16Length,
+           indexRange.upperBound < lineIndex.lineStarts.count - 1,
+           layoutManager.extraLineFragmentRect.height > 0 {
             let extraRect = layoutManager.extraLineFragmentRect
-            let textOrigin = textView.textContainerOrigin
             let yPos = extraRect.origin.y + textOrigin.y - visibleRect.origin.y
-            let labelString = "\(lineNumber)" as NSString
+            let labelString = "\(lineIndex.lineStarts.count)" as NSString
             let drawRect = NSRect(x: 4, y: yPos + 1, width: self.ruleThickness - 12, height: extraRect.height)
             labelString.draw(in: drawRect, withAttributes: self.lineNumberAttributes)
         }

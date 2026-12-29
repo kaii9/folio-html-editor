@@ -47,7 +47,9 @@ public final class FolioWebView: WKWebView {
 
     public override func draggingEnded(_ sender: any NSDraggingInfo) {
         onHTMLDragHoverChanged?(false)
-        super.draggingEnded(sender)
+        // NOTE: Neither WKWebView nor NSView implements NSDraggingDestination.draggingEnded(_:).
+        // Calling super.draggingEnded(sender) throws NSInvalidArgumentException (unrecognized selector)
+        // whenever any text/link/image drag ends inside the WebView.
     }
 
     public override func prepareForDragOperation(_ sender: any NSDraggingInfo) -> Bool {
@@ -74,9 +76,22 @@ public final class FolioWebView: WKWebView {
     }
 }
 
+private final class WeakScriptMessageHandler: NSObject, WKScriptMessageHandler {
+    weak var delegate: WKScriptMessageHandler?
+
+    init(delegate: WKScriptMessageHandler) {
+        self.delegate = delegate
+        super.init()
+    }
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        delegate?.userContentController(userContentController, didReceive: message)
+    }
+}
+
 public final class WebEditorViewController: NSViewController, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
 
-    public unowned var document: HTMLDocument
+    public weak var document: HTMLDocument?
     public private(set) var webView: WKWebView!
     public private(set) var schemeHandler: FolioURLSchemeHandler!
 
@@ -86,10 +101,28 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
     private var pendingRestoreToastPercent: Int? = nil
     private var pendingCaretPoint: (Double, Double)? = nil
     private var hasLoadedInitialSavedProgress: Bool = false
+    private var isCleanedUp: Bool = false
 
     public init(document: HTMLDocument) {
         self.document = document
         super.init(nibName: nil, bundle: nil)
+    }
+
+    deinit {
+        cleanup()
+    }
+
+    public func cleanup() {
+        guard !isCleanedUp else { return }
+        isCleanedUp = true
+        if let folioWebView = webView as? FolioWebView {
+            folioWebView.onHTMLDragHoverChanged = nil
+            folioWebView.onDropHTMLFiles = nil
+        }
+        webView?.stopLoading()
+        webView?.navigationDelegate = nil
+        webView?.uiDelegate = nil
+        webView?.configuration.userContentController.removeScriptMessageHandler(forName: "folioBridge")
     }
 
     required init?(coder: NSCoder) {
@@ -118,7 +151,7 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
         // Inject system theme
         let isDark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         initialBootstrapJS += "window.__FOLIO_THEME__ = \"\(isDark ? "dark" : "light")\";\n"
-        if let appearance = document.activeMainWindowController?.workspaceState.readingAppearance {
+        if let appearance = document?.activeMainWindowController?.workspaceState.readingAppearance {
             initialBootstrapJS += "window.__FOLIO_READING_APPEARANCE__ = \"\(appearance.rawValue)\";\n"
         }
 
@@ -150,7 +183,7 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
             userContent.addUserScript(script)
         }
 
-        userContent.add(self, name: "folioBridge")
+        userContent.add(WeakScriptMessageHandler(delegate: self), name: "folioBridge")
         config.userContentController = userContent
         config.mediaTypesRequiringUserActionForPlayback = .all
 
@@ -158,7 +191,10 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
         let folioWebView = FolioWebView(frame: .zero, configuration: config)
         folioWebView.onHTMLDragHoverChanged = { [weak self] hovering in
             DispatchQueue.main.async {
-                self?.document.activeMainWindowController?.workspaceState.isHTMLDropTargeted = hovering
+                guard let state = self?.document?.activeMainWindowController?.workspaceState else { return }
+                if state.isHTMLDropTargeted != hovering {
+                    state.isHTMLDropTargeted = hovering
+                }
             }
         }
         folioWebView.onDropHTMLFiles = { urls in
@@ -179,7 +215,7 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
     public override func viewDidLoad() {
         super.viewDidLoad()
         if !hasLoadedInitialSavedProgress {
-            if let path = document.fileURL?.path,
+            if let path = document?.fileURL?.path,
                let entry = ReadingProgressStore.shared.load(filePath: path),
                entry.scrollY > 40 {
                 pendingRestoreScrollY = entry.scrollY
@@ -219,7 +255,7 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
         guard let url = URL(string: "folio-doc://document/index.html?rev=\(currentRevision)") else { return }
         webView.load(URLRequest(url: url))
         webView.pageZoom = zoomLevel
-        document.activeMainWindowController?.syncDocumentStatus()
+        document?.activeMainWindowController?.syncDocumentStatus()
     }
 
     private func applyPendingScrollRestoreIfNeeded() {
@@ -258,6 +294,8 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
               let parsed = BridgeMessage.parse(from: message.body) else {
             return
         }
+
+        guard let document = self.document else { return }
 
         switch parsed {
         case .ready:
@@ -403,7 +441,7 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
     }
 
     private func openResolvedLink(href: String) {
-        let resolved = LinkResolver.resolve(href: href, documentURL: document.fileURL)
+        let resolved = LinkResolver.resolve(href: href, documentURL: document?.fileURL)
         switch resolved {
         case .inPageAnchor(let anchorId):
             scrollToHeading(id: anchorId)
@@ -486,7 +524,7 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
     }
 
     private func normalizeVisualBodyHTML(_ rawBodyHTML: String) -> String {
-        let unfrozen = HTMLRoundTripper.unfreezeScripts(in: rawBodyHTML, scriptMap: document.model.scriptPlaceholders)
+        let unfrozen = HTMLRoundTripper.unfreezeScripts(in: rawBodyHTML, scriptMap: document?.model.scriptPlaceholders ?? [:])
         return HTMLRoundTripper.cleanEditorArtifacts(from: unfrozen)
     }
 
@@ -494,23 +532,23 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
         webView.evaluateJavaScript("window.__folioAPI ? window.__folioAPI.requestCleanBody() : null") { [weak self] result, _ in
             if let str = result as? String {
                 let cleanUnfrozen = self?.normalizeVisualBodyHTML(str) ?? str
-                self?.document.currentBodyHTML = cleanUnfrozen
+                self?.document?.currentBodyHTML = cleanUnfrozen
                 completion(cleanUnfrozen)
             } else {
-                completion(self?.document.currentBodyHTML ?? "")
+                completion(self?.document?.currentBodyHTML ?? "")
             }
         }
     }
 
     public func requestCleanBodySynchronously() -> String {
-        return document.currentBodyHTML
+        return document?.currentBodyHTML ?? ""
     }
 
     public func applyBodySnapshot(_ bodyHTML: String) {
         let targetBody: String
-        if document.activeMainWindowController?.workspaceState.isVisualEditing == true {
+        if let doc = document, doc.activeMainWindowController?.workspaceState.isVisualEditing == true {
             let (frozenBody, scriptMap) = HTMLRoundTripper.freezeScripts(in: bodyHTML)
-            document.model.scriptPlaceholders = scriptMap
+            doc.model.scriptPlaceholders = scriptMap
             targetBody = frozenBody
         } else {
             targetBody = bodyHTML
@@ -704,7 +742,7 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
     }
 
     private func updateStatusBarZoom() {
-        if let state = document.activeMainWindowController?.workspaceState {
+        if let state = document?.activeMainWindowController?.workspaceState {
             state.zoomLevel = zoomLevel
         }
     }
@@ -724,12 +762,12 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
             guard response == .OK, let url = openPanel.url, let self = self else { return }
             guard let data = try? Data(contentsOf: url) else { return }
 
-            if AppPreferences.shared.imageInsertMode == .base64 || self.document.fileURL == nil {
+            if AppPreferences.shared.imageInsertMode == .base64 || self.document?.fileURL == nil {
                 let mime = ImageAssetHelper.mimeType(forPathExtension: url.pathExtension)
                 let dataURI = ImageAssetHelper.buildDataURI(mimeType: mime, data: data)
                 self.replaceActiveImage(src: dataURI)
             } else {
-                guard let docURL = self.document.fileURL else { return }
+                guard let docURL = self.document?.fileURL else { return }
                 let assetsDir = docURL.deletingLastPathComponent().appendingPathComponent("assets")
                 try? FileManager.default.createDirectory(at: assetsDir, withIntermediateDirectories: true)
 
@@ -748,7 +786,7 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
         guard let window = self.view.window, self.webView != nil else { return }
         let savePanel = NSSavePanel()
         savePanel.allowedContentTypes = [.png]
-        let baseName = document.fileURL?.deletingPathExtension().lastPathComponent ?? "未命名"
+        let baseName = document?.fileURL?.deletingPathExtension().lastPathComponent ?? "未命名"
         savePanel.nameFieldStringValue = "\(baseName)-element.png"
         savePanel.prompt = "导出透明 PNG"
 
@@ -781,13 +819,13 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
 
     private func handleImagePaste(mimeType: String, base64: String, name: String) {
         let mode = AppPreferences.shared.imageInsertMode
-        if mode == .base64 || document.fileURL == nil {
+        if mode == .base64 || document?.fileURL == nil {
             // Direct Base64 embedding
             let dataURI = "data:\(mimeType);base64,\(base64)"
             insertBlock("image", payload: dataURI)
         } else {
             // Relative assets/ directory storage
-            if let docURL = document.fileURL,
+            if let docURL = document?.fileURL,
                let rawData = Data(base64Encoded: base64) {
                 let assetsDir = docURL.deletingLastPathComponent().appendingPathComponent("assets")
                 try? FileManager.default.createDirectory(at: assetsDir, withIntermediateDirectories: true)
@@ -892,10 +930,10 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
                     }
                 }.resume()
             } else {
-                let resolved = LinkResolver.resolve(href: trimmed, documentURL: self.document.fileURL)
+                let resolved = LinkResolver.resolve(href: trimmed, documentURL: self.document?.fileURL)
                 switch resolved {
                 case .localFile(let localURL):
-                    if let baseDir = self.document.fileURL?.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL {
+                    if let baseDir = self.document?.fileURL?.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL {
                         let canonicalLocal = localURL.resolvingSymlinksInPath().standardizedFileURL
                         let basePrefix = baseDir.path.hasSuffix("/") ? baseDir.path : baseDir.path + "/"
                         guard canonicalLocal.path.hasPrefix(basePrefix) else {

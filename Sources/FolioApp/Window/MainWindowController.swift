@@ -6,7 +6,7 @@ import FolioCore
 
 public final class MainWindowController: NSWindowController, NSWindowDelegate {
 
-    public unowned var htmlDocument: HTMLDocument
+    public weak var htmlDocument: HTMLDocument?
 
     public let workspaceState = WorkspaceState()
     public let sidebarViewModel = SidebarViewModel()
@@ -87,6 +87,26 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     deinit {
         NotificationCenter.default.removeObserver(self)
+        invalidateTimers()
+    }
+
+    private func invalidateTimers() {
+        pendingSourceRefreshWorkItem?.cancel()
+        pendingSourceRefreshWorkItem = nil
+        cssDebounceTimer?.invalidate()
+        cssDebounceTimer = nil
+        rootVarDebounceTimer?.invalidate()
+        rootVarDebounceTimer = nil
+        classRuleDebounceTimer?.invalidate()
+        classRuleDebounceTimer = nil
+    }
+
+    public func windowWillClose(_ notification: Notification) {
+        invalidateTimers()
+        if let win = window {
+            WindowMergeCoordinator.shared.cancelDragIfNeeded(for: win)
+        }
+        webEditorVC?.cleanup()
     }
 
     @objc private func handlePreferencesDidChange() {
@@ -116,6 +136,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
     }
 
     private func setupEditor() {
+        guard let htmlDocument else { return }
         let web = WebEditorViewController(document: htmlDocument)
         self.webEditorVC = web
 
@@ -220,16 +241,16 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
             self?.workspaceState.findTotalMatches = 0
         }
         workspaceState.onReloadExternal = { [weak self] in
-            self?.htmlDocument.reloadFromDisk()
+            self?.htmlDocument?.reloadFromDisk()
         }
         workspaceState.onIgnoreExternal = {
             // Ignore external change
         }
         workspaceState.onRenameDocument = { [weak self] newName in
-            guard let self = self else { return nil }
-            if self.htmlDocument.fileURL != nil {
+            guard let self = self, let doc = self.htmlDocument else { return nil }
+            if doc.fileURL != nil {
                 do {
-                    _ = try self.htmlDocument.renameFile(to: newName)
+                    _ = try doc.renameFile(to: newName)
                     if let folderURL = self.sidebarViewModel.folderURL {
                         self.loadFolder(folderURL)
                     }
@@ -256,7 +277,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
 
                 let handleResponse: (NSApplication.ModalResponse) -> Void = { [weak self] response in
                     guard response == .OK, let targetURL = savePanel.url else { return }
-                    self?.htmlDocument.save(to: targetURL, ofType: "public.html", for: .saveAsOperation) { [weak self] error in
+                    self?.htmlDocument?.save(to: targetURL, ofType: "public.html", for: .saveAsOperation) { [weak self] error in
                         if error == nil {
                             DispatchQueue.main.async {
                                 if let folderURL = self?.sidebarViewModel.folderURL {
@@ -279,11 +300,11 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
 
         // Source change handler
         src.onTextDidChange = { [weak self] newSource in
-            guard let self = self else { return }
+            guard let self = self, let doc = self.htmlDocument else { return }
             guard !self.isSyncingVisualToSource else { return }
             self.isSyncingSourceToVisual = true
-            self.htmlDocument.updateFullSource(newSource, origin: .source, registerUndo: true)
-            self.lastSyncedSourceVersion = self.htmlDocument.contentVersion
+            doc.updateFullSource(newSource, origin: .source, registerUndo: true)
+            self.lastSyncedSourceVersion = doc.contentVersion
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
                 self.isSyncingSourceToVisual = false
             }
@@ -351,6 +372,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
     }
 
     public func syncDocumentStatus() {
+        guard let htmlDocument else { return }
         workspaceState.documentTitle = htmlDocument.displayName
         window?.tab.title = htmlDocument.displayName
         workspaceState.isDocumentEdited = htmlDocument.isDocumentEdited
@@ -368,6 +390,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
     }
 
     public func switchToLayoutMode(_ mode: WorkspaceLayoutMode) {
+        guard let htmlDocument else { return }
         let previousMode = workspaceState.layoutMode
         guard previousMode != mode else { return }
 
@@ -401,14 +424,13 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         pendingSourceRefreshWorkItem = nil
 
         if mode == .source || mode == .split {
-            DispatchQueue.main.async { [weak self] in
-                self?.sourceEditorVC?.forceRefreshLayout()
-            }
+            // Defer lightweight highlight refresh until after the 260ms layout transition settles
+            // so frame 0 does not trigger synchronous AppKit layoutSubtreeIfNeeded.
             let item = DispatchWorkItem { [weak self] in
-                self?.sourceEditorVC?.forceRefreshLayout()
+                self?.sourceEditorVC?.rehighlightVisible()
             }
             pendingSourceRefreshWorkItem = item
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.28, execute: item)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.30, execute: item)
         }
     }
 
@@ -418,12 +440,12 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
             webEditorVC?.captureScrollY { [weak self] savedY in
                 guard let self = self else { return }
                 self.webEditorVC?.requestCleanBody { [weak self] cleanBody in
-                    guard let self = self else { return }
-                    self.htmlDocument.currentBodyHTML = cleanBody
-                    self.htmlDocument.markContentModified()
-                    let fullHTML = HTMLRoundTripper.recompose(model: self.htmlDocument.model, newBodyInnerHTML: cleanBody)
+                    guard let self = self, let doc = self.htmlDocument else { return }
+                    doc.currentBodyHTML = cleanBody
+                    doc.markContentModified()
+                    let fullHTML = HTMLRoundTripper.recompose(model: doc.model, newBodyInnerHTML: cleanBody)
                     self.sourceEditorVC?.setText(fullHTML)
-                    self.lastSyncedSourceVersion = self.htmlDocument.contentVersion
+                    self.lastSyncedSourceVersion = doc.contentVersion
                     self.workspaceState.isVisualEditing = false
                     self.syncDocumentStatus()
                     self.webEditorVC?.loadDocument(restoreScrollY: savedY)
@@ -458,6 +480,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
     }
 
     public func copySourceToPasteboard() {
+        guard let htmlDocument else { return }
         let cleanBody = requestCleanBodySynchronously()
         let fullHTML = HTMLRoundTripper.recompose(model: htmlDocument.model, newBodyInnerHTML: cleanBody)
         NSPasteboard.general.clearContents()
@@ -479,14 +502,14 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         if let textUndo = activeNativeTextViewUndoManager() {
             return textUndo.canUndo
         }
-        return htmlDocument.undoManager?.canUndo ?? false
+        return htmlDocument?.undoManager?.canUndo ?? false
     }
 
     public func canPerformRedo() -> Bool {
         if let textUndo = activeNativeTextViewUndoManager() {
             return textUndo.canRedo
         }
-        return htmlDocument.undoManager?.canRedo ?? false
+        return htmlDocument?.undoManager?.canRedo ?? false
     }
 
     public func performUndo() {
@@ -494,8 +517,8 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
             if textUndo.canUndo { textUndo.undo() }
             return
         }
-        if htmlDocument.undoManager?.canUndo == true {
-            htmlDocument.undoManager?.undo()
+        if htmlDocument?.undoManager?.canUndo == true {
+            htmlDocument?.undoManager?.undo()
         }
     }
 
@@ -504,8 +527,8 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
             if textUndo.canRedo { textUndo.redo() }
             return
         }
-        if htmlDocument.undoManager?.canRedo == true {
-            htmlDocument.undoManager?.redo()
+        if htmlDocument?.undoManager?.canRedo == true {
+            htmlDocument?.undoManager?.redo()
         }
     }
 
@@ -516,13 +539,13 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
             return decomposed.bodyInnerHTML
         }
         if !workspaceState.isVisualEditing {
-            return htmlDocument.currentBodyHTML
+            return htmlDocument?.currentBodyHTML ?? ""
         }
-        return webEditorVC?.requestCleanBodySynchronously() ?? htmlDocument.currentBodyHTML
+        return webEditorVC?.requestCleanBodySynchronously() ?? htmlDocument?.currentBodyHTML ?? ""
     }
 
     public func notifyBodyUpdatedFromUndoOrSource(_ newBody: String) {
-        guard !isSyncingSourceToVisual else { return }
+        guard let htmlDocument, !isSyncingSourceToVisual else { return }
         isSyncingVisualToSource = true
         webEditorVC?.applyBodySnapshot(newBody)
         let fullHTML = HTMLRoundTripper.recompose(model: htmlDocument.model, newBodyInnerHTML: newBody)
@@ -544,6 +567,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
     }
 
     public func refreshInspectorStyles() {
+        guard let htmlDocument else { return }
         let blocks = StyleBlockManager.extractStyleBlocks(from: htmlDocument.model.headSection)
         let rootVars = StyleBlockManager.extractRootVariables(from: htmlDocument.model.headSection)
         inspectorViewModel.updateStyles(blocks: blocks)
@@ -551,12 +575,14 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
     }
 
     public func syncStyleBlocksAndInspector() {
+        guard let htmlDocument else { return }
         refreshInspectorStyles()
         let blocks = StyleBlockManager.extractStyleBlocks(from: htmlDocument.model.headSection)
         webEditorVC?.updateStyleBlocks(blocks.map { $0.css })
     }
 
     public func reloadAfterDiskRefresh() {
+        guard let htmlDocument else { return }
         let fullHTML = HTMLRoundTripper.recompose(model: htmlDocument.model, newBodyInnerHTML: htmlDocument.currentBodyHTML)
         sourceEditorVC?.setText(fullHTML)
         lastSyncedSourceVersion = htmlDocument.contentVersion
@@ -567,6 +593,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
     }
 
     public func updateInspectorElement(tag: String, id: String, classes: [String], styles: [String: String], textSnippet: String? = nil) {
+        guard let htmlDocument else { return }
         let blocks = StyleBlockManager.extractStyleBlocks(from: htmlDocument.model.headSection)
         inspectorViewModel.updateElement(tag: tag, id: id, classes: classes, styles: styles)
         inspectorViewModel.updateStyles(blocks: blocks)
@@ -587,6 +614,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         textSnippet: String?,
         outerHTMLSnippet: String?
     ) {
+        guard let htmlDocument else { return }
         let blocks = StyleBlockManager.extractStyleBlocks(from: htmlDocument.model.headSection)
         inspectorViewModel.updateElement(tag: tag, id: id, classes: classes, styles: styles)
         inspectorViewModel.updateStyles(blocks: blocks)
@@ -619,6 +647,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     private var cssDebounceTimer: Timer?
     private func handleInspectorCSSUpdate(blockIndex: Int, newCSS: String) {
+        guard let htmlDocument else { return }
         htmlDocument.model.headSection = StyleBlockManager.replaceStyleBlock(
             in: htmlDocument.model.headSection,
             at: blockIndex,
@@ -628,14 +657,15 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
 
         cssDebounceTimer?.invalidate()
         cssDebounceTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: false) { [weak self] _ in
-            guard let self = self else { return }
-            let blocks = StyleBlockManager.extractStyleBlocks(from: self.htmlDocument.model.headSection)
+            guard let self = self, let doc = self.htmlDocument else { return }
+            let blocks = StyleBlockManager.extractStyleBlocks(from: doc.model.headSection)
             self.webEditorVC?.updateStyleBlocks(blocks.map { $0.css })
-            self.htmlDocument.updateChangeCount(.changeDone)
+            doc.updateChangeCount(.changeDone)
         }
     }
 
     private func handleAppendCSSBlock() {
+        guard let htmlDocument else { return }
         htmlDocument.model.headSection = StyleBlockManager.appendStyleBlock(
             to: htmlDocument.model.headSection,
             css: "/* 自定义新样式块 */\nbody {\n}\n",
@@ -650,6 +680,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     private var rootVarDebounceTimer: Timer?
     private func handleInspectorRootVariableUpdate(name: String, newValue: String) {
+        guard let htmlDocument else { return }
         htmlDocument.model.headSection = StyleBlockManager.updateRootVariable(
             in: htmlDocument.model.headSection,
             name: name,
@@ -659,12 +690,12 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
 
         rootVarDebounceTimer?.invalidate()
         rootVarDebounceTimer = Timer.scheduledTimer(withTimeInterval: 0.18, repeats: false) { [weak self] _ in
-            guard let self = self else { return }
-            let blocks = StyleBlockManager.extractStyleBlocks(from: self.htmlDocument.model.headSection)
+            guard let self = self, let doc = self.htmlDocument else { return }
+            let blocks = StyleBlockManager.extractStyleBlocks(from: doc.model.headSection)
             self.webEditorVC?.updateStyleBlocks(blocks.map { $0.css })
             self.syncSourceEditorIfActive()
-            self.htmlDocument.updateChangeCount(.changeDone)
-            let rootVars = StyleBlockManager.extractRootVariables(from: self.htmlDocument.model.headSection)
+            doc.updateChangeCount(.changeDone)
+            let rootVars = StyleBlockManager.extractRootVariables(from: doc.model.headSection)
             self.inspectorViewModel.updateStyles(blocks: blocks)
             self.inspectorViewModel.updateRootVariables(rootVars)
         }
@@ -672,6 +703,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     private var classRuleDebounceTimer: Timer?
     private func handleInspectorClassRuleUpdate(className: String, declarations: [String: String]) {
+        guard let htmlDocument else { return }
         let oldBlocksCount = StyleBlockManager.extractStyleBlocks(from: htmlDocument.model.headSection).count
         htmlDocument.model.headSection = StyleBlockManager.upsertClassRule(
             in: htmlDocument.model.headSection,
@@ -682,22 +714,23 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
 
         classRuleDebounceTimer?.invalidate()
         classRuleDebounceTimer = Timer.scheduledTimer(withTimeInterval: 0.18, repeats: false) { [weak self] _ in
-            guard let self = self else { return }
-            let blocks = StyleBlockManager.extractStyleBlocks(from: self.htmlDocument.model.headSection)
+            guard let self = self, let doc = self.htmlDocument else { return }
+            let blocks = StyleBlockManager.extractStyleBlocks(from: doc.model.headSection)
             if blocks.count > oldBlocksCount {
                 self.webEditorVC?.loadDocument()
             } else {
                 self.webEditorVC?.updateStyleBlocks(blocks.map { $0.css })
             }
             self.syncSourceEditorIfActive()
-            self.htmlDocument.updateChangeCount(.changeDone)
-            let rootVars = StyleBlockManager.extractRootVariables(from: self.htmlDocument.model.headSection)
+            doc.updateChangeCount(.changeDone)
+            let rootVars = StyleBlockManager.extractRootVariables(from: doc.model.headSection)
             self.inspectorViewModel.updateStyles(blocks: blocks)
             self.inspectorViewModel.updateRootVariables(rootVars)
         }
     }
 
     private func handleInsertBaseTheme() {
+        guard let htmlDocument else { return }
         let baseCSS = ":root {\n  --bg: #ffffff;\n  --text: #1d1d1f;\n  --accent: #0071e3;\n}\n"
         htmlDocument.model.headSection = StyleBlockManager.appendStyleBlock(
             to: htmlDocument.model.headSection,
@@ -715,6 +748,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
     }
 
     private func syncSourceEditorIfActive() {
+        guard let htmlDocument else { return }
         if workspaceState.layoutMode == .split || workspaceState.layoutMode == .source {
             let fullHTML = HTMLRoundTripper.recompose(model: htmlDocument.model, newBodyInnerHTML: htmlDocument.currentBodyHTML)
             sourceEditorVC?.setText(fullHTML)
@@ -858,7 +892,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         guard let window = self.window, let webView = webEditorVC?.webView else { return }
         let savePanel = NSSavePanel()
         savePanel.allowedContentTypes = [.pdf]
-        let baseName = htmlDocument.fileURL?.deletingPathExtension().lastPathComponent ?? "未命名总结"
+        let baseName = htmlDocument?.fileURL?.deletingPathExtension().lastPathComponent ?? "未命名总结"
         savePanel.nameFieldStringValue = "\(baseName).pdf"
         savePanel.prompt = "导出为 PDF"
 
@@ -913,10 +947,12 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
     // MARK: - Annotations & Reverse Locate
 
     public func refreshAnnotations() {
+        guard let htmlDocument else { return }
         sidebarViewModel.annotations = HTMLHighlightPatcher.extractAnnotations(from: htmlDocument.currentBodyHTML)
     }
 
     public func deleteAnnotation(at index: Int) {
+        guard let htmlDocument else { return }
         if let updated = HTMLHighlightPatcher.removeHighlight(in: htmlDocument.currentBodyHTML, at: index) {
             htmlDocument.updateBodyContent(updated, origin: .external, registerUndo: true)
             refreshAnnotations()
@@ -937,7 +973,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
     // MARK: - Export Single File HTML & Full Page PNG
 
     public func bundleSingleFileHTML() {
-        guard let window = self.window else { return }
+        guard let window = self.window, let htmlDocument else { return }
         let cleanBody = requestCleanBodySynchronously()
         let fullHTML = HTMLRoundTripper.recompose(model: htmlDocument.model, newBodyInnerHTML: cleanBody)
         let report = SingleFileBundler.bundle(html: fullHTML, baseDirectoryURL: htmlDocument.fileURL?.deletingLastPathComponent())
@@ -990,7 +1026,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
 
         let savePanel = NSSavePanel()
         savePanel.allowedContentTypes = [.png]
-        let baseName = htmlDocument.fileURL?.deletingPathExtension().lastPathComponent ?? "未命名总结"
+        let baseName = htmlDocument?.fileURL?.deletingPathExtension().lastPathComponent ?? "未命名总结"
         savePanel.nameFieldStringValue = "\(baseName).png"
         savePanel.prompt = "导出高清长图 PNG"
 
@@ -1041,9 +1077,19 @@ public final class WindowMergeCoordinator {
 
     private func clearAllMergeDropTargets() {
         for win in NSApp.windows {
-            if let controller = win.windowController as? MainWindowController {
+            if let controller = win.windowController as? MainWindowController,
+               controller.workspaceState.isMergeDropTarget {
                 controller.workspaceState.isMergeDropTarget = false
             }
+        }
+    }
+
+    public func cancelDragIfNeeded(for closingWindow: NSWindow) {
+        if activeDraggedWindow === closingWindow || hoveredTargetWindow === closingWindow {
+            clearAllMergeDropTargets()
+            hoveredTargetWindow = nil
+            activeDraggedWindow = nil
+            removeMouseUpMonitor()
         }
     }
 
@@ -1084,11 +1130,19 @@ public final class WindowMergeCoordinator {
             )
         }
 
-        clearAllMergeDropTargets()
         if let target = candidate, let targetController = target.windowController as? MainWindowController {
-            targetController.workspaceState.isMergeDropTarget = true
+            for win in NSApp.windows where win !== target {
+                if let controller = win.windowController as? MainWindowController,
+                   controller.workspaceState.isMergeDropTarget {
+                    controller.workspaceState.isMergeDropTarget = false
+                }
+            }
+            if !targetController.workspaceState.isMergeDropTarget {
+                targetController.workspaceState.isMergeDropTarget = true
+            }
             hoveredTargetWindow = target
         } else {
+            clearAllMergeDropTargets()
             hoveredTargetWindow = nil
         }
     }
@@ -1103,14 +1157,16 @@ public final class WindowMergeCoordinator {
         guard let targetWindow,
               AppPreferences.shared.windowOpenMode != .separateWindows,
               targetWindow !== draggedWindow,
-              targetWindow.isVisible else {
+              targetWindow.isVisible,
+              targetWindow.tabbingMode != .disallowed,
+              draggedWindow.tabbingMode != .disallowed else {
             return
         }
 
         if draggedWindow.tabGroup !== targetWindow.tabGroup {
             let rawTabs = draggedWindow.tabbedWindows
             let windowsToMove = (rawTabs?.isEmpty == false) ? rawTabs! : [draggedWindow]
-            for w in windowsToMove {
+            for w in windowsToMove where w !== targetWindow && w.tabbingMode != .disallowed {
                 targetWindow.addTabbedWindow(w, ordered: .above)
             }
             if targetWindow.tabGroup?.isTabBarVisible == false {

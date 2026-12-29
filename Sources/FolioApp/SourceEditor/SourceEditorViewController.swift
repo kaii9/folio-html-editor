@@ -63,6 +63,7 @@ public final class SourceEditorViewController: NSViewController, NSTextViewDeleg
 
     private var debounceTimer: Timer?
     private var scrollThrottleTimer: Timer?
+    private var pendingHighlightWorkItem: DispatchWorkItem?
     public var onTextDidChange: ((String) -> Void)?
     public var onStatsChanged: ((Int, Int) -> Void)?
     public var onLocateInPreview: ((SourceElementHint) -> Void)?
@@ -76,6 +77,7 @@ public final class SourceEditorViewController: NSViewController, NSTextViewDeleg
         let sv = NSScrollView(frame: NSRect(x: 0, y: 0, width: 600, height: 600))
         let textStorage = NSTextStorage()
         let layoutManager = NSLayoutManager()
+        layoutManager.allowsNonContiguousLayout = true
         textStorage.addLayoutManager(layoutManager)
         let textContainer = NSTextContainer(containerSize: NSSize(width: 572, height: CGFloat.greatestFiniteMagnitude))
         textContainer.widthTracksTextView = true
@@ -97,6 +99,7 @@ public final class SourceEditorViewController: NSViewController, NSTextViewDeleg
         let sv = NSScrollView(frame: NSRect(x: 0, y: 0, width: 600, height: 600))
         let textStorage = NSTextStorage()
         let layoutManager = NSLayoutManager()
+        layoutManager.allowsNonContiguousLayout = true
         textStorage.addLayoutManager(layoutManager)
         let textContainer = NSTextContainer(containerSize: NSSize(width: 572, height: CGFloat.greatestFiniteMagnitude))
         textContainer.widthTracksTextView = true
@@ -131,6 +134,7 @@ public final class SourceEditorViewController: NSViewController, NSTextViewDeleg
         NotificationCenter.default.removeObserver(self)
         scrollThrottleTimer?.invalidate()
         debounceTimer?.invalidate()
+        pendingHighlightWorkItem?.cancel()
     }
 
     public override func loadView() {
@@ -262,22 +266,33 @@ public final class SourceEditorViewController: NSViewController, NSTextViewDeleg
             textView.minSize = NSSize(width: visibleWidth, height: scrollView.contentSize.height)
             if wrap {
                 textView.frame.size.width = visibleWidth
-                textView.textContainer?.containerSize = NSSize(
-                    width: max(visibleWidth - 28, 120),
-                    height: CGFloat.greatestFiniteMagnitude
-                )
+                let targetContainerWidth = max(visibleWidth - 28, 120)
+                if let tc = textView.textContainer, abs(tc.containerSize.width - targetContainerWidth) >= 1 {
+                    tc.containerSize = NSSize(
+                        width: targetContainerWidth,
+                        height: CGFloat.greatestFiniteMagnitude
+                    )
+                }
             }
             textView.needsDisplay = true
             rulerView?.needsDisplay = true
-            DispatchQueue.main.async { [weak self] in
-                guard let self = self else { return }
-                self.rehighlightVisible()
-                self.rulerView?.needsDisplay = true
-            }
+            scheduleVisibleRehighlight()
         } else if force {
             textView.needsDisplay = true
             rulerView?.needsDisplay = true
         }
+    }
+
+    private func scheduleVisibleRehighlight() {
+        pendingHighlightWorkItem?.cancel()
+        let item = DispatchWorkItem { [weak self] in
+            guard let self = self else { return }
+            self.pendingHighlightWorkItem = nil
+            self.rehighlightVisible()
+            self.rulerView?.needsDisplay = true
+        }
+        pendingHighlightWorkItem = item
+        DispatchQueue.main.async(execute: item)
     }
 
     @objc private func contentViewBoundsDidChange(_ notification: Notification) {
@@ -355,6 +370,7 @@ public final class SourceEditorViewController: NSViewController, NSTextViewDeleg
         syntaxHighlighter.invalidateCache()
         let savedOrigin = scrollView.contentView.bounds.origin
         textView.string = text
+        rulerView?.invalidateLineCache()
         hasUserEditedSinceLastSync = false
 
         // 首次加载全文时批量设好基础等宽字体与默认颜色属性
@@ -386,8 +402,9 @@ public final class SourceEditorViewController: NSViewController, NSTextViewDeleg
 
     public func textDidChange(_ notification: Notification) {
         syntaxHighlighter.invalidateCache()
+        rulerView?.invalidateLineCache()
         hasUserEditedSinceLastSync = true
-        rehighlightVisible()
+        rehighlightVisible(resetFont: true)
         rulerView?.needsDisplay = true
         updateStats()
 
@@ -402,11 +419,11 @@ public final class SourceEditorViewController: NSViewController, NSTextViewDeleg
         hasUserEditedSinceLastSync = false
     }
 
-    public func rehighlightVisible() {
+    public func rehighlightVisible(resetFont: Bool = false) {
         guard textView.textStorage != nil else { return }
         guard view.window != nil, visibleTextAreaWidth() >= 120 else { return }
         syntaxHighlighter.isDarkMode = view.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        syntaxHighlighter.highlightVisibleRange(in: textView, scrollView: scrollView)
+        syntaxHighlighter.highlightVisibleRange(in: textView, scrollView: scrollView, resetFont: resetFont)
     }
 
     public func rehighlight() {
@@ -428,9 +445,7 @@ public final class SourceEditorViewController: NSViewController, NSTextViewDeleg
 
     public func formatHTML() {
         let formatted = HTMLFormatter.format(textView.string)
-        textView.string = formatted
-        rehighlightVisible()
-        updateStats()
+        setText(formatted, preserveScroll: true)
         onTextDidChange?(formatted)
     }
 

@@ -118,4 +118,72 @@ import Testing
         )
         #expect(draggingPlan.stableCanvasWidth == expectedSplitRight)
     }
+
+    @Test func testPaneWidthPlanDefersSourceReflowAndPreservesHiddenCanvasAcrossSourceSplit() {
+        let totalWidth = 1220.0
+        let ratio = SplitLayoutMath.defaultRatio
+        let clamped = SplitLayoutMath.clampRatio(ratio, availableWidth: totalWidth)
+        let expectedSplitLeft = max(280.0, totalWidth * clamped)
+        let expectedSplitRight = max(280.0, totalWidth - expectedSplitLeft - 1.0)
+
+        // Switching split -> source keeps hidden canvas width at splitRight (0 WebView reflow)
+        let sourceAfterSplit = SplitLayoutMath.paneWidthPlan(
+            layoutMode: .source,
+            settledCanvasMode: .split,
+            settledSourceMode: .source,
+            splitRatio: ratio,
+            totalWidth: totalWidth,
+            isDragging: false
+        )
+        #expect(sourceAfterSplit.stableSourceWidth == totalWidth)
+        #expect(sourceAfterSplit.stableCanvasWidth == expectedSplitRight)
+
+        // Animating source -> split keeps source at fullWidth and canvas at splitRight (0 reflow on either pane)
+        let sourceToSplitAnimating = SplitLayoutMath.paneWidthPlan(
+            layoutMode: .split,
+            settledCanvasMode: .split,
+            settledSourceMode: .source,
+            splitRatio: ratio,
+            totalWidth: totalWidth,
+            isDragging: false
+        )
+        #expect(sourceToSplitAnimating.stableSourceWidth == totalWidth)
+        #expect(sourceToSplitAnimating.stableCanvasWidth == expectedSplitRight)
+
+        // After settling in split, source snaps cleanly to splitLeft
+        let sourceToSplitSettled = SplitLayoutMath.paneWidthPlan(
+            layoutMode: .split,
+            settledCanvasMode: .split,
+            settledSourceMode: .split,
+            splitRatio: ratio,
+            totalWidth: totalWidth,
+            isDragging: false
+        )
+        #expect(sourceToSplitSettled.stableSourceWidth == expectedSplitLeft)
+        #expect(sourceToSplitSettled.stableCanvasWidth == expectedSplitRight)
+
+        // Dragging immediately snaps both source and canvas widths
+        let draggingFromSource = SplitLayoutMath.paneWidthPlan(
+            layoutMode: .split,
+            settledCanvasMode: .read,
+            settledSourceMode: .source,
+            splitRatio: ratio,
+            totalWidth: totalWidth,
+            isDragging: true
+        )
+        #expect(draggingFromSource.stableSourceWidth == expectedSplitLeft)
+        #expect(draggingFromSource.stableCanvasWidth == expectedSplitRight)
+
+        // Switching source -> read preserves hidden source width at fullWidth (0 TextKit reflow)
+        let readAfterSource = SplitLayoutMath.paneWidthPlan(
+            layoutMode: .read,
+            settledCanvasMode: .read,
+            settledSourceMode: .source,
+            splitRatio: ratio,
+            totalWidth: totalWidth,
+            isDragging: false
+        )
+        #expect(readAfterSource.stableSourceWidth == totalWidth)
+        #expect(readAfterSource.stableCanvasWidth == totalWidth)
+    }
 }

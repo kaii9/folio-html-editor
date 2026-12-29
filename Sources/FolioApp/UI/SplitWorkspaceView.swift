@@ -9,6 +9,7 @@ public struct SplitWorkspaceView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var settledCanvasMode: WorkspaceLayoutMode
+    @State private var settledSourceMode: WorkspaceLayoutMode
     @State private var dragStartRatio: Double? = nil
     @State private var isHoveringDivider: Bool = false
     @State private var isCursorPushed: Bool = false
@@ -21,7 +22,8 @@ public struct SplitWorkspaceView: View {
         self.state = state
         self.sourceVC = sourceVC
         self.webVC = webVC
-        _settledCanvasMode = State(initialValue: state.layoutMode)
+        _settledCanvasMode = State(initialValue: state.layoutMode == .read ? .read : .split)
+        _settledSourceMode = State(initialValue: state.layoutMode == .source ? .source : .split)
     }
 
     private var isDragging: Bool {
@@ -38,6 +40,7 @@ public struct SplitWorkspaceView: View {
             let plan = SplitLayoutMath.paneWidthPlan(
                 layoutMode: state.layoutMode,
                 settledCanvasMode: settledCanvasMode,
+                settledSourceMode: settledSourceMode,
                 splitRatio: state.splitRatio,
                 totalWidth: Double(totalWidth),
                 isDragging: isDragging
@@ -79,8 +82,29 @@ public struct SplitWorkspaceView: View {
             .animation(isDragging ? nil : (reduceMotion ? nil : .smooth(duration: 0.26, extraBounce: 0)), value: state.layoutMode)
             .task(id: state.layoutMode) {
                 let target = state.layoutMode
-                if reduceMotion || target == .read {
-                    settledCanvasMode = target
+                if target == .read {
+                    var tx = Transaction()
+                    tx.disablesAnimations = true
+                    withTransaction(tx) {
+                        settledCanvasMode = .read
+                    }
+                    return
+                }
+                if target == .source {
+                    var tx = Transaction()
+                    tx.disablesAnimations = true
+                    withTransaction(tx) {
+                        settledSourceMode = .source
+                    }
+                    return
+                }
+                if reduceMotion {
+                    var tx = Transaction()
+                    tx.disablesAnimations = true
+                    withTransaction(tx) {
+                        settledCanvasMode = .split
+                        settledSourceMode = .split
+                    }
                     return
                 }
                 try? await Task.sleep(nanoseconds: 280_000_000)
@@ -88,7 +112,8 @@ public struct SplitWorkspaceView: View {
                 var tx = Transaction()
                 tx.disablesAnimations = true
                 withTransaction(tx) {
-                    settledCanvasMode = target
+                    settledCanvasMode = .split
+                    settledSourceMode = .split
                 }
             }
             .coordinateSpace(name: "folioSplitSpace")
@@ -312,6 +337,7 @@ public struct SplitWorkspaceView: View {
                             if dragStartRatio == nil {
                                 dragStartRatio = state.splitRatio
                                 settledCanvasMode = .split
+                                settledSourceMode = .split
                             }
                             guard let start = dragStartRatio else { return }
                             var transaction = Transaction()

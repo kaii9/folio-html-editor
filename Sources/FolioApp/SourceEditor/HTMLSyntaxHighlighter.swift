@@ -12,8 +12,17 @@ public final class HTMLSyntaxHighlighter {
     private var cachedCommentRanges: [NSRange] = []
     private var isCacheValid: Bool = false
 
+    private var textVersion: UInt64 = 0
+    private var lastHighlightedTextVersion: UInt64 = .max
+    private var lastHighlightedDarkMode: Bool? = nil
+    private var lastHighlightedRange: NSRange = NSRange(location: NSNotFound, length: 0)
+    private var hasItalicCommentsInLastRange: Bool = false
+
     public func invalidateCache() {
         isCacheValid = false
+        textVersion &+= 1
+        lastHighlightedRange = NSRange(location: NSNotFound, length: 0)
+        lastHighlightedDarkMode = nil
     }
 
     // Precompiled regular expressions per Section 3.2
@@ -58,27 +67,36 @@ public final class HTMLSyntaxHighlighter {
         isDarkMode ? NSColor(red: 0.96, green: 0.96, blue: 0.97, alpha: 1.0) : NSColor(red: 0.11, green: 0.11, blue: 0.12, alpha: 1.0)
     }
 
-    public func highlight(textStorage: NSTextStorage, in range: NSRange? = nil) {
+    public func highlight(textStorage: NSTextStorage, in range: NSRange? = nil, resetFont: Bool = false) {
         let string = textStorage.string as NSString
         let fullRange = range ?? NSRange(location: 0, length: string.length)
         guard fullRange.length > 0, fullRange.location + fullRange.length <= string.length else { return }
 
+        ensureBlockCache(for: textStorage.string)
+
+        // Check whether any comments overlap this range before touching .font at all.
+        var overlappingComments: [NSRange] = []
+        for commentRange in cachedCommentRanges {
+            let activeRange = NSIntersectionRange(commentRange, fullRange)
+            if activeRange.length > 0 {
+                overlappingComments.append(activeRange)
+            }
+        }
+
+        let needsFontReset = resetFont || hasItalicCommentsInLastRange
+        let needsItalicFont = !overlappingComments.isEmpty
+
         textStorage.beginEditing()
         defer { textStorage.endEditing() }
 
-        textStorage.removeAttribute(.foregroundColor, range: fullRange)
+        // Color-only edits avoid NSLayoutManager glyph/line-fragment invalidation completely!
+        // Base .font and .paragraphStyle are already established on setText / applyPreferences.
+        textStorage.addAttribute(.foregroundColor, value: defaultColor, range: fullRange)
 
-        let paragraphStyle = NSMutableParagraphStyle()
-        paragraphStyle.lineSpacing = lineSpacing
-
-        let font = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
-        let italicFont = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask)
-
-        textStorage.addAttributes([
-            .foregroundColor: defaultColor,
-            .font: font,
-            .paragraphStyle: paragraphStyle
-        ], range: fullRange)
+        if needsFontReset {
+            let font = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
+            textStorage.addAttribute(.font, value: font, range: fullRange)
+        }
 
         // 1. Highlight HTML Tag Names: <tag, </tag
         applyRegex(Self.tagNameRegex, to: textStorage, in: fullRange) { matchRange in
@@ -98,8 +116,6 @@ public final class HTMLSyntaxHighlighter {
             textStorage.addAttribute(.foregroundColor, value: self.attrValueColor, range: matchRange)
         }
 
-        ensureBlockCache(for: textStorage.string)
-
         // 4. Highlight CSS/JS Keywords only inside <style>...</style> and <script>...</script>
         for blockRange in (cachedStyleRanges + cachedScriptRanges) {
             let activeRange = NSIntersectionRange(blockRange, fullRange)
@@ -111,12 +127,15 @@ public final class HTMLSyntaxHighlighter {
         }
 
         // 5. Highlight HTML Comments: <!-- ... --> (last to override tags, attributes, keywords)
-        for commentRange in cachedCommentRanges {
-            let activeRange = NSIntersectionRange(commentRange, fullRange)
-            guard activeRange.length > 0 else { continue }
-            textStorage.addAttribute(.foregroundColor, value: self.commentColor, range: activeRange)
-            textStorage.addAttribute(.font, value: italicFont, range: activeRange)
+        if needsItalicFont {
+            let font = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
+            let italicFont = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask)
+            for activeRange in overlappingComments {
+                textStorage.addAttribute(.foregroundColor, value: self.commentColor, range: activeRange)
+                textStorage.addAttribute(.font, value: italicFont, range: activeRange)
+            }
         }
+        hasItalicCommentsInLastRange = needsItalicFont
     }
 
     private func ensureBlockCache(for string: String) {
@@ -160,7 +179,7 @@ public final class HTMLSyntaxHighlighter {
         isCacheValid = true
     }
 
-    public func highlightVisibleRange(in textView: NSTextView, scrollView: NSScrollView) {
+    public func highlightVisibleRange(in textView: NSTextView, scrollView: NSScrollView, resetFont: Bool = false) {
         guard let storage = textView.textStorage,
               let layoutManager = textView.layoutManager,
               let textContainer = textView.textContainer else { return }
@@ -168,24 +187,42 @@ public final class HTMLSyntaxHighlighter {
         let totalLength = (storage.string as NSString).length
         guard totalLength > 0 else { return }
 
-        // 安全保护：不可见或零宽时仅高亮前 4000 字符，不触发 glyphRange 计算避免全量 layout 卡死
         let visibleRect = scrollView.contentView.bounds
+        // 安全保护：不可见或零宽时仅高亮前 4000 字符，不触发 glyphRange 计算避免全量 layout 卡死
         if visibleRect.width < 100 || visibleRect.height < 40 {
-            highlight(textStorage: storage, in: NSRange(location: 0, length: min(totalLength, 4000)))
+            let fallbackRange = NSRange(location: 0, length: min(totalLength, 4000))
+            if !resetFont && isRangeAlreadyHighlighted(fallbackRange) { return }
+            highlight(textStorage: storage, in: fallbackRange, resetFont: resetFont)
+            recordHighlightedRange(fallbackRange)
             return
         }
 
         // 当文档总长 <= 8000 字符时直接高亮全文
         if totalLength <= 8000 {
-            highlight(textStorage: storage, in: NSRange(location: 0, length: totalLength))
+            let allRange = NSRange(location: 0, length: totalLength)
+            if !resetFont && isRangeAlreadyHighlighted(allRange) { return }
+            highlight(textStorage: storage, in: allRange, resetFont: resetFont)
+            recordHighlightedRange(allRange)
             return
         }
-        let containerRect = textView.convert(visibleRect, from: scrollView.contentView)
+
+        let textOrigin = textView.textContainerOrigin
+        let convertedRect = textView.convert(visibleRect, from: scrollView.contentView)
+        let containerRect = convertedRect.offsetBy(dx: -textOrigin.x, dy: -textOrigin.y)
         let glyphRange = layoutManager.glyphRange(forBoundingRect: containerRect, in: textContainer)
         let charRange = layoutManager.characterRange(forGlyphRange: glyphRange, actualGlyphRange: nil)
 
         let baseStart = charRange.location == NSNotFound ? 0 : charRange.location
         let baseLength = charRange.location == NSNotFound ? min(totalLength, 5000) : charRange.length
+
+        // Hysteresis check: skip redundant regex & attribute passes when visible viewport (+ 400-char guard band)
+        // is already covered by the last highlighted buffer for the same text version and theme.
+        let requiredStart = max(0, baseStart - 400)
+        let requiredEnd = min(totalLength, baseStart + baseLength + 400)
+        let requiredRange = NSRange(location: requiredStart, length: max(0, requiredEnd - requiredStart))
+        if !resetFont && isRangeAlreadyHighlighted(requiredRange) {
+            return
+        }
 
         // 上下各扩展 2500 字符缓冲区并对齐行边界
         let buffer = 2500
@@ -197,7 +234,24 @@ public final class HTMLSyntaxHighlighter {
         let expandedRange = NSRange(location: rawStart, length: rawEnd - rawStart)
         let alignedRange = nsString.lineRange(for: expandedRange)
 
-        highlight(textStorage: storage, in: alignedRange)
+        highlight(textStorage: storage, in: alignedRange, resetFont: resetFont)
+        recordHighlightedRange(alignedRange)
+    }
+
+    private func isRangeAlreadyHighlighted(_ range: NSRange) -> Bool {
+        guard lastHighlightedTextVersion == textVersion,
+              lastHighlightedDarkMode == isDarkMode,
+              lastHighlightedRange.location != NSNotFound else {
+            return false
+        }
+        return range.location >= lastHighlightedRange.location &&
+               NSMaxRange(range) <= NSMaxRange(lastHighlightedRange)
+    }
+
+    private func recordHighlightedRange(_ range: NSRange) {
+        lastHighlightedRange = range
+        lastHighlightedDarkMode = isDarkMode
+        lastHighlightedTextVersion = textVersion
     }
 
     private func applyRegex(_ regex: NSRegularExpression, to textStorage: NSTextStorage, in range: NSRange, handler: (NSRange) -> Void) {

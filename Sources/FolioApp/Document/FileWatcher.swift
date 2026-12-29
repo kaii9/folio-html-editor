@@ -8,7 +8,7 @@ public final class FileWatcher {
     private let queue = DispatchQueue(label: "com.folio.filewatcher", qos: .utility)
 
     public let fileURL: URL
-    public var lastInternalSaveTimestamp: Date = .distantPast
+    private var lastInternalSaveTimestamp: Date = .distantPast
     public var onFileDidChangeExternally: (() -> Void)?
 
     private var baselineFingerprint: FileContentFingerprint?
@@ -22,23 +22,40 @@ public final class FileWatcher {
     }
 
     deinit {
-        stopWatching()
+        debounceWorkItem?.cancel()
+        source?.cancel()
     }
 
     public func markInternalSave() {
-        lastInternalSaveTimestamp = Date()
+        let now = Date()
+        queue.async { [weak self] in
+            self?.lastInternalSaveTimestamp = now
+        }
     }
 
     public func syncBaselineFromDisk() {
-        lastInternalSaveTimestamp = Date()
+        let now = Date()
         queue.async { [weak self] in
             guard let self = self else { return }
+            self.lastInternalSaveTimestamp = now
             self.baselineFingerprint = FileContentFingerprint.fromFile(at: self.fileURL)
         }
     }
 
     public func startWatching() {
-        stopWatching()
+        queue.async { [weak self] in
+            self?.startWatchingLocked()
+        }
+    }
+
+    public func stopWatching() {
+        queue.async { [weak self] in
+            self?.stopWatchingLocked()
+        }
+    }
+
+    private func startWatchingLocked() {
+        stopWatchingLocked()
 
         let path = fileURL.path
         fileDescriptor = open(path, O_EVTONLY)
@@ -64,7 +81,7 @@ public final class FileWatcher {
                 self.pendingEvents = []
 
                 if events.contains(.delete) || events.contains(.rename) {
-                    self.startWatching()
+                    self.startWatchingLocked()
                 }
 
                 let now = Date()
@@ -95,7 +112,7 @@ public final class FileWatcher {
         newSource.resume()
     }
 
-    public func stopWatching() {
+    private func stopWatchingLocked() {
         debounceWorkItem?.cancel()
         debounceWorkItem = nil
         pendingEvents = []

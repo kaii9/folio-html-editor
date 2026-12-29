@@ -6,7 +6,7 @@ public final class SplitEditorViewController: NSViewController, NSSplitViewDeleg
     public let splitView = NSSplitView()
     public let sourceVC: SourceEditorViewController
     public let webEditorVC: WebEditorViewController
-    public unowned var document: HTMLDocument
+    public weak var document: HTMLDocument?
 
     public init(document: HTMLDocument, webEditorVC: WebEditorViewController, sourceVC: SourceEditorViewController) {
         self.document = document

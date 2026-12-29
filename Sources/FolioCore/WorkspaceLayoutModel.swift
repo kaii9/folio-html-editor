@@ -62,6 +62,7 @@ public enum SplitLayoutMath {
     public static func paneWidthPlan(
         layoutMode: WorkspaceLayoutMode,
         settledCanvasMode: WorkspaceLayoutMode,
+        settledSourceMode: WorkspaceLayoutMode? = nil,
         splitRatio: Double,
         totalWidth: Double,
         isDragging: Bool
@@ -85,11 +86,25 @@ public enum SplitLayoutMath {
             rightWidth = totalWidth
         }
 
+        let effectiveSourceMode = settledSourceMode ?? (layoutMode == .source ? .source : .split)
         let stableSourceWidth: Double
-        if layoutMode == .source {
+        switch layoutMode {
+        case .source:
             stableSourceWidth = fullWidth
-        } else {
-            stableSourceWidth = splitLeft
+        case .split:
+            if isDragging {
+                stableSourceWidth = splitLeft
+            } else if effectiveSourceMode == .source {
+                stableSourceWidth = fullWidth
+            } else {
+                stableSourceWidth = splitLeft
+            }
+        case .read:
+            if effectiveSourceMode == .source {
+                stableSourceWidth = fullWidth
+            } else {
+                stableSourceWidth = splitLeft
+            }
         }
 
         let stableCanvasWidth: Double

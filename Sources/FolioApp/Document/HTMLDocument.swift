@@ -9,6 +9,10 @@ public final class HTMLDocument: NSDocument {
     private var fileWatcher: FileWatcher?
     public private(set) var contentVersion: UInt64 = 0
 
+    public private(set) var initialSessionHTML: String = ""
+    private var isRenamingFile: Bool = false
+    private var recordedInitialSnapshotURLPath: String? = nil
+
     public func markContentModified() {
         contentVersion &+= 1
     }
@@ -22,8 +26,16 @@ public final class HTMLDocument: NSDocument {
                 fileWatcher?.onFileDidChangeExternally = { [weak self] in
                     self?.activeMainWindowController?.showExternalChangeBanner()
                 }
+                if !isRenamingFile {
+                    if recordedInitialSnapshotURLPath != url.standardizedFileURL.path {
+                        let baseline = initialSessionHTML.isEmpty ? HTMLRoundTripper.recompose(model: model, newBodyInnerHTML: currentBodyHTML) : initialSessionHTML
+                        recordedInitialSnapshotURLPath = url.standardizedFileURL.path
+                        VersionSnapshotStore.shared.saveSnapshotAsync(html: baseline, for: url, kind: .initial)
+                    }
+                }
             } else {
                 fileWatcher = nil
+                recordedInitialSnapshotURLPath = nil
             }
             DispatchQueue.main.async { [weak self] in
                 guard let self = self else { return }
@@ -65,6 +77,10 @@ public final class HTMLDocument: NSDocument {
             throw error
         }
 
+        VersionSnapshotStore.shared.migrateSnapshots(from: oldURL, to: newURL)
+        isRenamingFile = true
+        defer { isRenamingFile = false }
+        recordedInitialSnapshotURLPath = newURL.standardizedFileURL.path
         self.fileURL = newURL
 
         if let progress = ReadingProgressStore.shared.load(filePath: oldURL.path) {
@@ -81,6 +97,7 @@ public final class HTMLDocument: NSDocument {
         let decomposed = HTMLRoundTripper.decompose(blankHTML)
         self.model = decomposed
         self.currentBodyHTML = decomposed.bodyInnerHTML
+        self.initialSessionHTML = blankHTML
         super.init()
     }
 
@@ -135,6 +152,13 @@ public final class HTMLDocument: NSDocument {
         let decomposed = HTMLRoundTripper.decompose(htmlString)
         self.model = decomposed
         self.currentBodyHTML = decomposed.bodyInnerHTML
+        self.initialSessionHTML = htmlString
+        if let url = self.fileURL {
+            self.recordedInitialSnapshotURLPath = url.standardizedFileURL.path
+            VersionSnapshotStore.shared.saveSnapshotAsync(html: htmlString, for: url, kind: .initial)
+        } else {
+            self.recordedInitialSnapshotURLPath = nil
+        }
         self.markContentModified()
     }
 
@@ -184,6 +208,8 @@ public final class HTMLDocument: NSDocument {
         }
 
         try super.write(to: url, ofType: typeName, for: saveOperation, originalContentsURL: absoluteOriginalContentsURL)
+        let savedHTML = HTMLRoundTripper.recompose(model: model, newBodyInnerHTML: currentBodyHTML)
+        VersionSnapshotStore.shared.saveSnapshotAsync(html: savedHTML, for: url, kind: .autoSave)
         fileWatcher?.syncBaselineFromDisk()
     }
 
@@ -296,5 +322,131 @@ public final class HTMLDocument: NSDocument {
         }
 
         activeMainWindowController?.refreshAnnotations()
+    }
+
+    // MARK: - Version Snapshot Management
+
+    public func currentFullHTMLSnapshot() -> String {
+        let layoutMode = activeMainWindowController?.workspaceState.layoutMode
+        if (layoutMode == .source || layoutMode == .split),
+           let sourceVC = activeMainWindowController?.sourceEditorVC,
+           sourceVC.hasUserEditedSinceLastSync {
+            return sourceVC.textView.string
+        }
+        let latestBody = activeMainWindowController?.requestCleanBodySynchronously() ?? currentBodyHTML
+        return HTMLRoundTripper.recompose(model: model, newBodyInnerHTML: latestBody)
+    }
+
+    public func captureLatestFullHTML(completion: @escaping (String) -> Void) {
+        let isVisual = activeMainWindowController?.workspaceState.isVisualEditing == true
+        let layoutMode = activeMainWindowController?.workspaceState.layoutMode ?? .read
+        if isVisual && layoutMode != .source, let webEditor = activeMainWindowController?.webEditorVC {
+            webEditor.requestCleanBody { [weak self] cleanBody in
+                guard let self = self else { return }
+                let fullHTML = HTMLRoundTripper.recompose(model: self.model, newBodyInnerHTML: cleanBody)
+                if Thread.isMainThread {
+                    completion(fullHTML)
+                } else {
+                    DispatchQueue.main.async {
+                        completion(fullHTML)
+                    }
+                }
+            }
+        } else {
+            let fullHTML = currentFullHTMLSnapshot()
+            if Thread.isMainThread {
+                completion(fullHTML)
+            } else {
+                DispatchQueue.main.async {
+                    completion(fullHTML)
+                }
+            }
+        }
+    }
+
+    public func listVersionSnapshots() -> [VersionSnapshot] {
+        guard let url = fileURL else { return [] }
+        return VersionSnapshotStore.shared.listSnapshots(for: url)
+    }
+
+    public func loadVersionSnapshotHTML(id: String) -> String? {
+        guard let url = fileURL else { return nil }
+        return VersionSnapshotStore.shared.loadSnapshotContent(id: id, for: url)
+    }
+
+    public func createManualVersionSnapshot(
+        label: String? = nil,
+        completion: @escaping (VersionSnapshotSaveOutcome?) -> Void
+    ) {
+        guard let url = fileURL else {
+            if Thread.isMainThread {
+                completion(nil)
+            } else {
+                DispatchQueue.main.async {
+                    completion(nil)
+                }
+            }
+            return
+        }
+
+        captureLatestFullHTML { latestHTML in
+            VersionSnapshotStore.shared.saveSnapshotAsync(
+                html: latestHTML,
+                for: url,
+                kind: .manual,
+                customLabel: label,
+                completion: completion
+            )
+        }
+    }
+
+    public func deleteVersionSnapshot(id: String) {
+        guard let url = fileURL else { return }
+        VersionSnapshotStore.shared.deleteSnapshot(id: id, for: url)
+    }
+
+    public func restoreVersionSnapshot(
+        id: String,
+        completion: @escaping (Bool) -> Void
+    ) {
+        guard let url = fileURL,
+              let snapshotHTML = VersionSnapshotStore.shared.loadSnapshotContent(id: id, for: url) else {
+            if Thread.isMainThread {
+                completion(false)
+            } else {
+                DispatchQueue.main.async {
+                    completion(false)
+                }
+            }
+            return
+        }
+
+        captureLatestFullHTML { [weak self] currentHTML in
+            guard let self = self, let url = self.fileURL else {
+                if Thread.isMainThread {
+                    completion(false)
+                } else {
+                    DispatchQueue.main.async {
+                        completion(false)
+                    }
+                }
+                return
+            }
+
+            VersionSnapshotStore.shared.saveSnapshotAsync(html: currentHTML, for: url, kind: .preRestore)
+
+            let apply = {
+                self.updateFullSource(snapshotHTML, origin: .external, registerUndo: true)
+                completion(true)
+            }
+
+            if Thread.isMainThread {
+                apply()
+            } else {
+                DispatchQueue.main.async {
+                    apply()
+                }
+            }
+        }
     }
 }

@@ -67,6 +67,12 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
         saveAsItem.keyEquivalentModifierMask = [.command, .shift]
 
         fileMenu.addItem(.separator())
+        let createSnapshotItem = fileMenu.addItem(withTitle: "创建版本快照", action: #selector(createVersionSnapshotAction(_:)), keyEquivalent: "s")
+        createSnapshotItem.keyEquivalentModifierMask = [.control, .command]
+        let showHistoryItem = fileMenu.addItem(withTitle: "历史版本与对比...", action: #selector(showVersionHistoryAction(_:)), keyEquivalent: "h")
+        showHistoryItem.keyEquivalentModifierMask = [.control, .command]
+
+        fileMenu.addItem(.separator())
         fileMenu.addItem(withTitle: "导出为 PDF...", action: #selector(exportPDFAction(_:)), keyEquivalent: "")
         fileMenu.addItem(withTitle: "导出为高清长图 PNG...", action: #selector(exportFullPagePNGAction(_:)), keyEquivalent: "")
         fileMenu.addItem(withTitle: "打包为单文件 HTML...", action: #selector(bundleSingleFileAction(_:)), keyEquivalent: "")
@@ -367,6 +373,14 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
         NSDocumentController.shared.clearRecentDocuments(sender)
     }
 
+    @objc public func createVersionSnapshotAction(_ sender: Any?) {
+        activeMainWindowController?.createQuickVersionSnapshot()
+    }
+
+    @objc public func showVersionHistoryAction(_ sender: Any?) {
+        activeMainWindowController?.showVersionHistorySheet()
+    }
+
     @objc public func exportPDFAction(_ sender: Any?) {
         activeMainWindowController?.exportPDF()
     }
@@ -630,6 +644,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
         快捷键与交互速查：
         • ⌘1 / ⌘2 / ⌘3：源码模式 / 分屏模式 / 阅读模式
         • ⌘E：切换可视化编辑模式
+        • ⌃⌘H / ⌃⌘S：历史版本与 Diff 对比 / 创建版本快照
         • 双击正文（阅读模式）：直接进入编辑并定位光标
         • 点击图片（编辑模式）：弹出图片编辑工具栏与透明 PNG 导出
         • ⌘ + 点击：支持预览 ↔ 源码双向定位（且源码区右键支持「在预览中定位」）

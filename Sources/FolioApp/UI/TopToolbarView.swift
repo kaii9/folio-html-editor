@@ -276,6 +276,16 @@ public struct TopToolbarView: View {
             }
 
             Button {
+                state.onOpenVersionHistory?()
+            } label: {
+                Image(systemName: "clock.arrow.circlepath")
+                    .font(.system(size: 13, weight: .medium))
+            }
+            .buttonStyle(FolioInteractiveButtonStyle())
+            .help("历史版本与对比 (⌃⌘H)")
+            .accessibilityLabel("历史版本与对比")
+
+            Button {
                 if reduceMotion {
                     state.isInspectorOpen.toggle()
                 } else {

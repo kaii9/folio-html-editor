@@ -246,6 +246,9 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         workspaceState.onIgnoreExternal = {
             // Ignore external change
         }
+        workspaceState.onOpenVersionHistory = { [weak self] in
+            self?.showVersionHistorySheet()
+        }
         workspaceState.onRenameDocument = { [weak self] newName in
             guard let self = self, let doc = self.htmlDocument else { return nil }
             if doc.fileURL != nil {
@@ -1053,6 +1056,54 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
                 }
             }
         }
+    }
+
+    // MARK: - Version Snapshot & History Actions
+
+    public func createQuickVersionSnapshot() {
+        guard let window = self.window else { return }
+        if htmlDocument?.fileURL == nil {
+            let alert = NSAlert()
+            alert.alertStyle = .informational
+            alert.messageText = "请先保存文档，再创建版本快照。"
+            alert.addButton(withTitle: "好")
+            alert.beginSheetModal(for: window, completionHandler: nil)
+            return
+        }
+
+        htmlDocument?.createManualVersionSnapshot(label: nil) { [weak self] outcome in
+            DispatchQueue.main.async {
+                guard let self = self, let outcome = outcome else { return }
+                switch outcome {
+                case .created:
+                    self.workspaceState.statusText = "已保存版本快照"
+                case .deduplicated:
+                    self.workspaceState.statusText = "内容未变化，已是最新快照"
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { [weak self] in
+                    self?.syncDocumentStatus()
+                }
+            }
+        }
+    }
+
+    public func showVersionHistorySheet() {
+        guard let window = self.window else { return }
+        let snapshots = htmlDocument?.listVersionSnapshots() ?? []
+        let alert = NSAlert()
+        alert.alertStyle = .informational
+        alert.messageText = "历史版本与对比"
+        if snapshots.isEmpty {
+            alert.informativeText = htmlDocument?.fileURL == nil ? "当前文档尚未保存到磁盘，暂无版本快照。" : "暂无历史版本快照。"
+        } else {
+            let latest = snapshots[0]
+            let formatter = DateFormatter()
+            formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+            let dateStr = formatter.string(from: Date(timeIntervalSince1970: latest.timestamp))
+            alert.informativeText = "当前共有 \(snapshots.count) 个历史快照。\n最新快照：\(latest.label) (\(dateStr))"
+        }
+        alert.addButton(withTitle: "好")
+        alert.beginSheetModal(for: window, completionHandler: nil)
     }
 }
 

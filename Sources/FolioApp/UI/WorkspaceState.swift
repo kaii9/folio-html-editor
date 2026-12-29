@@ -70,6 +70,7 @@ public final class WorkspaceState: ObservableObject {
     public var onNavigateForward: (() -> Void)?
     public var onSelectBreadcrumbIndex: ((Int) -> Void)?
     public var onRenameDocument: ((String) -> String?)?
+    public var onOpenVersionHistory: (() -> Void)?
 
     public init() {}
 }

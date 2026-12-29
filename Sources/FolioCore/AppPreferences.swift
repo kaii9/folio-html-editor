@@ -44,6 +44,7 @@ public final class AppPreferences: Sendable {
         static let autoWrapLines = "Folio_AutoWrapLines"
         static let autoBackup = "Folio_AutoBackup"
         static let windowOpenMode = "Folio_WindowOpenMode"
+        static let autoScanUnknownHTML = "Folio_AutoScanUnknownHTML"
     }
 
     public var imageInsertMode: ImageInsertMode {
@@ -105,6 +106,18 @@ public final class AppPreferences: Sendable {
         }
         set {
             UserDefaults.standard.set(newValue.rawValue, forKey: Keys.windowOpenMode)
+        }
+    }
+
+    public var autoScanUnknownHTML: Bool {
+        get {
+            if UserDefaults.standard.object(forKey: Keys.autoScanUnknownHTML) == nil {
+                return true
+            }
+            return UserDefaults.standard.bool(forKey: Keys.autoScanUnknownHTML)
+        }
+        set {
+            UserDefaults.standard.set(newValue, forKey: Keys.autoScanUnknownHTML)
         }
     }
 }

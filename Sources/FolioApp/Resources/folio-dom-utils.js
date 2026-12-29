@@ -171,8 +171,28 @@
     }
   }
 
+  // Hydrate pristine chrome map across WKContentWorld via temporary template store
+  function hydratePristineChrome() {
+    try {
+      const store = document.getElementById("__folio_pristine_chrome_store__");
+      if (store) {
+        const text = store.textContent || "";
+        if (text) {
+          const entries = JSON.parse(text);
+          if (Array.isArray(entries)) {
+            window.__folioPristineChrome = new Map(entries);
+          }
+        }
+        store.remove();
+      }
+    } catch (e) {
+      console.warn("[Folio] Failed to hydrate pristine chrome:", e);
+    }
+  }
+
   // Lossless Clean Body HTML serialization
   function getCleanBodyHTML() {
+    hydratePristineChrome();
     if (!document.body) return "";
 
     const clone = document.body.cloneNode(true);
@@ -237,6 +257,8 @@
     }
   }
 
+  hydratePristineChrome();
+
   window.__folioInternal.utils = {
     isEditMode: isEditMode,
     isNonEditableTarget: isNonEditableTarget,
@@ -246,6 +268,7 @@
     serializeSelection: serializeSelection,
     restoreSelection: restoreSelection,
     getCleanBodyHTML: getCleanBodyHTML,
+    hydratePristineChrome: hydratePristineChrome,
     postToSwift: postToSwift
   };
 })();

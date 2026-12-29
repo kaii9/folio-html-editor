@@ -91,6 +91,8 @@ private final class WeakScriptMessageHandler: NSObject, WKScriptMessageHandler {
 
 public final class WebEditorViewController: NSViewController, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
 
+    public static let editorContentWorld: WKContentWorld = .world(name: "FolioEditorWorld")
+
     public weak var document: HTMLDocument?
     public private(set) var webView: WKWebView!
     public private(set) var schemeHandler: FolioURLSchemeHandler!
@@ -122,7 +124,7 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
         webView?.stopLoading()
         webView?.navigationDelegate = nil
         webView?.uiDelegate = nil
-        webView?.configuration.userContentController.removeScriptMessageHandler(forName: "folioBridge")
+        webView?.configuration.userContentController.removeScriptMessageHandler(forName: "folioBridge", contentWorld: Self.editorContentWorld)
     }
 
     required init?(coder: NSCoder) {
@@ -179,11 +181,11 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
         }
 
         if !combinedScripts.isEmpty {
-            let script = WKUserScript(source: combinedScripts, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
+            let script = WKUserScript(source: combinedScripts, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: Self.editorContentWorld)
             userContent.addUserScript(script)
         }
 
-        userContent.add(WeakScriptMessageHandler(delegate: self), name: "folioBridge")
+        userContent.add(WeakScriptMessageHandler(delegate: self), contentWorld: Self.editorContentWorld, name: "folioBridge")
         config.userContentController = userContent
         config.mediaTypesRequiringUserActionForPlayback = .all
 
@@ -226,12 +228,23 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
         loadDocument()
     }
 
-    public func captureScrollY(completion: @escaping (Double) -> Void) {
+    public func evaluateEditorJS(_ script: String, completion: ((Any?, (any Error)?) -> Void)? = nil) {
         guard webView != nil else {
-            completion(0)
+            completion?(nil, nil)
             return
         }
-        webView.evaluateJavaScript("Number(window.scrollY || document.documentElement.scrollTop || 0)") { result, _ in
+        webView.evaluateJavaScript(script, in: nil, in: Self.editorContentWorld) { result in
+            switch result {
+            case .success(let value):
+                completion?(value, nil)
+            case .failure(let error):
+                completion?(nil, error)
+            }
+        }
+    }
+
+    public func captureScrollY(completion: @escaping (Double) -> Void) {
+        evaluateEditorJS("Number(window.scrollY || document.documentElement.scrollTop || 0)") { result, _ in
             DispatchQueue.main.async {
                 if let num = result as? Double {
                     completion(max(0, num))
@@ -264,21 +277,20 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
             let toastArg = pendingRestoreToastPercent.map { String($0) } ?? "null"
             pendingRestoreToastPercent = nil
             if targetY > 0 {
-                webView.evaluateJavaScript("window.__folioAPI && window.__folioAPI.restoreScrollY(\(targetY), \(toastArg))", completionHandler: nil)
+                evaluateEditorJS("window.__folioAPI && window.__folioAPI.restoreScrollY(\(targetY), \(toastArg))")
             }
         }
 
         if let (cx, cy) = pendingCaretPoint {
             pendingCaretPoint = nil
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in
-                self?.webView.evaluateJavaScript("window.__folioAPI && window.__folioAPI.placeCaretAtPoint(\(cx), \(cy))", completionHandler: nil)
+                self?.evaluateEditorJS("window.__folioAPI && window.__folioAPI.placeCaretAtPoint(\(cx), \(cy))")
             }
         }
     }
 
     public func setReadingAppearance(_ appearance: ReadingAppearance) {
-        guard webView != nil else { return }
-        webView.evaluateJavaScript("window.__folioAPI && window.__folioAPI.setReadingAppearance(\"\(appearance.rawValue)\")", completionHandler: nil)
+        evaluateEditorJS("window.__folioAPI && window.__folioAPI.setReadingAppearance(\"\(appearance.rawValue)\")")
     }
 
     // MARK: - WKNavigationDelegate
@@ -471,7 +483,15 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
 
     // MARK: - WKNavigationDelegate
 
-    public func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+    public func webView(
+        _ webView: WKWebView,
+        decidePolicyFor navigationAction: WKNavigationAction,
+        preferences: WKWebpagePreferences,
+        decisionHandler: @escaping (WKNavigationActionPolicy, WKWebpagePreferences) -> Void
+    ) {
+        let policy = document?.securityPolicy ?? .trusted
+        preferences.allowsContentJavaScript = policy.allowsPageJavaScript
+
         let decision = WebNavigationPolicy.decide(
             url: navigationAction.request.url,
             isMainFrame: navigationAction.targetFrame?.isMainFrame,
@@ -479,14 +499,14 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
         )
         switch decision {
         case .allowInWebView:
-            decisionHandler(.allow)
+            decisionHandler(.allow, preferences)
         case .openExternally:
             if let url = navigationAction.request.url {
                 openResolvedLink(href: url.absoluteString)
             }
-            decisionHandler(.cancel)
+            decisionHandler(.cancel, preferences)
         case .cancelSilently:
-            decisionHandler(.cancel)
+            decisionHandler(.cancel, preferences)
         }
     }
 
@@ -513,11 +533,11 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
 
     public func setSplitMode(_ enabled: Bool) {
         let flag = enabled ? "true" : "false"
-        webView.evaluateJavaScript("window.__folioAPI && window.__folioAPI.setSplitMode(\(flag))", completionHandler: nil)
+        evaluateEditorJS("window.__folioAPI && window.__folioAPI.setSplitMode(\(flag))")
     }
 
     public func requestSelectedBlockHTML(completion: @escaping (String) -> Void) {
-        webView.evaluateJavaScript("window.__folioAPI ? window.__folioAPI.getSelectedBlockHTML() : null") { result, _ in
+        evaluateEditorJS("window.__folioAPI ? window.__folioAPI.getSelectedBlockHTML() : null") { result, _ in
             let str = result as? String ?? ""
             completion(str)
         }
@@ -529,7 +549,7 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
     }
 
     public func requestCleanBody(completion: @escaping (String) -> Void) {
-        webView.evaluateJavaScript("window.__folioAPI ? window.__folioAPI.requestCleanBody() : null") { [weak self] result, _ in
+        evaluateEditorJS("window.__folioAPI ? window.__folioAPI.requestCleanBody() : null") { [weak self] result, _ in
             if let str = result as? String {
                 let cleanUnfrozen = self?.normalizeVisualBodyHTML(str) ?? str
                 self?.document?.currentBodyHTML = cleanUnfrozen
@@ -554,35 +574,35 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
             targetBody = bodyHTML
         }
         let escaped = escapeForJavaScriptString(targetBody)
-        webView.evaluateJavaScript("window.__folioAPI && window.__folioAPI.applyBodySnapshot(\"\(escaped)\")", completionHandler: nil)
+        evaluateEditorJS("window.__folioAPI && window.__folioAPI.applyBodySnapshot(\"\(escaped)\")")
     }
 
     public func applyFormat(_ command: String, value: String? = nil) {
         let valArg = value != nil ? "\"\(escapeForJavaScriptString(value!))\"" : "null"
-        webView.evaluateJavaScript("window.__folioAPI && window.__folioAPI.applyFormat(\"\(command)\", \(valArg))", completionHandler: nil)
+        evaluateEditorJS("window.__folioAPI && window.__folioAPI.applyFormat(\"\(command)\", \(valArg))")
     }
 
     public func openLinkPopover() {
-        webView.evaluateJavaScript("window.__folioAPI && window.__folioAPI.openLinkPopover()", completionHandler: nil)
+        evaluateEditorJS("window.__folioAPI && window.__folioAPI.openLinkPopover()")
     }
 
     public func insertBlock(_ kind: String, payload: String? = nil) {
         let valArg = payload != nil ? "\"\(escapeForJavaScriptString(payload!))\"" : "null"
-        webView.evaluateJavaScript("window.__folioAPI && window.__folioAPI.insertBlock(\"\(kind)\", \(valArg))", completionHandler: nil)
+        evaluateEditorJS("window.__folioAPI && window.__folioAPI.insertBlock(\"\(kind)\", \(valArg))")
     }
 
     public func scrollToHeading(id: String) {
-        webView.evaluateJavaScript("window.__folioAPI && window.__folioAPI.scrollToHeading(\"\(escapeForJavaScriptString(id))\")", completionHandler: nil)
+        evaluateEditorJS("window.__folioAPI && window.__folioAPI.scrollToHeading(\"\(escapeForJavaScriptString(id))\")")
     }
 
     public func scrollToAnnotation(index: Int) {
-        webView.evaluateJavaScript("window.__folioAPI && window.__folioAPI.scrollToAnnotation(\(index))", completionHandler: nil)
+        evaluateEditorJS("window.__folioAPI && window.__folioAPI.scrollToAnnotation(\(index))")
     }
 
     public func replaceActiveImage(src: String) {
         guard let data = try? JSONEncoder().encode(src),
               let jsonSrc = String(data: data, encoding: .utf8) else { return }
-        webView.evaluateJavaScript("window.__folioAPI && window.__folioAPI.replaceActiveImage(\(jsonSrc))", completionHandler: nil)
+        evaluateEditorJS("window.__folioAPI && window.__folioAPI.replaceActiveImage(\(jsonSrc))")
     }
 
     public func locateElementInPreview(hint: SourceElementHint) {
@@ -595,21 +615,25 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
         ]
         guard let data = try? JSONSerialization.data(withJSONObject: dict),
               let json = String(data: data, encoding: .utf8) else { return }
-        webView.evaluateJavaScript("window.__folioAPI && window.__folioAPI.locateElementInPreview(\(json))", completionHandler: nil)
+        evaluateEditorJS("window.__folioAPI && window.__folioAPI.locateElementInPreview(\(json))")
     }
 
     public func navigateBack() {
-        webView.evaluateJavaScript("window.__folioAPI && window.__folioAPI.navigateBack()", completionHandler: nil)
+        evaluateEditorJS("window.__folioAPI && window.__folioAPI.navigateBack()")
     }
 
     public func navigateForward() {
-        webView.evaluateJavaScript("window.__folioAPI && window.__folioAPI.navigateForward()", completionHandler: nil)
+        evaluateEditorJS("window.__folioAPI && window.__folioAPI.navigateForward()")
     }
 
     public func updateStyleBlocks(_ cssList: [String]) {
         guard let data = try? JSONEncoder().encode(cssList),
               let json = String(data: data, encoding: .utf8) else { return }
-        webView.evaluateJavaScript("window.__folioAPI && window.__folioAPI.updateStyleBlocks(\(json))", completionHandler: nil)
+        evaluateEditorJS("window.__folioAPI && window.__folioAPI.updateStyleBlocks(\(json))")
+    }
+
+    public func updateSelectedElement(jsonString: String) {
+        evaluateEditorJS("window.__folioAPI && window.__folioAPI.updateSelectedElement(\(jsonString))")
     }
 
     // MARK: - In-Page Find API
@@ -621,7 +645,7 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
             return
         }
         let script = "window.__folioAPI ? window.__folioAPI.findInPage(\(jsonQuery)) : null"
-        webView.evaluateJavaScript(script) { result, _ in
+        evaluateEditorJS(script) { result, _ in
             DispatchQueue.main.async {
                 if let dict = result as? [String: Any],
                    let total = dict["total"] as? Int,
@@ -636,7 +660,7 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
 
     public func findNext(completion: (((Int, Int) -> Void))? = nil) {
         let script = "window.__folioAPI ? window.__folioAPI.findNext() : null"
-        webView.evaluateJavaScript(script) { result, _ in
+        evaluateEditorJS(script) { result, _ in
             DispatchQueue.main.async {
                 if let dict = result as? [String: Any],
                    let total = dict["total"] as? Int,
@@ -651,7 +675,7 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
 
     public func findPrevious(completion: (((Int, Int) -> Void))? = nil) {
         let script = "window.__folioAPI ? window.__folioAPI.findPrev() : null"
-        webView.evaluateJavaScript(script) { result, _ in
+        evaluateEditorJS(script) { result, _ in
             DispatchQueue.main.async {
                 if let dict = result as? [String: Any],
                    let total = dict["total"] as? Int,
@@ -665,7 +689,7 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
     }
 
     public func clearFind() {
-        webView.evaluateJavaScript("window.__folioAPI && window.__folioAPI.clearFind()", completionHandler: nil)
+        evaluateEditorJS("window.__folioAPI && window.__folioAPI.clearFind()")
     }
 
     public func replaceCurrent(_ replacement: String, completion: (((Int, Int) -> Void))? = nil) {
@@ -675,7 +699,7 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
             return
         }
         let script = "window.__folioAPI ? window.__folioAPI.replaceCurrent(\(jsonReplacement)) : null"
-        webView.evaluateJavaScript(script) { result, _ in
+        evaluateEditorJS(script) { result, _ in
             DispatchQueue.main.async {
                 if let dict = result as? [String: Any],
                    let total = dict["total"] as? Int,
@@ -695,7 +719,7 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
             return
         }
         let script = "window.__folioAPI ? window.__folioAPI.replaceAll(\(jsonReplacement)) : null"
-        webView.evaluateJavaScript(script) { result, _ in
+        evaluateEditorJS(script) { result, _ in
             DispatchQueue.main.async {
                 if let dict = result as? [String: Any],
                    let replaced = dict["replaced"] as? Int {
@@ -711,14 +735,14 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
         guard let data = try? JSONEncoder().encode(html),
               let jsonString = String(data: data, encoding: .utf8) else { return }
         let script = "window.__folioAPI && window.__folioAPI.insertHTMLAtCursor(\(jsonString));"
-        webView.evaluateJavaScript(script, completionHandler: nil)
+        evaluateEditorJS(script)
     }
 
     public func insertPlainText(_ text: String) {
         guard let data = try? JSONEncoder().encode(text),
               let jsonString = String(data: data, encoding: .utf8) else { return }
         let script = "window.__folioAPI && window.__folioAPI.insertPlainTextAtCursor(\(jsonString));"
-        webView.evaluateJavaScript(script, completionHandler: nil)
+        evaluateEditorJS(script)
     }
 
     // MARK: - Zoom Controls

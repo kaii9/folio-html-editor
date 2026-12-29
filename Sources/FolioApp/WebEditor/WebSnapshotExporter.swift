@@ -69,9 +69,11 @@ public enum WebSnapshotExporter {
         })()
         """
 
-        webView.evaluateJavaScript(measureAndPrepareScript) { [weak webView] result, error in
-            if let error = error {
-                callCompletionOnMain(completion, result: .failure(WebSnapshotExportError.snapshotFailed(error.localizedDescription)))
+        webView.evaluateJavaScript(measureAndPrepareScript, in: nil, in: WebEditorViewController.editorContentWorld) { [weak webView] evalResult in
+            guard case .success(let result) = evalResult else {
+                if case .failure(let error) = evalResult {
+                    callCompletionOnMain(completion, result: .failure(WebSnapshotExportError.snapshotFailed(error.localizedDescription)))
+                }
                 return
             }
 
@@ -80,32 +82,32 @@ public enum WebSnapshotExporter {
                 return
             }
 
-            let originalScrollY = (dict["scrollY"] as? NSNumber)?.doubleValue ?? (dict["scrollY"] as? Double) ?? 0.0
-            let scrollHeight = (dict["scrollHeight"] as? NSNumber)?.doubleValue ?? (dict["scrollHeight"] as? Double) ?? 0.0
-            let viewportWidth = (dict["viewportWidth"] as? NSNumber)?.doubleValue ?? (dict["viewportWidth"] as? Double) ?? 0.0
-            let viewportHeight = (dict["viewportHeight"] as? NSNumber)?.doubleValue ?? (dict["viewportHeight"] as? Double) ?? 0.0
-            let previousVisibility = dict["previousUIRootVisibility"] as? String ?? ""
+                let originalScrollY = (dict["scrollY"] as? NSNumber)?.doubleValue ?? (dict["scrollY"] as? Double) ?? 0.0
+                let scrollHeight = (dict["scrollHeight"] as? NSNumber)?.doubleValue ?? (dict["scrollHeight"] as? Double) ?? 0.0
+                let viewportWidth = (dict["viewportWidth"] as? NSNumber)?.doubleValue ?? (dict["viewportWidth"] as? Double) ?? 0.0
+                let viewportHeight = (dict["viewportHeight"] as? NSNumber)?.doubleValue ?? (dict["viewportHeight"] as? Double) ?? 0.0
+                let previousVisibility = dict["previousUIRootVisibility"] as? String ?? ""
 
-            var didRestore = false
-            func restoreState() {
-                guard !didRestore else { return }
-                didRestore = true
+                var didRestore = false
+                func restoreState() {
+                    guard !didRestore else { return }
+                    didRestore = true
 
-                let visibilityStatement = previousVisibility.isEmpty
-                    ? "uiRoot.style.removeProperty('visibility');"
-                    : "uiRoot.style.visibility = '\(previousVisibility)';"
+                    let visibilityStatement = previousVisibility.isEmpty
+                        ? "uiRoot.style.removeProperty('visibility');"
+                        : "uiRoot.style.visibility = '\(previousVisibility)';"
 
-                let restoreScript = """
-                (() => {
-                    const uiRoot = document.getElementById('__folio_ui_root__');
-                    if (uiRoot) {
-                        \(visibilityStatement)
-                    }
-                    window.scrollTo({ top: \(originalScrollY), left: 0, behavior: 'instant' });
-                })()
-                """
-                webView?.evaluateJavaScript(restoreScript, completionHandler: nil)
-            }
+                    let restoreScript = """
+                    (() => {
+                        const uiRoot = document.getElementById('__folio_ui_root__');
+                        if (uiRoot) {
+                            \(visibilityStatement)
+                        }
+                        window.scrollTo({ top: \(originalScrollY), left: 0, behavior: 'instant' });
+                    })()
+                    """
+                    webView?.evaluateJavaScript(restoreScript, in: nil, in: WebEditorViewController.editorContentWorld, completionHandler: nil)
+                }
 
             guard viewportWidth > 0, scrollHeight > 0, viewportHeight > 0 else {
                 restoreState()
@@ -186,8 +188,8 @@ public enum WebSnapshotExporter {
                 let tile = tiles[index]
                 let scrollScript = "window.scrollTo({ top: \(tile.y), left: 0, behavior: 'instant' });"
 
-                currentWebView.evaluateJavaScript(scrollScript) { [weak currentWebView] _, scrollError in
-                    if let scrollError = scrollError {
+                currentWebView.evaluateJavaScript(scrollScript, in: nil, in: WebEditorViewController.editorContentWorld) { [weak currentWebView] evalResult in
+                    if case .failure(let scrollError) = evalResult {
                         restoreState()
                         callCompletionOnMain(completion, result: .failure(WebSnapshotExportError.snapshotFailed(scrollError.localizedDescription)))
                         return
@@ -200,13 +202,14 @@ public enum WebSnapshotExporter {
                             return
                         }
 
-                        activeWebView.evaluateJavaScript("window.scrollY || window.pageYOffset || 0") { [weak activeWebView] scrollYResult, _ in
+                        activeWebView.evaluateJavaScript("window.scrollY || window.pageYOffset || 0", in: nil, in: WebEditorViewController.editorContentWorld) { [weak activeWebView] evalResult in
                             guard let finalWebView = activeWebView else {
                                 restoreState()
                                 callCompletionOnMain(completion, result: .failure(WebSnapshotExportError.snapshotFailed("WebView was deallocated during export.")))
                                 return
                             }
 
+                            let scrollYResult = try? evalResult.get()
                             let actualScrollY = (scrollYResult as? NSNumber)?.doubleValue ?? (scrollYResult as? Double) ?? tile.y
                             let localY = max(0.0, tile.y - actualScrollY)
                             let zoom = max(0.1, Double(finalWebView.pageZoom))
@@ -309,7 +312,8 @@ public enum WebSnapshotExporter {
         })()
         """
 
-        webView.evaluateJavaScript(injectStyleScript) { [weak webView] visibilityResult, _ in
+        webView.evaluateJavaScript(injectStyleScript, in: nil, in: WebEditorViewController.editorContentWorld) { [weak webView] evalResult in
+            let visibilityResult = try? evalResult.get()
             let previousVisibility = (visibilityResult as? String) ?? ""
 
             var didRestore = false
@@ -335,7 +339,7 @@ public enum WebSnapshotExporter {
                     }
                 })()
                 """
-                webView?.evaluateJavaScript(cleanupScript, completionHandler: nil)
+                webView?.evaluateJavaScript(cleanupScript, in: nil, in: WebEditorViewController.editorContentWorld, completionHandler: nil)
             }
 
             DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(60)) { [weak webView] in

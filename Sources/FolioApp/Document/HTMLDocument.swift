@@ -6,6 +6,7 @@ public final class HTMLDocument: NSDocument {
     public var model: HTMLDocumentModel
     public var currentBodyHTML: String
     public var activeMainWindowController: MainWindowController?
+    public var securityPolicy: DocumentSecurityPolicy = .trusted
     private var fileWatcher: FileWatcher?
     public private(set) var contentVersion: UInt64 = 0
 

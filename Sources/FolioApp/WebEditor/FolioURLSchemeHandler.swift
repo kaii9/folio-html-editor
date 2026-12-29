@@ -59,14 +59,20 @@ public final class FolioURLSchemeHandler: NSObject, WKURLSchemeHandler {
             return
         }
 
+        let policy = doc.securityPolicy
+        var headers: [String: String] = [
+            "Content-Type": "text/html; charset=utf-8",
+            "Cache-Control": "no-cache, no-store, must-revalidate"
+        ]
+        if let csp = policy.contentSecurityPolicyHeader() {
+            headers["Content-Security-Policy"] = csp
+        }
+
         let response = HTTPURLResponse(
             url: urlSchemeTask.request.url!,
             statusCode: 200,
             httpVersion: "HTTP/1.1",
-            headerFields: [
-                "Content-Type": "text/html; charset=utf-8",
-                "Cache-Control": "no-cache, no-store, must-revalidate"
-            ]
+            headerFields: headers
         )!
 
         urlSchemeTask.didReceive(response)
@@ -89,6 +95,13 @@ public final class FolioURLSchemeHandler: NSObject, WKURLSchemeHandler {
         guard resolvedFile.path == baseDir.path || resolvedFile.path.hasPrefix(baseDirPrefix) else {
             failTask(urlSchemeTask, code: 403, message: "越权访问被禁止")
             return
+        }
+
+        if !doc.securityPolicy.allowsExternalNetwork {
+            guard DocumentSecurityPolicy.isSafeRelativeAssetExtension(resolvedFile.pathExtension) else {
+                failTask(urlSchemeTask, code: 403, message: "安全隔离模式下禁止作为子资源读取该类型文件")
+                return
+            }
         }
 
         guard FileManager.default.fileExists(atPath: resolvedFile.path),

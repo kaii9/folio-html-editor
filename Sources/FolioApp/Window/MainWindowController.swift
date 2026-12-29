@@ -656,7 +656,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         ]),
         let jsonStr = String(data: data, encoding: .utf8) else { return }
 
-        webEditorVC?.webView.evaluateJavaScript("window.__folioAPI && window.__folioAPI.updateSelectedElement(\(jsonStr))", completionHandler: nil)
+        webEditorVC?.updateSelectedElement(jsonString: jsonStr)
     }
 
     private var cssDebounceTimer: Timer?

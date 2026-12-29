@@ -194,6 +194,12 @@ public enum HTMLRoundTripper {
             cleaned = scriptRegex.stringByReplacingMatches(in: cleaned, range: NSRange(cleaned.startIndex..., in: cleaned), withTemplate: "")
         }
 
+        // 2.1 Remove pristine chrome store template if present
+        let chromeStorePattern = "(?i)<template[^>]*id\\s*=\\s*[\"']__folio_pristine_chrome_store__[\"'][^>]*>[\\s\\S]*?<\\/template\\s*>"
+        if let storeRegex = try? NSRegularExpression(pattern: chromeStorePattern) {
+            cleaned = storeRegex.stringByReplacingMatches(in: cleaned, range: NSRange(cleaned.startIndex..., in: cleaned), withTemplate: "")
+        }
+
         // 3. Remove data-folio-* attributes (e.g. data-folio-ce, data-folio-id, data-folio-had-ce, etc.)
         let dataFolioPattern = "\\s+data-folio-[a-zA-Z0-9_-]+(?:=(?:\"[^\"]*\"|'[^']*'|[^\\s>]*))?"
         if let dataRegex = try? NSRegularExpression(pattern: dataFolioPattern) {
@@ -272,7 +278,7 @@ public enum HTMLRoundTripper {
     }
 
     private static let chromeCaptureScript = """
-    <script data-folio-internal="true">(function(){try{var map=new Map();var idx=0;var nodes=document.querySelectorAll("aside, nav, [popover], #resume-toast, header");for(var i=0;i<nodes.length;i++){var el=nodes[i];if(el.hasAttribute("data-folio-chrome-id")||(el.closest&&el.closest("[data-folio-chrome-id]"))){continue;}var tag=el.tagName?el.tagName.toUpperCase():"";if(tag==="HEADER"){if(el.closest&&el.closest("main, article"))continue;if(!el.querySelector("button, input, select, nav"))continue;}else if(tag==="ASIDE"||tag==="NAV"){var insideMain=el.closest?el.closest("main, article"):null;if(insideMain){var parentAside=el.closest?el.closest("aside"):null;if(!parentAside||insideMain.contains(parentAside))continue;}}var cid="c"+idx;idx++;map.set(cid,el.outerHTML);el.setAttribute("data-folio-chrome-id",cid);}window.__folioPristineChrome=map;}catch(e){}if(document.currentScript){document.currentScript.remove();}})();</script>
+    <script data-folio-internal="true">(function(){try{var map=new Map();var entries=[];var idx=0;var nodes=document.querySelectorAll("aside, nav, [popover], #resume-toast, header");for(var i=0;i<nodes.length;i++){var el=nodes[i];if(el.hasAttribute("data-folio-chrome-id")||(el.closest&&el.closest("[data-folio-chrome-id]"))){continue;}var tag=el.tagName?el.tagName.toUpperCase():"";if(tag==="HEADER"){if(el.closest&&el.closest("main, article"))continue;if(!el.querySelector("button, input, select, nav"))continue;}else if(tag==="ASIDE"||tag==="NAV"){var insideMain=el.closest?el.closest("main, article"):null;if(insideMain){var parentAside=el.closest?el.closest("aside"):null;if(!parentAside||insideMain.contains(parentAside))continue;}}var cid="c"+idx;idx++;map.set(cid,el.outerHTML);entries.push([cid,el.outerHTML]);el.setAttribute("data-folio-chrome-id",cid);}window.__folioPristineChrome=map;var store=document.getElementById("__folio_pristine_chrome_store__");if(!store){store=document.createElement("template");store.id="__folio_pristine_chrome_store__";store.setAttribute("data-folio-internal","true");document.documentElement.appendChild(store);}store.textContent=JSON.stringify(entries);}catch(e){}if(document.currentScript){document.currentScript.remove();}})();</script>
     """
 
     /// 构建保留页面脚本运行的交互式编辑 HTML：

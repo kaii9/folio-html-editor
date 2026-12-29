@@ -1,0 +1,201 @@
+import AppKit
+import SwiftUI
+import FolioCore
+
+public struct TopToolbarView: View {
+    @ObservedObject public var state: WorkspaceState
+    @Namespace private var modeNS
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
+
+    public init(state: WorkspaceState) {
+        self.state = state
+    }
+
+    public var body: some View {
+        GeometryReader { geo in
+            let sideMaxWidth = max(110, (geo.size.width - 260) / 2 - 12)
+            ZStack {
+                leftSection(maxWidth: sideMaxWidth)
+                centerSection
+                rightSection
+            }
+            .frame(width: geo.size.width, height: FolioMetrics.toolbarHeight)
+        }
+        .frame(height: FolioMetrics.toolbarHeight)
+        .frame(maxWidth: .infinity)
+        .background {
+            WindowDragOverlay()
+                .background(.bar)
+        }
+        .overlay(alignment: .bottom) {
+            FolioHairline(.horizontal)
+        }
+    }
+
+    // MARK: - Left Section
+
+    private func leftSection(maxWidth: CGFloat) -> some View {
+        HStack(spacing: 10) {
+            Button {
+                if reduceMotion {
+                    state.isSidebarOpen.toggle()
+                } else {
+                    withAnimation(.smooth(duration: 0.24, extraBounce: 0)) {
+                        state.isSidebarOpen.toggle()
+                    }
+                }
+            } label: {
+                Image(systemName: "sidebar.left")
+                    .font(.system(size: 13, weight: .medium))
+            }
+            .buttonStyle(FolioInteractiveButtonStyle(isSelected: state.isSidebarOpen))
+            .help("切换文稿侧栏 (⌘0)")
+            .accessibilityLabel("切换文稿侧栏")
+
+            HStack(spacing: 6) {
+                Text(state.documentTitle)
+                    .font(.system(size: 13, weight: .medium))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+
+                if state.isDocumentEdited {
+                    Circle()
+                        .fill(Color.secondary)
+                        .frame(width: 6, height: 6)
+                        .help("有未保存的修改")
+                        .accessibilityLabel("有未保存的修改")
+                }
+            }
+        }
+        .padding(.leading, FolioMetrics.trafficLightLeadingInset)
+        .frame(maxWidth: maxWidth, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // MARK: - Center Section (Mode Switcher)
+
+    private var centerSection: some View {
+        HStack(spacing: 2) {
+            ForEach(WorkspaceLayoutMode.allCases) { mode in
+                let isSelected = state.layoutMode == mode
+                Button {
+                    if let onSelect = state.onSelectLayoutMode {
+                        onSelect(mode)
+                    } else {
+                        state.layoutMode = mode
+                    }
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: mode.symbolName)
+                            .font(.system(size: 12, weight: .medium))
+                        Text(mode.title)
+                            .font(.system(size: 12.5, weight: .medium))
+                    }
+                    .foregroundStyle(isSelected ? Color.primary : Color.secondary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background {
+                        if isSelected {
+                            activePillView
+                        }
+                    }
+                    .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .help("\(mode.title) (\(mode.shortcutHint))")
+                .accessibilityLabel(mode.title)
+            }
+        }
+        .padding(3)
+        .folioGlassPill(cornerRadius: 10)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.26, extraBounce: 0), value: state.layoutMode)
+    }
+
+    @ViewBuilder
+    private var activePillView: some View {
+        if colorScheme == .dark {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Color.white.opacity(0.18))
+                .matchedGeometryEffect(id: "active-mode-pill", in: modeNS)
+                .allowsHitTesting(false)
+        } else {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Color.white)
+                .shadow(color: Color.black.opacity(0.10), radius: 2, x: 0, y: 1)
+                .matchedGeometryEffect(id: "active-mode-pill", in: modeNS)
+                .allowsHitTesting(false)
+        }
+    }
+
+    // MARK: - Right Section
+
+    private var rightSection: some View {
+        HStack(spacing: 8) {
+            Button {
+                state.copyFeedbackToken = UUID()
+                state.onCopySource?()
+            } label: {
+                HStack(spacing: 5) {
+                    if state.copyFeedbackToken != nil {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.green)
+                        Text("已复制")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.green)
+                    } else {
+                        Image(systemName: "doc.on.doc")
+                            .font(.system(size: 11, weight: .regular))
+                        Text("复制源码")
+                            .font(.system(size: 12, weight: .medium))
+                    }
+                }
+                .frame(width: 96)
+                .contentTransition(.opacity)
+            }
+            .buttonStyle(FolioInteractiveButtonStyle(horizontalPadding: 4, verticalPadding: 5))
+            .help("复制整篇 HTML 源码")
+            .accessibilityLabel("复制源码")
+            .task(id: state.copyFeedbackToken) {
+                guard state.copyFeedbackToken != nil else { return }
+                try? await Task.sleep(nanoseconds: 1_200_000_000)
+                state.copyFeedbackToken = nil
+            }
+
+            Button {
+                if reduceMotion {
+                    state.isInspectorOpen.toggle()
+                } else {
+                    withAnimation(.smooth(duration: 0.24, extraBounce: 0)) {
+                        state.isInspectorOpen.toggle()
+                    }
+                }
+            } label: {
+                Image(systemName: "sidebar.right")
+                    .font(.system(size: 13, weight: .medium))
+            }
+            .buttonStyle(FolioInteractiveButtonStyle(isSelected: state.isInspectorOpen))
+            .help("切换样式与 CSS 检查器 (⌥⌘I)")
+            .accessibilityLabel("切换检查器")
+        }
+        .padding(.trailing, 14)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+}
+
+// MARK: - Window Drag Overlay
+
+private struct WindowDragOverlay: NSViewRepresentable {
+    func makeNSView(context: Context) -> WindowDragView {
+        WindowDragView()
+    }
+
+    func updateNSView(_ nsView: WindowDragView, context: Context) {}
+}
+
+private final class WindowDragView: NSView {
+    override var mouseDownCanMoveWindow: Bool {
+        true
+    }
+}

@@ -1,0 +1,204 @@
+/**
+ * folio-dom-utils.js - DOM Identification, Selection Serialization, Clean Body & Stats
+ */
+(function() {
+  "use strict";
+
+  window.__folioInternal = window.__folioInternal || {};
+
+  const SEMANTIC_BLOCKS = new Set([
+    "H1", "H2", "H3", "H4", "H5", "H6",
+    "P", "UL", "OL", "BLOCKQUOTE", "PRE",
+    "TABLE", "DETAILS", "HR", "FIGURE"
+  ]);
+
+  // Check if running in Edit mode
+  function isEditMode() {
+    const meta = document.querySelector('meta[name="folio-mode"]');
+    return meta && meta.getAttribute("content") === "edit";
+  }
+
+  // Find nearest editable content block per Section 4.3
+  function findClosestBlock(node) {
+    if (!node) return null;
+    let el = node.nodeType === Node.TEXT_NODE ? node.parentElement : node;
+
+    while (el && el !== document.body && el !== document.documentElement) {
+      const tag = el.tagName ? el.tagName.toUpperCase() : "";
+
+      // Hard protection: Never match root containers
+      if (el === document.body || el.id === "__folio_ui_root__") {
+        return null;
+      }
+
+      // 1. Direct semantic block
+      if (SEMANTIC_BLOCKS.has(tag)) {
+        return el;
+      }
+
+      // 2. Leaf card container (e.g. .callout, .card, .alert)
+      if (el.classList && (
+        el.classList.contains("callout") ||
+        el.classList.contains("card") ||
+        el.classList.contains("alert") ||
+        el.classList.contains("note")
+      )) {
+        return el;
+      }
+
+      el = el.parentElement;
+    }
+
+    return null;
+  }
+
+  // Calculate CJK characters + English words
+  function calculateWordCount(text) {
+    if (!text) return 0;
+    const cjk = (text.match(/[\u4e00-\u9fa5\u3040-\u30ff\uac00-\ud7af]/g) || []).length;
+    const nonCjk = text.replace(/[\u4e00-\u9fa5\u3040-\u30ff\uac00-\ud7af]/g, " ");
+    const words = (nonCjk.match(/[a-zA-Z0-9_-]+/g) || []).length;
+    return cjk + words;
+  }
+
+  // Extract breadcrumb path from node up to body
+  function extractBreadcrumb(node) {
+    if (!node) return ["body"];
+    let el = node.nodeType === Node.TEXT_NODE ? node.parentElement : node;
+    const path = [];
+
+    while (el && el !== document.documentElement) {
+      if (el.tagName && el.id !== "__folio_ui_root__") {
+        path.unshift(el.tagName.toLowerCase());
+      }
+      if (el === document.body) break;
+      el = el.parentElement;
+    }
+
+    return path.length > 0 ? path : ["body"];
+  }
+
+  // Serialize selection into node index paths for robust undo restoration
+  function serializeSelection() {
+    const sel = window.getSelection();
+    if (!sel || !sel.anchorNode || !document.body) return null;
+
+    function getPath(target) {
+      const path = [];
+      let curr = target;
+      while (curr && curr !== document.body) {
+        const parent = curr.parentNode;
+        if (!parent) break;
+        const idx = Array.prototype.indexOf.call(parent.childNodes, curr);
+        path.unshift(idx);
+        curr = parent;
+      }
+      return path;
+    }
+
+    return {
+      anchorPath: getPath(sel.anchorNode),
+      anchorOffset: sel.anchorOffset,
+      focusPath: getPath(sel.focusNode),
+      focusOffset: sel.focusOffset,
+      scrollY: window.scrollY
+    };
+  }
+
+  // Restore selection from serialized path
+  function restoreSelection(saved) {
+    if (!saved || !document.body) return;
+
+    window.scrollTo(0, saved.scrollY || 0);
+
+    function resolveNode(path) {
+      let curr = document.body;
+      for (let i = 0; i < path.length; i++) {
+        const idx = path[i];
+        if (!curr.childNodes || idx < 0 || idx >= curr.childNodes.length) {
+          return curr; // Fallback to last valid node
+        }
+        curr = curr.childNodes[idx];
+      }
+      return curr;
+    }
+
+    try {
+      const anchorNode = resolveNode(saved.anchorPath);
+      const focusNode = resolveNode(saved.focusPath);
+      if (anchorNode && focusNode) {
+        const range = document.createRange();
+        const aOffset = Math.min(saved.anchorOffset, (anchorNode.textContent || "").length);
+        const fOffset = Math.min(saved.focusOffset, (focusNode.textContent || "").length);
+        range.setStart(anchorNode, aOffset);
+        range.setEnd(focusNode, fOffset);
+
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+    } catch (e) {
+      // Safe fallback: never throw unhandled error on selection restore
+    }
+  }
+
+  // Lossless Clean Body HTML serialization
+  function getCleanBodyHTML() {
+    if (!document.body) return "";
+
+    const clone = document.body.cloneNode(true);
+
+    // 1. Synchronize live checkbox .checked state to the HTML 'checked' attribute
+    const origCheckboxes = document.body.querySelectorAll('input[type="checkbox"]');
+    const cloneCheckboxes = clone.querySelectorAll('input[type="checkbox"]');
+    for (let i = 0; i < origCheckboxes.length && i < cloneCheckboxes.length; i++) {
+      if (origCheckboxes[i].checked) {
+        cloneCheckboxes[i].setAttribute("checked", "");
+      } else {
+        cloneCheckboxes[i].removeAttribute("checked");
+      }
+    }
+
+    // 2. Remove editor-added attributes and temporary classes
+    const allElements = [clone, ...Array.from(clone.querySelectorAll("*"))];
+    allElements.forEach((el) => {
+      el.removeAttribute("contenteditable");
+
+      const attrsToRemove = [];
+      for (let j = 0; j < el.attributes.length; j++) {
+        const attrName = el.attributes[j].name;
+        if ((attrName.startsWith("data-folio-") && attrName !== "data-folio-script-id") || attrName.startsWith("__folio-")) {
+          attrsToRemove.push(attrName);
+        }
+      }
+      attrsToRemove.forEach((a) => el.removeAttribute(a));
+    });
+
+    // 3. Remove stray UI host if accidentally cloned
+    const strayUI = clone.querySelector("#__folio_ui_root__");
+    if (strayUI) strayUI.remove();
+
+    return clone.innerHTML;
+  }
+
+  function postToSwift(payload) {
+    try {
+      if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.folioBridge) {
+        window.webkit.messageHandlers.folioBridge.postMessage(payload);
+      }
+    } catch (e) {
+      console.warn("[Folio] Failed to post message:", e);
+    }
+  }
+
+  window.__folioInternal.utils = {
+    isEditMode: isEditMode,
+    findClosestBlock: findClosestBlock,
+    calculateWordCount: calculateWordCount,
+    extractBreadcrumb: extractBreadcrumb,
+    serializeSelection: serializeSelection,
+    restoreSelection: restoreSelection,
+    getCleanBodyHTML: getCleanBodyHTML,
+    postToSwift: postToSwift
+  };
+})();

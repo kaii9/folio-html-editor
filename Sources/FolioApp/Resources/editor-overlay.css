@@ -1,0 +1,698 @@
+/* Folio Editor Overlay - Isolated inside Shadow DOM */
+:host {
+  all: initial;
+  font-family: var(--folio-font-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif);
+  font-size: 13px;
+  color: var(--folio-fg, #1d1d1f);
+  box-sizing: border-box;
+  -webkit-font-smoothing: antialiased;
+
+  /* Design Tokens: Light Theme Default */
+  --folio-surface: rgba(255, 255, 255, 0.78);
+  --folio-blur: blur(24px) saturate(190%);
+  --folio-border: rgba(0, 0, 0, 0.08);
+  --folio-highlight-edge: rgba(255, 255, 255, 0.85);
+  --folio-shadow-bar: 0 8px 24px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.06);
+  --folio-shadow-menu: 0 16px 40px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.06);
+  --folio-fg: #1d1d1f;
+  --folio-fg-secondary: #6e6e73;
+  --folio-fg-muted: #aeaeb2;
+  --folio-hover: rgba(0, 0, 0, 0.06);
+  --folio-active-bg: rgba(0, 122, 255, 0.14);
+  --folio-accent: #007aff;
+  --folio-danger: #ff3b30;
+  --folio-heading-flash: rgba(0, 122, 255, 0.16);
+  --folio-radius-sm: 6px;
+  --folio-radius-md: 9px;
+  --folio-radius-lg: 11px;
+  --folio-font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
+  --folio-font-mono: "SF Mono", ui-monospace, Menlo, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :host {
+    --folio-surface: rgba(34, 34, 38, 0.78);
+    --folio-blur: blur(24px) saturate(190%);
+    --folio-border: rgba(255, 255, 255, 0.12);
+    --folio-highlight-edge: rgba(255, 255, 255, 0.10);
+    --folio-shadow-bar: 0 10px 28px rgba(0, 0, 0, 0.44), 0 1px 2px rgba(0, 0, 0, 0.25);
+    --folio-shadow-menu: 0 16px 40px rgba(0, 0, 0, 0.52), 0 2px 8px rgba(0, 0, 0, 0.32);
+    --folio-fg: #f5f5f7;
+    --folio-fg-secondary: #a1a1a6;
+    --folio-fg-muted: #636366;
+    --folio-hover: rgba(255, 255, 255, 0.10);
+    --folio-active-bg: rgba(10, 132, 255, 0.22);
+    --folio-accent: #0a84ff;
+    --folio-danger: #ff453a;
+    --folio-heading-flash: rgba(10, 132, 255, 0.24);
+  }
+}
+
+:host([data-folio-theme="dark"]) {
+  --folio-surface: rgba(34, 34, 38, 0.78);
+  --folio-blur: blur(24px) saturate(190%);
+  --folio-border: rgba(255, 255, 255, 0.12);
+  --folio-highlight-edge: rgba(255, 255, 255, 0.10);
+  --folio-shadow-bar: 0 10px 28px rgba(0, 0, 0, 0.44), 0 1px 2px rgba(0, 0, 0, 0.25);
+  --folio-shadow-menu: 0 16px 40px rgba(0, 0, 0, 0.52), 0 2px 8px rgba(0, 0, 0, 0.32);
+  --folio-fg: #f5f5f7;
+  --folio-fg-secondary: #a1a1a6;
+  --folio-fg-muted: #636366;
+  --folio-hover: rgba(255, 255, 255, 0.10);
+  --folio-active-bg: rgba(10, 132, 255, 0.22);
+  --folio-accent: #0a84ff;
+  --folio-danger: #ff453a;
+  --folio-heading-flash: rgba(10, 132, 255, 0.24);
+}
+
+*, *:before, *:after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+/* Animations */
+.folio-animated-pop {
+  animation: folioPopIn 130ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+@keyframes folioPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .folio-animated-pop {
+    animation: none !important;
+  }
+  .folio-btn,
+  .folio-table-btn,
+  .folio-quick-btn,
+  .folio-handle-btn,
+  .folio-color-dot,
+  .folio-color-swatch,
+  .folio-block-handle,
+  .folio-block-menu-item,
+  .folio-menu-item {
+    transition: none !important;
+  }
+  .folio-btn:active,
+  .folio-table-btn:active,
+  .folio-quick-btn:active,
+  .folio-handle-btn:active,
+  .folio-color-dot:active,
+  .folio-color-swatch:active {
+    transform: none !important;
+  }
+}
+
+/* Selection Floating Toolbar */
+.folio-floating-toolbar {
+  position: fixed;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 34px;
+  padding: 3px 4px;
+  background: var(--folio-surface);
+  -webkit-backdrop-filter: var(--folio-blur);
+  backdrop-filter: var(--folio-blur);
+  border: 1px solid var(--folio-border);
+  box-shadow: var(--folio-shadow-bar), inset 0 0.5px 0 var(--folio-highlight-edge);
+  border-radius: var(--folio-radius-md);
+  z-index: 10000;
+  pointer-events: auto;
+  user-select: none;
+}
+
+.folio-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: none;
+  background: transparent;
+  border-radius: var(--folio-radius-sm);
+  cursor: pointer;
+  color: var(--folio-fg);
+  font-size: 12px;
+  font-weight: 500;
+  transition: background-color 120ms ease-out, color 120ms ease-out, transform 90ms ease-out;
+}
+
+.folio-btn:hover {
+  background: var(--folio-hover);
+}
+
+.folio-btn:active {
+  transform: scale(0.97);
+}
+
+.folio-btn.active {
+  background: var(--folio-active-bg);
+  color: var(--folio-accent);
+}
+
+.folio-btn:disabled {
+  opacity: 0.38;
+  pointer-events: none;
+}
+
+.folio-divider {
+  width: 1px;
+  height: 16px;
+  background: var(--folio-border);
+  margin: 0 2px;
+}
+
+/* Link Popover */
+.folio-link-popover {
+  position: fixed;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 304px;
+  height: 38px;
+  padding: 4px 6px;
+  background: var(--folio-surface);
+  -webkit-backdrop-filter: var(--folio-blur);
+  backdrop-filter: var(--folio-blur);
+  border: 1px solid var(--folio-border);
+  box-shadow: var(--folio-shadow-menu), inset 0 0.5px 0 var(--folio-highlight-edge);
+  border-radius: var(--folio-radius-md);
+  z-index: 10001;
+  pointer-events: auto;
+}
+
+.folio-link-input {
+  flex: 1;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--folio-border);
+  border-radius: var(--folio-radius-sm);
+  background: transparent;
+  color: var(--folio-fg);
+  font-family: var(--folio-font-ui);
+  font-size: 12px;
+  outline: none;
+}
+
+.folio-link-input:focus {
+  border-color: var(--folio-accent);
+  box-shadow: 0 0 0 2px var(--folio-active-bg);
+}
+
+.folio-btn-danger:hover {
+  color: var(--folio-danger);
+  background: rgba(255, 59, 48, 0.12);
+}
+
+/* Color Dropdown Palettes */
+.folio-palette-popover {
+  position: fixed;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  padding: 8px;
+  background: var(--folio-surface);
+  -webkit-backdrop-filter: var(--folio-blur);
+  backdrop-filter: var(--folio-blur);
+  border: 1px solid var(--folio-border);
+  box-shadow: var(--folio-shadow-menu), inset 0 0.5px 0 var(--folio-highlight-edge);
+  border-radius: var(--folio-radius-md);
+  z-index: 10002;
+  pointer-events: auto;
+}
+
+.folio-color-swatch {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 120ms ease-out;
+}
+
+.folio-color-swatch:hover {
+  transform: scale(1.18);
+}
+
+.folio-color-swatch:active {
+  transform: scale(0.97);
+}
+
+/* Block Handles (+ and ::) */
+.folio-block-handle {
+  position: fixed;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0.42;
+  pointer-events: auto;
+  transition: opacity 120ms ease-out;
+  z-index: 9999;
+}
+
+.folio-block-handle:hover {
+  opacity: 1;
+}
+
+.folio-handle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 22px;
+  border-radius: var(--folio-radius-sm);
+  background: transparent;
+  border: 1px solid transparent;
+  box-shadow: none;
+  color: var(--folio-fg-secondary);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out, box-shadow 120ms ease-out, transform 90ms ease-out;
+}
+
+.folio-handle-btn:hover {
+  background: var(--folio-surface);
+  border-color: var(--folio-border);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  color: var(--folio-fg);
+}
+
+.folio-handle-btn:active {
+  transform: scale(0.97);
+}
+
+/* Block Action Popup Menu */
+.folio-block-menu {
+  position: fixed;
+  width: 196px;
+  background: var(--folio-surface);
+  -webkit-backdrop-filter: var(--folio-blur);
+  backdrop-filter: var(--folio-blur);
+  border: 1px solid var(--folio-border);
+  border-radius: var(--folio-radius-lg);
+  box-shadow: var(--folio-shadow-menu), inset 0 0.5px 0 var(--folio-highlight-edge);
+  padding: 4px;
+  z-index: 10002;
+  pointer-events: auto;
+}
+
+.folio-block-menu-quick-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--folio-border);
+}
+
+.folio-quick-btn {
+  width: 28px;
+  height: 24px;
+  border-radius: 4px;
+  border: none;
+  background: transparent;
+  color: var(--folio-fg-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 120ms ease-out, color 120ms ease-out, transform 90ms ease-out;
+}
+
+.folio-quick-btn:hover {
+  background: var(--folio-hover);
+  color: var(--folio-fg);
+}
+
+.folio-quick-btn:active {
+  transform: scale(0.97);
+}
+
+.folio-block-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 8px;
+  border-radius: var(--folio-radius-sm);
+  font-size: 12px;
+  color: var(--folio-fg);
+  cursor: pointer;
+}
+
+.folio-block-menu-item:hover {
+  background: var(--folio-accent);
+  color: #ffffff;
+}
+
+.folio-block-menu-item.danger:hover {
+  background: var(--folio-danger);
+  color: #ffffff;
+}
+
+.folio-block-shortcut {
+  font-family: var(--folio-font-mono);
+  font-size: 10px;
+  color: var(--folio-fg-muted);
+}
+
+.folio-block-menu-item:hover .folio-block-shortcut {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+/* Drag & Drop Blue Insertion Indicator */
+.folio-drag-indicator {
+  position: fixed;
+  height: 2px;
+  background: var(--folio-accent);
+  pointer-events: none;
+  z-index: 10005;
+}
+
+.folio-drag-indicator:before {
+  content: "";
+  position: absolute;
+  left: -3px;
+  top: -2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--folio-accent);
+}
+
+/* Slash Command Menu */
+.folio-slash-menu {
+  position: fixed;
+  width: 248px;
+  max-height: 300px;
+  overflow-y: auto;
+  background: var(--folio-surface);
+  -webkit-backdrop-filter: var(--folio-blur);
+  backdrop-filter: var(--folio-blur);
+  border: 1px solid var(--folio-border);
+  border-radius: var(--folio-radius-lg);
+  box-shadow: var(--folio-shadow-menu), inset 0 0.5px 0 var(--folio-highlight-edge);
+  padding: 4px;
+  z-index: 10001;
+  pointer-events: auto;
+}
+
+.folio-menu-group-header {
+  padding: 6px 8px 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--folio-fg-secondary);
+}
+
+.folio-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 8px;
+  border-radius: var(--folio-radius-sm);
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--folio-fg);
+  transition: background 0.08s ease;
+}
+
+.folio-menu-item:hover, .folio-menu-item.selected {
+  background: var(--folio-accent);
+  color: #ffffff;
+}
+
+.folio-menu-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  background: var(--folio-hover);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: var(--folio-fg);
+}
+
+.folio-menu-item:hover .folio-menu-icon,
+.folio-menu-item.selected .folio-menu-icon {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+.folio-menu-title {
+  flex: 1;
+  font-weight: 500;
+}
+
+.folio-menu-desc {
+  font-family: var(--folio-font-mono);
+  font-size: 11px;
+  color: var(--folio-fg-muted);
+}
+
+.folio-menu-item:hover .folio-menu-desc,
+.folio-menu-item.selected .folio-menu-desc {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+/* Table Toolbar Strip */
+.folio-table-toolbar {
+  position: fixed;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 30px;
+  padding: 2px 4px;
+  background: var(--folio-surface);
+  -webkit-backdrop-filter: var(--folio-blur);
+  backdrop-filter: var(--folio-blur);
+  border: 1px solid var(--folio-border);
+  box-shadow: var(--folio-shadow-bar), inset 0 0.5px 0 var(--folio-highlight-edge);
+  border-radius: var(--folio-radius-sm);
+  z-index: 9998;
+  pointer-events: auto;
+}
+
+.folio-table-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 6px;
+  height: 24px;
+  border-radius: 4px;
+  border: none;
+  background: transparent;
+  color: var(--folio-fg);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 120ms ease-out, color 120ms ease-out, transform 90ms ease-out;
+}
+
+.folio-table-btn:hover {
+  background: var(--folio-hover);
+}
+
+.folio-table-btn:active {
+  transform: scale(0.97);
+}
+
+.folio-table-btn:disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+/* Empty Document Placeholder */
+.folio-empty-placeholder {
+  position: fixed;
+  pointer-events: none;
+  color: var(--folio-fg-muted);
+  font-style: italic;
+  font-size: 14px;
+  z-index: 1;
+}
+
+/* Heading Flash Overlay for Outline Navigation */
+.folio-heading-flash-box {
+  position: fixed;
+  border-radius: 6px;
+  background: var(--folio-heading-flash);
+  pointer-events: none;
+  z-index: 9990;
+  transition: opacity 0.4s ease;
+}
+
+/* In-page Find Highlight Layer */
+.folio-find-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9980;
+}
+
+.folio-find-rect {
+  position: fixed;
+  background: rgba(255, 214, 10, 0.36);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.folio-find-rect.active {
+  background: rgba(255, 149, 0, 0.52);
+  outline: 1.5px solid #ff9500;
+}
+
+/* Reader Highlighting Floating Capsule Bar */
+.folio-reader-bar {
+  position: fixed;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 8px;
+  background: var(--folio-surface);
+  backdrop-filter: var(--folio-blur);
+  -webkit-backdrop-filter: var(--folio-blur);
+  border: 1px solid var(--folio-border);
+  border-radius: 10px;
+  box-shadow: var(--folio-shadow-bar), inset 0 0.5px 0 var(--folio-highlight-edge);
+  pointer-events: auto;
+  z-index: 9999;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.folio-reader-bar .folio-color-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  cursor: pointer;
+  transition: transform 120ms ease-out;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+.folio-reader-bar .folio-color-dot:hover {
+  transform: scale(1.18);
+}
+
+.folio-reader-bar .folio-color-dot:active {
+  transform: scale(0.97);
+}
+
+/* Split Mode Cmd+Hover / Cmd+Click Inspect Overlay */
+.folio-inspect-box {
+  position: fixed;
+  border: 1.5px solid var(--folio-accent);
+  background: rgba(0, 122, 255, 0.10);
+  border-radius: 5px;
+  pointer-events: none;
+  z-index: 10010;
+  transition: opacity 0.18s ease;
+}
+
+.folio-inspect-badge {
+  position: fixed;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--folio-accent);
+  color: #ffffff;
+  font-family: var(--folio-font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 10011;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+
+/* Reading Progress Bar */
+.folio-reading-progress-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 2.5px;
+  background: var(--folio-accent);
+  transform-origin: left center;
+  transform: scaleX(0);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 10008;
+  transition: opacity 0.2s ease;
+}
+
+/* Restored Progress Capsule Toast */
+.folio-progress-toast {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px 6px 14px;
+  background: var(--folio-surface);
+  backdrop-filter: var(--folio-blur);
+  -webkit-backdrop-filter: var(--folio-blur);
+  border: 1px solid var(--folio-border);
+  border-radius: 9999px;
+  box-shadow: var(--folio-shadow-bar), inset 0 0.5px 0 var(--folio-highlight-edge);
+  font-family: var(--folio-font-ui);
+  font-size: 12px;
+  color: var(--folio-fg);
+  pointer-events: auto;
+  z-index: 10009;
+  user-select: none;
+  -webkit-user-select: none;
+  opacity: 0;
+  transition: opacity 0.24s ease, transform 0.24s ease;
+}
+
+.folio-progress-toast.visible {
+  opacity: 1;
+}
+
+.folio-toast-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2.5px 8px;
+  border-radius: 9999px;
+  background: var(--folio-hover);
+  border: 1px solid var(--folio-border);
+  color: var(--folio-accent);
+  font-family: var(--folio-font-ui);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 120ms ease-out, transform 90ms ease-out;
+}
+
+.folio-toast-btn:hover {
+  background: var(--folio-active-bg);
+}
+
+.folio-toast-btn:active {
+  transform: scale(0.96);
+}
+
+@media print {
+  :host {
+    display: none !important;
+  }
+}

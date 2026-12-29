@@ -1,0 +1,809 @@
+import AppKit
+import SwiftUI
+import WebKit
+import FolioCore
+
+public final class MainWindowController: NSWindowController {
+
+    public unowned var htmlDocument: HTMLDocument
+
+    public let workspaceState = WorkspaceState()
+    public let sidebarViewModel = SidebarViewModel()
+    public let inspectorViewModel = InspectorViewModel()
+
+    public var webEditorVC: WebEditorViewController?
+    public var sourceEditorVC: SourceEditorViewController?
+
+    public var isCurrentlyPreviewMode: Bool {
+        return !workspaceState.isVisualEditing
+    }
+
+    public var currentViewMode: AppPreferences.ViewMode {
+        get {
+            switch workspaceState.layoutMode {
+            case .source:
+                return .source
+            case .split:
+                return .split
+            case .read:
+                return workspaceState.isVisualEditing ? .edit : .read
+            }
+        }
+        set {
+            switch newValue {
+            case .source:
+                switchToLayoutMode(.source)
+            case .split:
+                switchToLayoutMode(.split)
+            case .edit, .design:
+                switchToLayoutMode(.read)
+                if !workspaceState.isVisualEditing {
+                    toggleVisualEditing()
+                }
+            case .read:
+                switchToLayoutMode(.read)
+                if workspaceState.isVisualEditing {
+                    toggleVisualEditing()
+                }
+            }
+        }
+    }
+
+    private var isSyncingSourceToVisual: Bool = false
+    private var isSyncingVisualToSource: Bool = false
+    private var lastSyncedSourceVersion: UInt64 = .max
+    private var pendingSourceRefreshWorkItem: DispatchWorkItem?
+
+    public init(document: HTMLDocument) {
+        self.htmlDocument = document
+
+        let window = NSWindow(
+            contentRect: NSRect(x: 120, y: 120, width: FolioMetrics.defaultWindowWidth, height: FolioMetrics.defaultWindowHeight),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+            backing: .buffered,
+            defer: false
+        )
+        window.minSize = NSSize(width: 780, height: 520)
+        window.title = document.displayName
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
+        window.tabbingMode = .preferred
+
+        super.init(window: window)
+
+        setupEditor()
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    private func setupEditor() {
+        let web = WebEditorViewController(document: htmlDocument)
+        self.webEditorVC = web
+
+        let src = SourceEditorViewController()
+        self.sourceEditorVC = src
+
+        // Host root view
+        let workspaceView = FolioWorkspaceView(
+            state: workspaceState,
+            sidebarViewModel: sidebarViewModel,
+            inspectorViewModel: inspectorViewModel,
+            sourceVC: src,
+            webVC: web
+        )
+        window?.contentViewController = NSHostingController(rootView: workspaceView)
+
+        // Read default view mode preference
+        let defaultMode = AppPreferences.shared.defaultViewMode
+        switch defaultMode {
+        case .read:
+            workspaceState.layoutMode = .read
+            workspaceState.isVisualEditing = false
+        case .split:
+            workspaceState.layoutMode = .split
+            workspaceState.isVisualEditing = false
+        case .edit, .design:
+            workspaceState.layoutMode = .read
+            workspaceState.isVisualEditing = true
+        case .source:
+            workspaceState.layoutMode = .source
+            workspaceState.isVisualEditing = false
+        }
+
+        // WorkspaceState Callbacks
+        workspaceState.onSelectLayoutMode = { [weak self] mode in
+            self?.switchToLayoutMode(mode)
+        }
+        workspaceState.onToggleVisualEditing = { [weak self] in
+            self?.toggleVisualEditing()
+        }
+        workspaceState.onSelectReadingAppearance = { [weak self] appearance in
+            self?.webEditorVC?.setReadingAppearance(appearance)
+        }
+        workspaceState.onCopySource = { [weak self] in
+            self?.copySourceToPasteboard()
+        }
+        workspaceState.onFormatSource = { [weak self] in
+            self?.sourceEditorVC?.formatHTML()
+        }
+        workspaceState.onZoomIn = { [weak self] in
+            self?.webEditorVC?.zoomIn()
+        }
+        workspaceState.onZoomOut = { [weak self] in
+            self?.webEditorVC?.zoomOut()
+        }
+        workspaceState.onZoomReset = { [weak self] in
+            self?.webEditorVC?.zoomReset()
+        }
+        workspaceState.onFindQueryChanged = { [weak self] query in
+            guard let self = self else { return }
+            self.webEditorVC?.findInPage(query) { [weak self] current, total in
+                self?.workspaceState.findCurrentMatch = current
+                self?.workspaceState.findTotalMatches = total
+            }
+        }
+        workspaceState.onFindNext = { [weak self] in
+            guard let self = self else { return }
+            self.webEditorVC?.findNext { [weak self] current, total in
+                self?.workspaceState.findCurrentMatch = current
+                self?.workspaceState.findTotalMatches = total
+            }
+        }
+        workspaceState.onFindPrevious = { [weak self] in
+            guard let self = self else { return }
+            self.webEditorVC?.findPrevious { [weak self] current, total in
+                self?.workspaceState.findCurrentMatch = current
+                self?.workspaceState.findTotalMatches = total
+            }
+        }
+        workspaceState.onReplaceCurrent = { [weak self] in
+            guard let self = self else { return }
+            let replacement = self.workspaceState.replaceQuery
+            self.webEditorVC?.replaceCurrent(replacement) { [weak self] current, total in
+                self?.workspaceState.findCurrentMatch = current
+                self?.workspaceState.findTotalMatches = total
+            }
+        }
+        workspaceState.onReplaceAll = { [weak self] in
+            guard let self = self else { return }
+            let replacement = self.workspaceState.replaceQuery
+            self.webEditorVC?.replaceAll(replacement) { [weak self] _ in
+                self?.workspaceState.findCurrentMatch = 0
+                self?.workspaceState.findTotalMatches = 0
+            }
+        }
+        workspaceState.onCloseFind = { [weak self] in
+            self?.webEditorVC?.clearFind()
+            self?.workspaceState.findQuery = ""
+            self?.workspaceState.replaceQuery = ""
+            self?.workspaceState.isReplaceVisible = false
+            self?.workspaceState.findCurrentMatch = 0
+            self?.workspaceState.findTotalMatches = 0
+        }
+        workspaceState.onReloadExternal = { [weak self] in
+            self?.htmlDocument.reloadFromDisk()
+        }
+        workspaceState.onIgnoreExternal = {
+            // Ignore external change
+        }
+
+        // Source change handler
+        src.onTextDidChange = { [weak self] newSource in
+            guard let self = self else { return }
+            guard !self.isSyncingVisualToSource else { return }
+            self.isSyncingSourceToVisual = true
+            self.htmlDocument.updateFullSource(newSource, origin: .source, registerUndo: true)
+            self.lastSyncedSourceVersion = self.htmlDocument.contentVersion
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                self.isSyncingSourceToVisual = false
+            }
+        }
+
+        src.onStatsChanged = { [weak self] _, chars in
+            guard let self = self else { return }
+            self.workspaceState.charCount = chars
+        }
+
+        // Sidebar ViewModel callbacks
+        sidebarViewModel.onSelectHeading = { [weak self] id in
+            self?.webEditorVC?.scrollToHeading(id: id)
+        }
+        sidebarViewModel.onOpenFile = { url in
+            NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, _ in }
+        }
+        sidebarViewModel.onOpenFolderPrompt = {
+            NSApp.sendAction(#selector(AppDelegate.openFolderAction(_:)), to: nil, from: nil)
+        }
+
+        // Inspector ViewModel callbacks
+        inspectorViewModel.onUpdateElement = { [weak self] newID, newClasses, newStyles in
+            self?.handleInspectorElementUpdate(newID: newID, newClasses: newClasses, newStyles: newStyles)
+        }
+        inspectorViewModel.onUpdateCSS = { [weak self] blockIdx, newCSS in
+            self?.handleInspectorCSSUpdate(blockIndex: blockIdx, newCSS: newCSS)
+        }
+        inspectorViewModel.onAppendCSSBlock = { [weak self] in
+            self?.handleAppendCSSBlock()
+        }
+        inspectorViewModel.onUpdateRootVariable = { [weak self] name, newValue in
+            self?.handleInspectorRootVariableUpdate(name: name, newValue: newValue)
+        }
+        inspectorViewModel.onUpdateClassRule = { [weak self] className, declarations in
+            self?.handleInspectorClassRuleUpdate(className: className, declarations: declarations)
+        }
+        inspectorViewModel.onInsertBaseTheme = { [weak self] in
+            self?.handleInsertBaseTheme()
+        }
+
+        // Initial parse of style blocks & root variables for Inspector
+        let initialBlocks = StyleBlockManager.extractStyleBlocks(from: htmlDocument.model.headSection)
+        inspectorViewModel.updateStyles(blocks: initialBlocks)
+        let initialVars = StyleBlockManager.extractRootVariables(from: htmlDocument.model.headSection)
+        inspectorViewModel.updateRootVariables(initialVars)
+
+        // Initial sync
+        let initialFullHTML = HTMLRoundTripper.recompose(model: htmlDocument.model, newBodyInnerHTML: htmlDocument.currentBodyHTML)
+        src.setText(initialFullHTML)
+        lastSyncedSourceVersion = htmlDocument.contentVersion
+        syncDocumentStatus()
+    }
+
+    public func syncDocumentStatus() {
+        workspaceState.documentTitle = htmlDocument.displayName
+        workspaceState.isDocumentEdited = htmlDocument.isDocumentEdited
+        switch workspaceState.layoutMode {
+        case .source:
+            workspaceState.statusText = "源码模式"
+        case .split:
+            workspaceState.statusText = workspaceState.isVisualEditing ? "分屏 (可视化编辑)" : "分屏 (实时预览)"
+        case .read:
+            workspaceState.statusText = workspaceState.isVisualEditing ? "可视化编辑" : "阅读模式"
+        }
+        if let count = sourceEditorVC?.cachedCharCount {
+            workspaceState.charCount = count
+        }
+    }
+
+    public func switchToLayoutMode(_ mode: WorkspaceLayoutMode) {
+        let previousMode = workspaceState.layoutMode
+        guard previousMode != mode else { return }
+
+        // Data synchronization before switching
+        if previousMode == .source {
+            if sourceEditorVC?.hasUserEditedSinceLastSync == true {
+                let srcText = sourceEditorVC?.textView.string ?? ""
+                let decomposed = HTMLRoundTripper.decompose(srcText)
+                htmlDocument.model = decomposed
+                htmlDocument.currentBodyHTML = decomposed.bodyInnerHTML
+                htmlDocument.markContentModified()
+                lastSyncedSourceVersion = htmlDocument.contentVersion
+                sourceEditorVC?.markSynced()
+                webEditorVC?.loadDocument()
+            }
+        }
+
+        if mode == .source || mode == .split {
+            if lastSyncedSourceVersion != htmlDocument.contentVersion {
+                let fullHTML = HTMLRoundTripper.recompose(model: htmlDocument.model, newBodyInnerHTML: htmlDocument.currentBodyHTML)
+                sourceEditorVC?.setText(fullHTML)
+                lastSyncedSourceVersion = htmlDocument.contentVersion
+            }
+        }
+
+        workspaceState.layoutMode = mode
+        syncDocumentStatus()
+        webEditorVC?.setSplitMode(mode == .split)
+
+        pendingSourceRefreshWorkItem?.cancel()
+        pendingSourceRefreshWorkItem = nil
+
+        if mode == .source || mode == .split {
+            DispatchQueue.main.async { [weak self] in
+                self?.sourceEditorVC?.forceRefreshLayout()
+            }
+            let item = DispatchWorkItem { [weak self] in
+                self?.sourceEditorVC?.forceRefreshLayout()
+            }
+            pendingSourceRefreshWorkItem = item
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.28, execute: item)
+        }
+    }
+
+    public func toggleVisualEditing() {
+        if workspaceState.isVisualEditing {
+            // Exiting visual editing: first capture scroll, then request clean body, and reload with scroll restored
+            webEditorVC?.captureScrollY { [weak self] savedY in
+                guard let self = self else { return }
+                self.webEditorVC?.requestCleanBody { [weak self] cleanBody in
+                    guard let self = self else { return }
+                    self.htmlDocument.currentBodyHTML = cleanBody
+                    self.htmlDocument.markContentModified()
+                    let fullHTML = HTMLRoundTripper.recompose(model: self.htmlDocument.model, newBodyInnerHTML: cleanBody)
+                    self.sourceEditorVC?.setText(fullHTML)
+                    self.lastSyncedSourceVersion = self.htmlDocument.contentVersion
+                    self.workspaceState.isVisualEditing = false
+                    self.syncDocumentStatus()
+                    self.webEditorVC?.loadDocument(restoreScrollY: savedY)
+                }
+            }
+        } else {
+            // Entering visual editing
+            if workspaceState.layoutMode == .source {
+                switchToLayoutMode(.read)
+                workspaceState.isVisualEditing = true
+                syncDocumentStatus()
+                webEditorVC?.loadDocument()
+            } else {
+                webEditorVC?.captureScrollY { [weak self] savedY in
+                    guard let self = self else { return }
+                    self.workspaceState.isVisualEditing = true
+                    self.syncDocumentStatus()
+                    self.webEditorVC?.loadDocument(restoreScrollY: savedY)
+                }
+            }
+        }
+    }
+
+    public func enterVisualEditingAtPoint(scrollY: Double, clientX: Double, clientY: Double) {
+        guard !workspaceState.isVisualEditing else { return }
+        if workspaceState.layoutMode == .source {
+            switchToLayoutMode(.read)
+        }
+        workspaceState.isVisualEditing = true
+        syncDocumentStatus()
+        webEditorVC?.loadDocument(restoreScrollY: scrollY, caretPoint: (clientX, clientY))
+    }
+
+    public func copySourceToPasteboard() {
+        let cleanBody = requestCleanBodySynchronously()
+        let fullHTML = HTMLRoundTripper.recompose(model: htmlDocument.model, newBodyInnerHTML: cleanBody)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(fullHTML, forType: .string)
+    }
+
+    public func switchToViewMode(_ mode: AppPreferences.ViewMode) {
+        self.currentViewMode = mode
+    }
+
+    // MARK: - Undo / Redo Routing
+
+    private func activeNativeTextViewUndoManager() -> UndoManager? {
+        guard let firstResp = window?.firstResponder as? NSTextView else { return nil }
+        return firstResp.undoManager
+    }
+
+    public func canPerformUndo() -> Bool {
+        if let textUndo = activeNativeTextViewUndoManager() {
+            return textUndo.canUndo
+        }
+        return htmlDocument.undoManager?.canUndo ?? false
+    }
+
+    public func canPerformRedo() -> Bool {
+        if let textUndo = activeNativeTextViewUndoManager() {
+            return textUndo.canRedo
+        }
+        return htmlDocument.undoManager?.canRedo ?? false
+    }
+
+    public func performUndo() {
+        if let textUndo = activeNativeTextViewUndoManager() {
+            if textUndo.canUndo { textUndo.undo() }
+            return
+        }
+        if htmlDocument.undoManager?.canUndo == true {
+            htmlDocument.undoManager?.undo()
+        }
+    }
+
+    public func performRedo() {
+        if let textUndo = activeNativeTextViewUndoManager() {
+            if textUndo.canRedo { textUndo.redo() }
+            return
+        }
+        if htmlDocument.undoManager?.canRedo == true {
+            htmlDocument.undoManager?.redo()
+        }
+    }
+
+    public func requestCleanBodySynchronously() -> String {
+        if workspaceState.layoutMode == .source {
+            let srcText = sourceEditorVC?.textView.string ?? ""
+            let decomposed = HTMLRoundTripper.decompose(srcText)
+            return decomposed.bodyInnerHTML
+        }
+        if !workspaceState.isVisualEditing {
+            return htmlDocument.currentBodyHTML
+        }
+        return webEditorVC?.requestCleanBodySynchronously() ?? htmlDocument.currentBodyHTML
+    }
+
+    public func notifyBodyUpdatedFromUndoOrSource(_ newBody: String) {
+        guard !isSyncingSourceToVisual else { return }
+        isSyncingVisualToSource = true
+        webEditorVC?.applyBodySnapshot(newBody)
+        let fullHTML = HTMLRoundTripper.recompose(model: htmlDocument.model, newBodyInnerHTML: newBody)
+        sourceEditorVC?.setText(fullHTML)
+        lastSyncedSourceVersion = htmlDocument.contentVersion
+        syncDocumentStatus()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+            self.isSyncingVisualToSource = false
+        }
+    }
+
+    public func updateOutline(_ items: [OutlineItem]) {
+        sidebarViewModel.outlineItems = items
+    }
+
+    public func updateActiveHeading(_ id: String) {
+        sidebarViewModel.activeHeadingID = id
+    }
+
+    public func refreshInspectorStyles() {
+        let blocks = StyleBlockManager.extractStyleBlocks(from: htmlDocument.model.headSection)
+        let rootVars = StyleBlockManager.extractRootVariables(from: htmlDocument.model.headSection)
+        inspectorViewModel.updateStyles(blocks: blocks)
+        inspectorViewModel.updateRootVariables(rootVars)
+    }
+
+    public func syncStyleBlocksAndInspector() {
+        refreshInspectorStyles()
+        let blocks = StyleBlockManager.extractStyleBlocks(from: htmlDocument.model.headSection)
+        webEditorVC?.updateStyleBlocks(blocks.map { $0.css })
+    }
+
+    public func reloadAfterDiskRefresh() {
+        let fullHTML = HTMLRoundTripper.recompose(model: htmlDocument.model, newBodyInnerHTML: htmlDocument.currentBodyHTML)
+        sourceEditorVC?.setText(fullHTML)
+        lastSyncedSourceVersion = htmlDocument.contentVersion
+        refreshInspectorStyles()
+        webEditorVC?.loadDocument()
+        syncDocumentStatus()
+    }
+
+    public func updateInspectorElement(tag: String, id: String, classes: [String], styles: [String: String], textSnippet: String? = nil) {
+        let blocks = StyleBlockManager.extractStyleBlocks(from: htmlDocument.model.headSection)
+        inspectorViewModel.updateElement(tag: tag, id: id, classes: classes, styles: styles)
+        inspectorViewModel.updateStyles(blocks: blocks)
+        let rootVars = StyleBlockManager.extractRootVariables(from: htmlDocument.model.headSection)
+        inspectorViewModel.updateRootVariables(rootVars)
+
+        if workspaceState.layoutMode == .split && !isSyncingSourceToVisual {
+            sourceEditorVC?.scrollToElement(tag: tag, elementID: id.isEmpty ? nil : id, textSnippet: textSnippet)
+        }
+    }
+
+    public func inspectElementInSource(
+        tag: String,
+        id: String,
+        classes: [String],
+        href: String?,
+        styles: [String: String],
+        textSnippet: String?,
+        outerHTMLSnippet: String?
+    ) {
+        let blocks = StyleBlockManager.extractStyleBlocks(from: htmlDocument.model.headSection)
+        inspectorViewModel.updateElement(tag: tag, id: id, classes: classes, styles: styles)
+        inspectorViewModel.updateStyles(blocks: blocks)
+        let rootVars = StyleBlockManager.extractRootVariables(from: htmlDocument.model.headSection)
+        inspectorViewModel.updateRootVariables(rootVars)
+
+        if workspaceState.layoutMode == .split {
+            sourceEditorVC?.scrollToElement(
+                tag: tag,
+                elementID: id.isEmpty ? nil : id,
+                classes: classes,
+                href: href,
+                textSnippet: textSnippet,
+                outerHTMLSnippet: outerHTMLSnippet,
+                selectRange: true
+            )
+        }
+    }
+
+    private func handleInspectorElementUpdate(newID: String, newClasses: [String], newStyles: [String: String]) {
+        guard let data = try? JSONSerialization.data(withJSONObject: [
+            "elementId": newID,
+            "classes": newClasses,
+            "inlineStyle": newStyles
+        ]),
+        let jsonStr = String(data: data, encoding: .utf8) else { return }
+
+        webEditorVC?.webView.evaluateJavaScript("window.__folioAPI && window.__folioAPI.updateSelectedElement(\(jsonStr))", completionHandler: nil)
+    }
+
+    private var cssDebounceTimer: Timer?
+    private func handleInspectorCSSUpdate(blockIndex: Int, newCSS: String) {
+        htmlDocument.model.headSection = StyleBlockManager.replaceStyleBlock(
+            in: htmlDocument.model.headSection,
+            at: blockIndex,
+            with: newCSS
+        )
+        htmlDocument.markContentModified()
+
+        cssDebounceTimer?.invalidate()
+        cssDebounceTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: false) { [weak self] _ in
+            guard let self = self else { return }
+            let blocks = StyleBlockManager.extractStyleBlocks(from: self.htmlDocument.model.headSection)
+            self.webEditorVC?.updateStyleBlocks(blocks.map { $0.css })
+            self.htmlDocument.updateChangeCount(.changeDone)
+        }
+    }
+
+    private func handleAppendCSSBlock() {
+        htmlDocument.model.headSection = StyleBlockManager.appendStyleBlock(
+            to: htmlDocument.model.headSection,
+            css: "/* 自定义新样式块 */\nbody {\n}\n",
+            id: "custom-style-\(Int.random(in: 100...999))"
+        )
+        htmlDocument.markContentModified()
+        updateInspectorElement(tag: "p", id: "", classes: [], styles: [:])
+        let blocks = StyleBlockManager.extractStyleBlocks(from: htmlDocument.model.headSection)
+        webEditorVC?.updateStyleBlocks(blocks.map { $0.css })
+        htmlDocument.updateChangeCount(.changeDone)
+    }
+
+    private var rootVarDebounceTimer: Timer?
+    private func handleInspectorRootVariableUpdate(name: String, newValue: String) {
+        htmlDocument.model.headSection = StyleBlockManager.updateRootVariable(
+            in: htmlDocument.model.headSection,
+            name: name,
+            newValue: newValue
+        )
+        htmlDocument.markContentModified()
+
+        rootVarDebounceTimer?.invalidate()
+        rootVarDebounceTimer = Timer.scheduledTimer(withTimeInterval: 0.18, repeats: false) { [weak self] _ in
+            guard let self = self else { return }
+            let blocks = StyleBlockManager.extractStyleBlocks(from: self.htmlDocument.model.headSection)
+            self.webEditorVC?.updateStyleBlocks(blocks.map { $0.css })
+            self.syncSourceEditorIfActive()
+            self.htmlDocument.updateChangeCount(.changeDone)
+            let rootVars = StyleBlockManager.extractRootVariables(from: self.htmlDocument.model.headSection)
+            self.inspectorViewModel.updateStyles(blocks: blocks)
+            self.inspectorViewModel.updateRootVariables(rootVars)
+        }
+    }
+
+    private var classRuleDebounceTimer: Timer?
+    private func handleInspectorClassRuleUpdate(className: String, declarations: [String: String]) {
+        let oldBlocksCount = StyleBlockManager.extractStyleBlocks(from: htmlDocument.model.headSection).count
+        htmlDocument.model.headSection = StyleBlockManager.upsertClassRule(
+            in: htmlDocument.model.headSection,
+            className: className,
+            declarations: declarations
+        )
+        htmlDocument.markContentModified()
+
+        classRuleDebounceTimer?.invalidate()
+        classRuleDebounceTimer = Timer.scheduledTimer(withTimeInterval: 0.18, repeats: false) { [weak self] _ in
+            guard let self = self else { return }
+            let blocks = StyleBlockManager.extractStyleBlocks(from: self.htmlDocument.model.headSection)
+            if blocks.count > oldBlocksCount {
+                self.webEditorVC?.loadDocument()
+            } else {
+                self.webEditorVC?.updateStyleBlocks(blocks.map { $0.css })
+            }
+            self.syncSourceEditorIfActive()
+            self.htmlDocument.updateChangeCount(.changeDone)
+            let rootVars = StyleBlockManager.extractRootVariables(from: self.htmlDocument.model.headSection)
+            self.inspectorViewModel.updateStyles(blocks: blocks)
+            self.inspectorViewModel.updateRootVariables(rootVars)
+        }
+    }
+
+    private func handleInsertBaseTheme() {
+        let baseCSS = ":root {\n  --bg: #ffffff;\n  --text: #1d1d1f;\n  --accent: #0071e3;\n}\n"
+        htmlDocument.model.headSection = StyleBlockManager.appendStyleBlock(
+            to: htmlDocument.model.headSection,
+            css: baseCSS,
+            id: "theme-vars"
+        )
+        htmlDocument.markContentModified()
+        let blocks = StyleBlockManager.extractStyleBlocks(from: htmlDocument.model.headSection)
+        webEditorVC?.loadDocument()
+        syncSourceEditorIfActive()
+        htmlDocument.updateChangeCount(.changeDone)
+        let rootVars = StyleBlockManager.extractRootVariables(from: htmlDocument.model.headSection)
+        inspectorViewModel.updateStyles(blocks: blocks)
+        inspectorViewModel.updateRootVariables(rootVars)
+    }
+
+    private func syncSourceEditorIfActive() {
+        if workspaceState.layoutMode == .split || workspaceState.layoutMode == .source {
+            let fullHTML = HTMLRoundTripper.recompose(model: htmlDocument.model, newBodyInnerHTML: htmlDocument.currentBodyHTML)
+            sourceEditorVC?.setText(fullHTML)
+            lastSyncedSourceVersion = htmlDocument.contentVersion
+            syncDocumentStatus()
+        }
+    }
+
+    @objc public func toggleSidebarAction(_ sender: Any?) {
+        workspaceState.isSidebarOpen.toggle()
+    }
+
+    @objc public func toggleInspectorAction(_ sender: Any?) {
+        workspaceState.isInspectorOpen.toggle()
+    }
+
+    @objc public func togglePreviewAction(_ sender: Any?) {
+        toggleVisualEditing()
+    }
+
+    public func showFindInterface() {
+        if workspaceState.layoutMode == .source {
+            let item = NSMenuItem()
+            item.tag = NSTextFinder.Action.showFindInterface.rawValue
+            sourceEditorVC?.textView.performFindPanelAction(item)
+        } else {
+            workspaceState.isFindBarVisible = true
+            let currentQuery = workspaceState.findQuery
+            if !currentQuery.isEmpty {
+                webEditorVC?.findInPage(currentQuery) { [weak self] current, total in
+                    self?.workspaceState.findCurrentMatch = current
+                    self?.workspaceState.findTotalMatches = total
+                }
+            }
+        }
+    }
+
+    public func findNextAction() {
+        if workspaceState.layoutMode == .source {
+            let item = NSMenuItem()
+            item.tag = NSTextFinder.Action.nextMatch.rawValue
+            sourceEditorVC?.textView.performFindPanelAction(item)
+        } else {
+            if !workspaceState.isFindBarVisible {
+                showFindInterface()
+            } else {
+                webEditorVC?.findNext { [weak self] current, total in
+                    self?.workspaceState.findCurrentMatch = current
+                    self?.workspaceState.findTotalMatches = total
+                }
+            }
+        }
+    }
+
+    public func findPreviousAction() {
+        if workspaceState.layoutMode == .source {
+            let item = NSMenuItem()
+            item.tag = NSTextFinder.Action.previousMatch.rawValue
+            sourceEditorVC?.textView.performFindPanelAction(item)
+        } else {
+            if !workspaceState.isFindBarVisible {
+                showFindInterface()
+            } else {
+                webEditorVC?.findPrevious { [weak self] current, total in
+                    self?.workspaceState.findCurrentMatch = current
+                    self?.workspaceState.findTotalMatches = total
+                }
+            }
+        }
+    }
+
+    public func showFindAndReplaceInterface() {
+        if workspaceState.layoutMode == .source {
+            let item = NSMenuItem()
+            item.tag = NSTextFinder.Action.showReplaceInterface.rawValue
+            sourceEditorVC?.textView.performFindPanelAction(item)
+        } else {
+            workspaceState.isFindBarVisible = true
+            if workspaceState.isVisualEditing {
+                workspaceState.isReplaceVisible = true
+            }
+            let currentQuery = workspaceState.findQuery
+            if !currentQuery.isEmpty {
+                webEditorVC?.findInPage(currentQuery) { [weak self] current, total in
+                    self?.workspaceState.findCurrentMatch = current
+                    self?.workspaceState.findTotalMatches = total
+                }
+            }
+        }
+    }
+
+    public func pastePlainText() {
+        if workspaceState.layoutMode == .source {
+            sourceEditorVC?.textView.pasteAsPlainText(nil)
+        } else if workspaceState.isVisualEditing {
+            if let str = NSPasteboard.general.string(forType: .string) {
+                webEditorVC?.insertPlainText(str)
+            }
+        }
+    }
+
+    public func hideFindBar() {
+        workspaceState.isFindBarVisible = false
+        workspaceState.isReplaceVisible = false
+        webEditorVC?.clearFind()
+        workspaceState.findCurrentMatch = 0
+        workspaceState.findTotalMatches = 0
+    }
+
+    public func showExternalChangeBanner() {
+        workspaceState.showExternalChangeBanner = true
+    }
+
+    public func loadFolder(_ folderURL: URL) {
+        let fileManager = FileManager.default
+        var htmlFiles: [URL] = []
+
+        let resourceKeys: [URLResourceKey] = [.isDirectoryKey, .nameKey]
+        if let enumerator = fileManager.enumerator(at: folderURL, includingPropertiesForKeys: resourceKeys, options: [.skipsHiddenFiles, .skipsPackageDescendants]) {
+            for case let fileURL as URL in enumerator {
+                let path = fileURL.path
+                if path.contains("/.git/") || path.contains("/.build/") || path.contains("/node_modules/") {
+                    continue
+                }
+                let ext = fileURL.pathExtension.lowercased()
+                if ext == "html" || ext == "htm" {
+                    htmlFiles.append(fileURL)
+                }
+            }
+        }
+
+        htmlFiles.sort { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+
+        sidebarViewModel.folderURL = folderURL
+        sidebarViewModel.folderFiles = htmlFiles
+        sidebarViewModel.selectedTab = 1
+        workspaceState.isSidebarOpen = true
+    }
+
+    public func exportPDF() {
+        guard let window = self.window, let webView = webEditorVC?.webView else { return }
+        let savePanel = NSSavePanel()
+        savePanel.allowedContentTypes = [.pdf]
+        let baseName = htmlDocument.fileURL?.deletingPathExtension().lastPathComponent ?? "未命名总结"
+        savePanel.nameFieldStringValue = "\(baseName).pdf"
+        savePanel.prompt = "导出为 PDF"
+
+        savePanel.beginSheetModal(for: window) { response in
+            guard response == .OK, let destinationURL = savePanel.url else { return }
+            let pdfConfig = WKPDFConfiguration()
+            webView.createPDF(configuration: pdfConfig) { result in
+                DispatchQueue.main.async {
+                    switch result {
+                    case .success(let pdfData):
+                        do {
+                            try pdfData.write(to: destinationURL)
+                        } catch {
+                            let alert = NSAlert(error: error)
+                            alert.beginSheetModal(for: window, completionHandler: nil)
+                        }
+                    case .failure(let error):
+                        let alert = NSAlert(error: error)
+                        alert.beginSheetModal(for: window, completionHandler: nil)
+                    }
+                }
+            }
+        }
+    }
+
+    public func printDocument() {
+        guard let webView = webEditorVC?.webView else { return }
+        let printInfo = NSPrintInfo.shared
+        printInfo.horizontalPagination = .fit
+        printInfo.isVerticallyCentered = false
+        printInfo.topMargin = 36
+        printInfo.bottomMargin = 36
+        printInfo.leftMargin = 36
+        printInfo.rightMargin = 36
+
+        let printOp = webView.printOperation(with: printInfo)
+        if let window = self.window {
+            printOp.runModal(for: window, delegate: nil, didRun: nil, contextInfo: nil)
+        } else {
+            printOp.run()
+        }
+    }
+
+    @objc public func navigateBackAction(_ sender: Any? = nil) {
+        webEditorVC?.navigateBack()
+    }
+
+    @objc public func navigateForwardAction(_ sender: Any? = nil) {
+        webEditorVC?.navigateForward()
+    }
+}

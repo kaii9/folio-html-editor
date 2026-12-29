@@ -1,0 +1,96 @@
+import Foundation
+
+public final class AppPreferences: Sendable {
+    public static let shared = AppPreferences()
+
+    public enum ImageInsertMode: String, CaseIterable, Codable, Sendable {
+        case base64 = "base64"
+        case relativeAssets = "relativeAssets"
+    }
+
+    public enum ViewMode: String, CaseIterable, Codable, Sendable {
+        case read = "read"
+        case edit = "edit"
+        case design = "design"
+        case split = "split"
+        case source = "source"
+
+        /// 兼容旧版本存储值（"visual" -> .edit），未知或空值回退为 .read
+        public static func fromStoredValue(_ raw: String?) -> ViewMode {
+            guard let raw else { return .read }
+            if raw == "visual" { return .edit }
+            return ViewMode(rawValue: raw) ?? .read
+        }
+
+        /// 是否需要 WebView 处于可编辑 DOM 模式（冻结脚本、允许 contenteditable）
+        public var isEditableWebView: Bool {
+            switch self {
+            case .edit, .design, .split: return true
+            case .read, .source: return false
+            }
+        }
+    }
+
+    private enum Keys {
+        static let imageInsertMode = "Folio_ImageInsertMode"
+        static let defaultViewMode = "Folio_DefaultViewMode"
+        static let sourceFontSize = "Folio_SourceFontSize"
+        static let autoWrapLines = "Folio_AutoWrapLines"
+        static let autoBackup = "Folio_AutoBackup"
+    }
+
+    public var imageInsertMode: ImageInsertMode {
+        get {
+            let val = UserDefaults.standard.string(forKey: Keys.imageInsertMode) ?? ImageInsertMode.base64.rawValue
+            return ImageInsertMode(rawValue: val) ?? .base64
+        }
+        set {
+            UserDefaults.standard.set(newValue.rawValue, forKey: Keys.imageInsertMode)
+        }
+    }
+
+    public var defaultViewMode: ViewMode {
+        get {
+            ViewMode.fromStoredValue(UserDefaults.standard.string(forKey: Keys.defaultViewMode))
+        }
+        set {
+            UserDefaults.standard.set(newValue.rawValue, forKey: Keys.defaultViewMode)
+        }
+    }
+
+    public var sourceFontSize: Double {
+        get {
+            let val = UserDefaults.standard.double(forKey: Keys.sourceFontSize)
+            return val > 0 ? val : 14.0
+        }
+        set {
+            UserDefaults.standard.set(newValue, forKey: Keys.sourceFontSize)
+        }
+    }
+
+    public var autoWrapLines: Bool {
+        get {
+            if UserDefaults.standard.object(forKey: Keys.autoWrapLines) == nil {
+                return true
+            }
+            return UserDefaults.standard.bool(forKey: Keys.autoWrapLines)
+        }
+        set {
+            UserDefaults.standard.set(newValue, forKey: Keys.autoWrapLines)
+        }
+    }
+
+    public var autoBackup: Bool {
+        get {
+            return UserDefaults.standard.bool(forKey: Keys.autoBackup)
+        }
+        set {
+            UserDefaults.standard.set(newValue, forKey: Keys.autoBackup)
+        }
+    }
+}
+
+public extension Notification.Name {
+    static let folioPreferencesDidChange = Notification.Name("FolioPreferencesDidChange")
+}
+

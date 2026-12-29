@@ -1,0 +1,72 @@
+import Foundation
+import Combine
+import FolioCore
+
+public enum ReadingAppearance: String, CaseIterable, Identifiable, Sendable {
+    case original
+    case sepia
+    case dark
+
+    public var id: String { rawValue }
+    public var title: String {
+        switch self {
+        case .original: return "原样显示"
+        case .sepia: return "暖纸护眼"
+        case .dark: return "暗夜阅读"
+        }
+    }
+    public var symbolName: String {
+        switch self {
+        case .original: return "sun.max"
+        case .sepia: return "book.pages"
+        case .dark: return "moon"
+        }
+    }
+}
+
+public final class WorkspaceState: ObservableObject {
+    @Published public var layoutMode: WorkspaceLayoutMode = .read
+    @Published public var isVisualEditing: Bool = false
+    @Published public var isSidebarOpen: Bool = true
+    @Published public var isInspectorOpen: Bool = false
+    @Published public var splitRatio: Double = SplitLayoutMath.defaultRatio
+    @Published public var documentTitle: String = "未命名.html"
+    @Published public var isDocumentEdited: Bool = false
+    @Published public var statusText: String = "阅读模式"
+    @Published public var breadcrumb: [String] = []
+    @Published public var wordCount: Int = 0
+    @Published public var charCount: Int = 0
+    @Published public var zoomLevel: Double = ZoomMath.defaultZoom
+    @Published public var readingProgress: Double = 0
+    @Published public var readingAppearance: ReadingAppearance = .original
+    @Published public var isFindBarVisible: Bool = false
+    @Published public var isReplaceVisible: Bool = false
+    @Published public var findQuery: String = ""
+    @Published public var replaceQuery: String = ""
+    @Published public var findCurrentMatch: Int = 0
+    @Published public var findTotalMatches: Int = 0
+    @Published public var showExternalChangeBanner: Bool = false
+    @Published public var copyFeedbackToken: UUID? = nil
+
+    public var onSelectLayoutMode: ((WorkspaceLayoutMode) -> Void)?
+    public var onToggleVisualEditing: (() -> Void)?
+    public var onSelectReadingAppearance: ((ReadingAppearance) -> Void)?
+    public var onCopySource: (() -> Void)?
+    public var onFormatSource: (() -> Void)?
+    public var onZoomIn: (() -> Void)?
+    public var onZoomOut: (() -> Void)?
+    public var onZoomReset: (() -> Void)?
+    public var onFindQueryChanged: ((String) -> Void)?
+    public var onFindNext: (() -> Void)?
+    public var onFindPrevious: (() -> Void)?
+    public var onReplaceCurrent: (() -> Void)?
+    public var onReplaceAll: (() -> Void)?
+    public var onCloseFind: (() -> Void)?
+    public var onReloadExternal: (() -> Void)?
+    public var onIgnoreExternal: (() -> Void)?
+    public var onNavigateBack: (() -> Void)?
+    public var onNavigateForward: (() -> Void)?
+    public var onSelectBreadcrumbIndex: ((Int) -> Void)?
+
+    public init() {}
+}

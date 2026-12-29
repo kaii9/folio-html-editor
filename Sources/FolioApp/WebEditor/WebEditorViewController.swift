@@ -1,0 +1,586 @@
+import AppKit
+import WebKit
+import FolioCore
+
+public final class WebEditorViewController: NSViewController, WKScriptMessageHandler, WKNavigationDelegate {
+
+    public unowned var document: HTMLDocument
+    public private(set) var webView: WKWebView!
+    public private(set) var schemeHandler: FolioURLSchemeHandler!
+
+    private var currentRevision: Int = 1
+    public private(set) var zoomLevel: Double = 1.0
+    private var pendingRestoreScrollY: Double? = nil
+    private var pendingRestoreToastPercent: Int? = nil
+    private var pendingCaretPoint: (Double, Double)? = nil
+    private var hasLoadedInitialSavedProgress: Bool = false
+
+    public init(document: HTMLDocument) {
+        self.document = document
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    public override func loadView() {
+        let config = WKWebViewConfiguration()
+
+        // 1. Register custom folio-doc scheme handler
+        schemeHandler = FolioURLSchemeHandler(document: document)
+        config.setURLSchemeHandler(schemeHandler, forURLScheme: "folio-doc")
+
+        // 2. Inject editor runtime script and overlay CSS
+        let userContent = WKUserContentController()
+
+        var initialBootstrapJS = ""
+
+        // Inject overlay CSS
+        if let overlayCSS = Bundle.loadResourceText(named: "editor-overlay", withExtension: "css"),
+           let cssJSONData = try? JSONEncoder().encode(overlayCSS),
+           let cssJSONString = String(data: cssJSONData, encoding: .utf8) {
+            initialBootstrapJS += "window.__FOLIO_OVERLAY_CSS__ = \(cssJSONString);\n"
+        }
+
+        // Inject system theme
+        let isDark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        initialBootstrapJS += "window.__FOLIO_THEME__ = \"\(isDark ? "dark" : "light")\";\n"
+        if let appearance = document.activeMainWindowController?.workspaceState.readingAppearance {
+            initialBootstrapJS += "window.__FOLIO_READING_APPEARANCE__ = \"\(appearance.rawValue)\";\n"
+        }
+
+        // Concatenate all modular JS files in order per Section 4.4
+        let moduleNames = [
+            "folio-icons",
+            "folio-dom-utils",
+            "folio-selection-bar",
+            "folio-block-handles",
+            "folio-slash-menu",
+            "folio-table-editor",
+            "folio-keyboard-ime",
+            "folio-find",
+            "folio-reader",
+            "editor-runtime"
+        ]
+
+        var combinedScripts = initialBootstrapJS
+        for moduleName in moduleNames {
+            if let js = Bundle.loadResourceText(named: moduleName, withExtension: "js") {
+                combinedScripts += "\n// --- \(moduleName).js ---\n" + js + "\n"
+            }
+        }
+
+        if !combinedScripts.isEmpty {
+            let script = WKUserScript(source: combinedScripts, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
+            userContent.addUserScript(script)
+        }
+
+        userContent.add(self, name: "folioBridge")
+        config.userContentController = userContent
+
+        // 3. Create WKWebView
+        webView = WKWebView(frame: .zero, configuration: config)
+        webView.navigationDelegate = self
+        webView.translatesAutoresizingMaskIntoConstraints = false
+
+        self.view = webView
+    }
+
+    public override func viewDidLoad() {
+        super.viewDidLoad()
+        if !hasLoadedInitialSavedProgress {
+            if let path = document.fileURL?.path,
+               let entry = ReadingProgressStore.shared.load(filePath: path),
+               entry.scrollY > 40 {
+                pendingRestoreScrollY = entry.scrollY
+                pendingRestoreToastPercent = Int((entry.progress * 100).rounded())
+            }
+            hasLoadedInitialSavedProgress = true
+        }
+        loadDocument()
+    }
+
+    public func captureScrollY(completion: @escaping (Double) -> Void) {
+        guard webView != nil else {
+            completion(0)
+            return
+        }
+        webView.evaluateJavaScript("Number(window.scrollY || document.documentElement.scrollTop || 0)") { result, _ in
+            DispatchQueue.main.async {
+                if let num = result as? Double {
+                    completion(max(0, num))
+                } else if let num = result as? NSNumber {
+                    completion(max(0, num.doubleValue))
+                } else {
+                    completion(0)
+                }
+            }
+        }
+    }
+
+    public func loadDocument(restoreScrollY: Double? = nil, caretPoint: (Double, Double)? = nil) {
+        if let y = restoreScrollY {
+            pendingRestoreScrollY = y
+        }
+        if let pt = caretPoint {
+            pendingCaretPoint = pt
+        }
+        currentRevision += 1
+        guard let url = URL(string: "folio-doc://document/index.html?rev=\(currentRevision)") else { return }
+        webView.load(URLRequest(url: url))
+        webView.pageZoom = zoomLevel
+        document.activeMainWindowController?.syncDocumentStatus()
+    }
+
+    private func applyPendingScrollRestoreIfNeeded() {
+        if let targetY = pendingRestoreScrollY {
+            pendingRestoreScrollY = nil
+            let toastArg = pendingRestoreToastPercent.map { String($0) } ?? "null"
+            pendingRestoreToastPercent = nil
+            if targetY > 0 {
+                webView.evaluateJavaScript("window.__folioAPI && window.__folioAPI.restoreScrollY(\(targetY), \(toastArg))", completionHandler: nil)
+            }
+        }
+
+        if let (cx, cy) = pendingCaretPoint {
+            pendingCaretPoint = nil
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in
+                self?.webView.evaluateJavaScript("window.__folioAPI && window.__folioAPI.placeCaretAtPoint(\(cx), \(cy))", completionHandler: nil)
+            }
+        }
+    }
+
+    public func setReadingAppearance(_ appearance: ReadingAppearance) {
+        guard webView != nil else { return }
+        webView.evaluateJavaScript("window.__folioAPI && window.__folioAPI.setReadingAppearance(\"\(appearance.rawValue)\")", completionHandler: nil)
+    }
+
+    // MARK: - WKNavigationDelegate
+
+    public func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        applyPendingScrollRestoreIfNeeded()
+    }
+
+    // MARK: - WKScriptMessageHandler
+
+    public func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.name == "folioBridge",
+              let parsed = BridgeMessage.parse(from: message.body) else {
+            return
+        }
+
+        switch parsed {
+        case .ready:
+            let isSplit = (document.activeMainWindowController?.workspaceState.layoutMode == .split)
+            setSplitMode(isSplit)
+            if let appearance = document.activeMainWindowController?.workspaceState.readingAppearance {
+                setReadingAppearance(appearance)
+            }
+            applyPendingScrollRestoreIfNeeded()
+
+        case .initialStats(let wordCount):
+            if let state = document.activeMainWindowController?.workspaceState {
+                state.breadcrumb = []
+                state.wordCount = wordCount
+                state.zoomLevel = zoomLevel
+            }
+
+        case .contentChanged(let bodyHTML, let wordCount, let isCheckpoint):
+            let cleanUnfrozen = normalizeVisualBodyHTML(bodyHTML)
+            document.updateBodyContent(cleanUnfrozen, origin: .visual, registerUndo: isCheckpoint)
+            if let state = document.activeMainWindowController?.workspaceState {
+                state.wordCount = wordCount
+                state.zoomLevel = zoomLevel
+            }
+
+        case .selectionChanged(_, _, let breadcrumb, _):
+            if let state = document.activeMainWindowController?.workspaceState {
+                state.breadcrumb = breadcrumb
+                state.zoomLevel = zoomLevel
+            }
+
+        case .outlineChanged(let items):
+            let outlineItems = items.enumerated().map { (idx, item) in
+                OutlineItem(id: item.id, level: item.level, title: item.text, index: idx)
+            }
+            document.activeMainWindowController?.updateOutline(outlineItems)
+
+        case .elementSelected(let tag, let elementId, let classes, let inlineStyle, let textSnippet):
+            document.activeMainWindowController?.updateInspectorElement(
+                tag: tag,
+                id: elementId ?? "",
+                classes: classes,
+                styles: inlineStyle,
+                textSnippet: textSnippet
+            )
+
+        case .requestImagePaste(let mimeType, let base64Data, let suggestedName):
+            handleImagePaste(mimeType: mimeType, base64: base64Data, name: suggestedName)
+
+        case .requestSmartPaste(let plainText):
+            if MarkdownToHTMLConverter.looksLikeMarkdown(plainText) {
+                let html = MarkdownToHTMLConverter.convert(plainText)
+                insertHTML(html)
+            } else {
+                insertPlainText(plainText)
+            }
+
+        case .linkClicked(let href, _):
+            openResolvedLink(href: href)
+
+        case .activeHeadingChanged(let id):
+            document.activeMainWindowController?.updateActiveHeading(id)
+
+        case .readHighlight(let action, let text, let before, let after, let color):
+            let updatedBody: String?
+            if action == "add" {
+                updatedBody = HTMLHighlightPatcher.applyHighlight(
+                    in: document.currentBodyHTML,
+                    selectedText: text,
+                    contextBefore: before,
+                    contextAfter: after,
+                    color: color
+                )
+            } else if action == "remove" {
+                updatedBody = HTMLHighlightPatcher.removeHighlight(
+                    in: document.currentBodyHTML,
+                    selectedText: text,
+                    contextBefore: before,
+                    contextAfter: after
+                )
+            } else {
+                updatedBody = nil
+            }
+
+            if let updated = updatedBody {
+                document.updateBodyContent(updated, origin: .visual, registerUndo: true)
+            }
+
+        case .inspectSource(let tag, let elementId, let classes, let href, let inlineStyle, let textSnippet, let outerHTMLSnippet):
+            document.activeMainWindowController?.inspectElementInSource(
+                tag: tag,
+                id: elementId ?? "",
+                classes: classes,
+                href: href,
+                styles: inlineStyle,
+                textSnippet: textSnippet,
+                outerHTMLSnippet: outerHTMLSnippet
+            )
+
+        case .readingProgress(let scrollY, let progress):
+            if let state = document.activeMainWindowController?.workspaceState {
+                state.readingProgress = progress
+            }
+            if let path = document.fileURL?.path {
+                ReadingProgressStore.shared.save(filePath: path, scrollY: scrollY, progress: progress)
+            }
+
+        case .requestEditAtPoint(let scrollY, let cx, let cy):
+            document.activeMainWindowController?.enterVisualEditingAtPoint(scrollY: scrollY, clientX: cx, clientY: cy)
+
+        case .unknown(let type):
+            print("[FolioBridge] Unknown message type: \(type)")
+        }
+    }
+
+    private func openResolvedLink(href: String) {
+        let resolved = LinkResolver.resolve(href: href, documentURL: document.fileURL)
+        switch resolved {
+        case .inPageAnchor(let anchorId):
+            scrollToHeading(id: anchorId)
+        case .externalURL(let url):
+            NSWorkspace.shared.open(url)
+        case .localFile(let fileURL):
+            if FileManager.default.fileExists(atPath: fileURL.path) {
+                NSWorkspace.shared.open(fileURL)
+            } else {
+                DispatchQueue.main.async { [weak self] in
+                    let alert = NSAlert()
+                    alert.alertStyle = .warning
+                    alert.messageText = "无法打开链接文件"
+                    alert.informativeText = "未找到目标文件：\n\(fileURL.path)"
+                    alert.addButton(withTitle: "好")
+                    if let window = self?.view.window {
+                        alert.beginSheetModal(for: window, completionHandler: nil)
+                    } else {
+                        alert.runModal()
+                    }
+                }
+            }
+        case .invalid:
+            break
+        }
+    }
+
+    // MARK: - WKNavigationDelegate
+
+    public func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        if let url = navigationAction.request.url {
+            if navigationAction.navigationType == .linkActivated {
+                openResolvedLink(href: url.absoluteString)
+                decisionHandler(.cancel)
+                return
+            } else if url.scheme == "folio-doc" {
+                decisionHandler(.allow)
+                return
+            } else if url.scheme == "http" || url.scheme == "https" {
+                NSWorkspace.shared.open(url)
+                decisionHandler(.cancel)
+                return
+            }
+        }
+        decisionHandler(.allow)
+    }
+
+    // MARK: - Swift to JS API Invocations
+
+    public func setSplitMode(_ enabled: Bool) {
+        let flag = enabled ? "true" : "false"
+        webView.evaluateJavaScript("window.__folioAPI && window.__folioAPI.setSplitMode(\(flag))", completionHandler: nil)
+    }
+
+    public func requestSelectedBlockHTML(completion: @escaping (String) -> Void) {
+        webView.evaluateJavaScript("window.__folioAPI ? window.__folioAPI.getSelectedBlockHTML() : null") { result, _ in
+            let str = result as? String ?? ""
+            completion(str)
+        }
+    }
+
+    private func normalizeVisualBodyHTML(_ rawBodyHTML: String) -> String {
+        let unfrozen = HTMLRoundTripper.unfreezeScripts(in: rawBodyHTML, scriptMap: document.model.scriptPlaceholders)
+        return HTMLRoundTripper.cleanEditorArtifacts(from: unfrozen)
+    }
+
+    public func requestCleanBody(completion: @escaping (String) -> Void) {
+        webView.evaluateJavaScript("window.__folioAPI ? window.__folioAPI.requestCleanBody() : null") { [weak self] result, _ in
+            if let str = result as? String {
+                let cleanUnfrozen = self?.normalizeVisualBodyHTML(str) ?? str
+                self?.document.currentBodyHTML = cleanUnfrozen
+                completion(cleanUnfrozen)
+            } else {
+                completion(self?.document.currentBodyHTML ?? "")
+            }
+        }
+    }
+
+    public func requestCleanBodySynchronously() -> String {
+        return document.currentBodyHTML
+    }
+
+    public func applyBodySnapshot(_ bodyHTML: String) {
+        let targetBody: String
+        if document.activeMainWindowController?.workspaceState.isVisualEditing == true {
+            let (frozenBody, scriptMap) = HTMLRoundTripper.freezeScripts(in: bodyHTML)
+            document.model.scriptPlaceholders = scriptMap
+            targetBody = frozenBody
+        } else {
+            targetBody = bodyHTML
+        }
+        let escaped = escapeForJavaScriptString(targetBody)
+        webView.evaluateJavaScript("window.__folioAPI && window.__folioAPI.applyBodySnapshot(\"\(escaped)\")", completionHandler: nil)
+    }
+
+    public func applyFormat(_ command: String, value: String? = nil) {
+        let valArg = value != nil ? "\"\(escapeForJavaScriptString(value!))\"" : "null"
+        webView.evaluateJavaScript("window.__folioAPI && window.__folioAPI.applyFormat(\"\(command)\", \(valArg))", completionHandler: nil)
+    }
+
+    public func openLinkPopover() {
+        webView.evaluateJavaScript("window.__folioAPI && window.__folioAPI.openLinkPopover()", completionHandler: nil)
+    }
+
+    public func insertBlock(_ kind: String, payload: String? = nil) {
+        let valArg = payload != nil ? "\"\(escapeForJavaScriptString(payload!))\"" : "null"
+        webView.evaluateJavaScript("window.__folioAPI && window.__folioAPI.insertBlock(\"\(kind)\", \(valArg))", completionHandler: nil)
+    }
+
+    public func scrollToHeading(id: String) {
+        webView.evaluateJavaScript("window.__folioAPI && window.__folioAPI.scrollToHeading(\"\(escapeForJavaScriptString(id))\")", completionHandler: nil)
+    }
+
+    public func navigateBack() {
+        webView.evaluateJavaScript("window.__folioAPI && window.__folioAPI.navigateBack()", completionHandler: nil)
+    }
+
+    public func navigateForward() {
+        webView.evaluateJavaScript("window.__folioAPI && window.__folioAPI.navigateForward()", completionHandler: nil)
+    }
+
+    public func updateStyleBlocks(_ cssList: [String]) {
+        guard let data = try? JSONEncoder().encode(cssList),
+              let json = String(data: data, encoding: .utf8) else { return }
+        webView.evaluateJavaScript("window.__folioAPI && window.__folioAPI.updateStyleBlocks(\(json))", completionHandler: nil)
+    }
+
+    // MARK: - In-Page Find API
+
+    public func findInPage(_ query: String, completion: (((Int, Int) -> Void))? = nil) {
+        guard let data = try? JSONEncoder().encode(query),
+              let jsonQuery = String(data: data, encoding: .utf8) else {
+            completion?(0, 0)
+            return
+        }
+        let script = "window.__folioAPI ? window.__folioAPI.findInPage(\(jsonQuery)) : null"
+        webView.evaluateJavaScript(script) { result, _ in
+            DispatchQueue.main.async {
+                if let dict = result as? [String: Any],
+                   let total = dict["total"] as? Int,
+                   let current = dict["current"] as? Int {
+                    completion?(current, total)
+                } else {
+                    completion?(0, 0)
+                }
+            }
+        }
+    }
+
+    public func findNext(completion: (((Int, Int) -> Void))? = nil) {
+        let script = "window.__folioAPI ? window.__folioAPI.findNext() : null"
+        webView.evaluateJavaScript(script) { result, _ in
+            DispatchQueue.main.async {
+                if let dict = result as? [String: Any],
+                   let total = dict["total"] as? Int,
+                   let current = dict["current"] as? Int {
+                    completion?(current, total)
+                } else {
+                    completion?(0, 0)
+                }
+            }
+        }
+    }
+
+    public func findPrevious(completion: (((Int, Int) -> Void))? = nil) {
+        let script = "window.__folioAPI ? window.__folioAPI.findPrev() : null"
+        webView.evaluateJavaScript(script) { result, _ in
+            DispatchQueue.main.async {
+                if let dict = result as? [String: Any],
+                   let total = dict["total"] as? Int,
+                   let current = dict["current"] as? Int {
+                    completion?(current, total)
+                } else {
+                    completion?(0, 0)
+                }
+            }
+        }
+    }
+
+    public func clearFind() {
+        webView.evaluateJavaScript("window.__folioAPI && window.__folioAPI.clearFind()", completionHandler: nil)
+    }
+
+    public func replaceCurrent(_ replacement: String, completion: (((Int, Int) -> Void))? = nil) {
+        guard let data = try? JSONEncoder().encode(replacement),
+              let jsonReplacement = String(data: data, encoding: .utf8) else {
+            completion?(0, 0)
+            return
+        }
+        let script = "window.__folioAPI ? window.__folioAPI.replaceCurrent(\(jsonReplacement)) : null"
+        webView.evaluateJavaScript(script) { result, _ in
+            DispatchQueue.main.async {
+                if let dict = result as? [String: Any],
+                   let total = dict["total"] as? Int,
+                   let current = dict["current"] as? Int {
+                    completion?(current, total)
+                } else {
+                    completion?(0, 0)
+                }
+            }
+        }
+    }
+
+    public func replaceAll(_ replacement: String, completion: (((Int) -> Void))? = nil) {
+        guard let data = try? JSONEncoder().encode(replacement),
+              let jsonReplacement = String(data: data, encoding: .utf8) else {
+            completion?(0)
+            return
+        }
+        let script = "window.__folioAPI ? window.__folioAPI.replaceAll(\(jsonReplacement)) : null"
+        webView.evaluateJavaScript(script) { result, _ in
+            DispatchQueue.main.async {
+                if let dict = result as? [String: Any],
+                   let replaced = dict["replaced"] as? Int {
+                    completion?(replaced)
+                } else {
+                    completion?(0)
+                }
+            }
+        }
+    }
+
+    public func insertHTML(_ html: String) {
+        guard let data = try? JSONEncoder().encode(html),
+              let jsonString = String(data: data, encoding: .utf8) else { return }
+        let script = "window.__folioAPI && window.__folioAPI.insertHTMLAtCursor(\(jsonString));"
+        webView.evaluateJavaScript(script, completionHandler: nil)
+    }
+
+    public func insertPlainText(_ text: String) {
+        guard let data = try? JSONEncoder().encode(text),
+              let jsonString = String(data: data, encoding: .utf8) else { return }
+        let script = "window.__folioAPI && window.__folioAPI.insertPlainTextAtCursor(\(jsonString));"
+        webView.evaluateJavaScript(script, completionHandler: nil)
+    }
+
+    // MARK: - Zoom Controls
+
+    public func zoomIn() {
+        zoomLevel = ZoomMath.stepUp(from: zoomLevel)
+        webView.pageZoom = zoomLevel
+        updateStatusBarZoom()
+    }
+
+    public func zoomOut() {
+        zoomLevel = ZoomMath.stepDown(from: zoomLevel)
+        webView.pageZoom = zoomLevel
+        updateStatusBarZoom()
+    }
+
+    public func zoomReset() {
+        zoomLevel = ZoomMath.defaultZoom
+        webView.pageZoom = ZoomMath.defaultZoom
+        updateStatusBarZoom()
+    }
+
+    private func updateStatusBarZoom() {
+        if let state = document.activeMainWindowController?.workspaceState {
+            state.zoomLevel = zoomLevel
+        }
+    }
+
+    // MARK: - Image Paste Handling
+
+    private func handleImagePaste(mimeType: String, base64: String, name: String) {
+        let mode = AppPreferences.shared.imageInsertMode
+        if mode == .base64 || document.fileURL == nil {
+            // Direct Base64 embedding
+            let dataURI = "data:\(mimeType);base64,\(base64)"
+            insertBlock("image", payload: dataURI)
+        } else {
+            // Relative assets/ directory storage
+            if let docURL = document.fileURL,
+               let rawData = Data(base64Encoded: base64) {
+                let assetsDir = docURL.deletingLastPathComponent().appendingPathComponent("assets")
+                try? FileManager.default.createDirectory(at: assetsDir, withIntermediateDirectories: true)
+
+                let timestamp = Int(Date().timeIntervalSince1970 * 1000)
+                let ext = mimeType.contains("png") ? "png" : "jpg"
+                let fileName = "\(timestamp).\(ext)"
+                let targetFile = assetsDir.appendingPathComponent(fileName)
+
+                try? rawData.write(to: targetFile)
+                let relativePath = "assets/\(fileName)"
+                insertBlock("image", payload: relativePath)
+            }
+        }
+    }
+
+    private func escapeForJavaScriptString(_ string: String) -> String {
+        return string
+            .replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"")
+            .replacingOccurrences(of: "\n", with: "\\n")
+            .replacingOccurrences(of: "\r", with: "\\r")
+            .replacingOccurrences(of: "\t", with: "\\t")
+    }
+}

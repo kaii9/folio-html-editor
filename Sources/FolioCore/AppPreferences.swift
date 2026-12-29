@@ -8,6 +8,12 @@ public final class AppPreferences: Sendable {
         case relativeAssets = "relativeAssets"
     }
 
+    public enum WindowOpenMode: String, CaseIterable, Codable, Sendable {
+        case tabbedSingleWindow = "tabbed"
+        case separateWindows = "separate"
+        case hybrid = "hybrid"
+    }
+
     public enum ViewMode: String, CaseIterable, Codable, Sendable {
         case read = "read"
         case edit = "edit"
@@ -37,6 +43,7 @@ public final class AppPreferences: Sendable {
         static let sourceFontSize = "Folio_SourceFontSize"
         static let autoWrapLines = "Folio_AutoWrapLines"
         static let autoBackup = "Folio_AutoBackup"
+        static let windowOpenMode = "Folio_WindowOpenMode"
     }
 
     public var imageInsertMode: ImageInsertMode {
@@ -86,6 +93,18 @@ public final class AppPreferences: Sendable {
         }
         set {
             UserDefaults.standard.set(newValue, forKey: Keys.autoBackup)
+        }
+    }
+
+    public var windowOpenMode: WindowOpenMode {
+        get {
+            guard let val = UserDefaults.standard.string(forKey: Keys.windowOpenMode) else {
+                return .hybrid
+            }
+            return WindowOpenMode(rawValue: val) ?? .hybrid
+        }
+        set {
+            UserDefaults.standard.set(newValue.rawValue, forKey: Keys.windowOpenMode)
         }
     }
 }

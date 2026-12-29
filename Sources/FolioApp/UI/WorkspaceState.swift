@@ -47,6 +47,7 @@ public final class WorkspaceState: ObservableObject {
     @Published public var findTotalMatches: Int = 0
     @Published public var showExternalChangeBanner: Bool = false
     @Published public var copyFeedbackToken: UUID? = nil
+    @Published public var isMergeDropTarget: Bool = false
 
     public var onSelectLayoutMode: ((WorkspaceLayoutMode) -> Void)?
     public var onToggleVisualEditing: (() -> Void)?

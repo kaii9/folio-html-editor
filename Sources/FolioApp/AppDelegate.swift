@@ -109,7 +109,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
         formatMenu.addItem(withTitle: "下划线", action: #selector(formatUnderlineAction(_:)), keyEquivalent: "u")
         let strikeItem = formatMenu.addItem(withTitle: "删除线", action: #selector(formatStrikethroughAction(_:)), keyEquivalent: "X")
         strikeItem.keyEquivalentModifierMask = [.command, .shift]
-        formatMenu.addItem(withTitle: "行内代码", action: #selector(formatCodeAction(_:)), keyEquivalent: "`")
+        let codeItem = formatMenu.addItem(withTitle: "行内代码", action: #selector(formatCodeAction(_:)), keyEquivalent: "`")
+        codeItem.keyEquivalentModifierMask = [.control]
         let highlightItem = formatMenu.addItem(withTitle: "高亮标记", action: #selector(formatHighlightAction(_:)), keyEquivalent: "H")
         highlightItem.keyEquivalentModifierMask = [.command, .shift]
         formatMenu.addItem(withTitle: "插入链接...", action: #selector(formatLinkAction(_:)), keyEquivalent: "k")
@@ -169,6 +170,18 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
         windowMenu.addItem(withTitle: "最小化", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
         windowMenu.addItem(withTitle: "缩放", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
         windowMenu.addItem(.separator())
+        windowMenu.addItem(withTitle: "切换下一个窗口/标签页", action: #selector(cycleNextDocumentWindowAction(_:)), keyEquivalent: "`")
+        let prevCycleItem = windowMenu.addItem(withTitle: "切换上一个窗口/标签页", action: #selector(cyclePreviousDocumentWindowAction(_:)), keyEquivalent: "`")
+        prevCycleItem.keyEquivalentModifierMask = [.command, .shift]
+        windowMenu.addItem(.separator())
+        windowMenu.addItem(withTitle: "显示/隐藏标签页栏", action: #selector(NSWindow.toggleTabBar(_:)), keyEquivalent: "")
+        let prevTabItem = windowMenu.addItem(withTitle: "显示上一个标签页", action: #selector(NSWindow.selectPreviousTab(_:)), keyEquivalent: "[")
+        prevTabItem.keyEquivalentModifierMask = [.command, .shift]
+        let nextTabItem = windowMenu.addItem(withTitle: "显示下一个标签页", action: #selector(NSWindow.selectNextTab(_:)), keyEquivalent: "]")
+        nextTabItem.keyEquivalentModifierMask = [.command, .shift]
+        windowMenu.addItem(withTitle: "将标签页移到新窗口", action: #selector(NSWindow.moveTabToNewWindow(_:)), keyEquivalent: "")
+        windowMenu.addItem(withTitle: "合并所有窗口", action: #selector(NSWindow.mergeAllWindows(_:)), keyEquivalent: "")
+        windowMenu.addItem(.separator())
         windowMenu.addItem(withTitle: "前置全部窗口", action: #selector(NSApplication.arrangeInFront(_:)), keyEquivalent: "")
         windowMenuItem.submenu = windowMenu
         mainMenu.addItem(windowMenuItem)
@@ -193,7 +206,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
         }
 
         let win = NSWindow(
-            contentRect: NSRect(x: 200, y: 200, width: 460, height: 340),
+            contentRect: NSRect(x: 200, y: 200, width: 460, height: 400),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
@@ -274,6 +287,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
     }
 
     public func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if menuItem.action == #selector(cycleNextDocumentWindowAction(_:)) || menuItem.action == #selector(cyclePreviousDocumentWindowAction(_:)) {
+            return collectOrderedDocumentWindows().count > 1
+        }
         if menuItem.action == #selector(undoAction(_:)) {
             return activeMainWindowController?.canPerformUndo() ?? false
         }
@@ -545,6 +561,68 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
         activeMainWindowController?.webEditorVC?.zoomReset()
     }
 
+    // MARK: - Window & Tab Cycle Navigation
+
+    private func collectOrderedDocumentWindows() -> [NSWindow] {
+        var result: [NSWindow] = []
+        var seen = Set<ObjectIdentifier>()
+
+        for doc in NSDocumentController.shared.documents {
+            guard let window = (doc.windowControllers.first as? MainWindowController)?.window else {
+                continue
+            }
+            if let tabGroup = window.tabGroup {
+                for tabWin in tabGroup.windows {
+                    let id = ObjectIdentifier(tabWin)
+                    if !seen.contains(id) {
+                        seen.insert(id)
+                        result.append(tabWin)
+                    }
+                }
+            } else {
+                let id = ObjectIdentifier(window)
+                if !seen.contains(id) {
+                    seen.insert(id)
+                    result.append(window)
+                }
+            }
+        }
+        return result
+    }
+
+    @objc public func cycleNextDocumentWindowAction(_ sender: Any?) {
+        cycleDocumentWindow(backward: false)
+    }
+
+    @objc public func cyclePreviousDocumentWindowAction(_ sender: Any?) {
+        cycleDocumentWindow(backward: true)
+    }
+
+    private func cycleDocumentWindow(backward: Bool) {
+        let windows = collectOrderedDocumentWindows()
+        guard windows.count > 1 else { return }
+
+        let ids = windows.map { ObjectIdentifier($0) }
+        let currentID = NSApp.keyWindow.map { ObjectIdentifier($0) }
+
+        guard let targetID = WindowTabCycleMath.nextTargetID(
+            orderedIDs: ids,
+            currentID: currentID,
+            backward: backward
+        ),
+        let target = windows.first(where: { ObjectIdentifier($0) == targetID }) else {
+            return
+        }
+
+        if target.isMiniaturized {
+            target.deminiaturize(nil)
+        }
+        if let group = target.tabGroup {
+            group.selectedWindow = target
+        }
+        target.makeKeyAndOrderFront(nil)
+    }
+
     @objc public func showHelpAction(_ sender: Any?) {
         let alert = NSAlert()
         alert.messageText = "Folio 原生 HTML 总结编辑器"
@@ -558,7 +636,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
         • ⌘F / ⌥⌘F：查找 / 查找和替换
         • ⌘G / ⇧⌘G：查找下一处 / 查找上一处
         • ⌘/：源码切换注释
-        • ⌘B / ⌘I / ⌘U / ⇧⌘X / ⌘` / ⇧⌘H / ⌘K：粗体 / 斜体 / 下划线 / 删除线 / 行内代码 / 高亮标记 / 插入链接
+        • ⌘B / ⌘I / ⌘U / ⇧⌘X / ⇧⌘H / ⌘K：粗体 / 斜体 / 下划线 / 删除线 / 高亮标记 / 插入链接
+        • ⌃`：行内代码
+        • ⌘` / ⇧⌘`：循环切换下一个 / 上一个文档窗口与标签页
+        • 拖动窗口顶部横幅到另一窗口顶部区域可自动合并为标签页
         • ⇧⌥⌘V：粘贴并匹配样式（纯文本粘贴）
         • ⌘[ / ⌘]：阅读后退 / 前进
         • ⌘0 / ⌥⌘I：切换左侧栏 / 切换右侧检查器

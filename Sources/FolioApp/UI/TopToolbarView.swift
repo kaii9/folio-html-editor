@@ -25,6 +25,10 @@ public struct TopToolbarView: View {
                 leftSection(maxWidth: sideMaxWidth)
                 centerSection
                 rightSection
+
+                if state.isMergeDropTarget {
+                    mergeDropBanner
+                }
             }
             .frame(width: geo.size.width, height: FolioMetrics.toolbarHeight)
         }
@@ -37,6 +41,35 @@ public struct TopToolbarView: View {
         .overlay(alignment: .bottom) {
             FolioHairline(.horizontal)
         }
+    }
+
+    // MARK: - Merge Drop Banner
+
+    private var mergeDropBanner: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "rectangle.stack.badge.plus")
+                .font(.system(size: 12, weight: .semibold))
+            Text("松开以合并为标签页")
+                .font(.system(size: 12.5, weight: .medium))
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 5)
+        .background {
+            Capsule()
+                .fill(.ultraThinMaterial)
+                .overlay {
+                    Capsule()
+                        .stroke(Color.accentColor.opacity(0.6), lineWidth: 1.5)
+                }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background {
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(Color.accentColor.opacity(0.5), lineWidth: 2)
+                .background(Color.accentColor.opacity(0.12))
+        }
+        .allowsHitTesting(false)
+        .transition(.opacity)
     }
 
     // MARK: - Left Section
@@ -276,5 +309,18 @@ private struct WindowDragOverlay: NSViewRepresentable {
 private final class WindowDragView: NSView {
     override var mouseDownCanMoveWindow: Bool {
         true
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        if event.clickCount == 2 {
+            window?.performZoom(nil)
+            return
+        }
+        guard let win = window else {
+            super.mouseDown(with: event)
+            return
+        }
+        win.performDrag(with: event)
+        WindowMergeCoordinator.shared.finishDrag(for: win)
     }
 }

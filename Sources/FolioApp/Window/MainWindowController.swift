@@ -4,7 +4,7 @@ import WebKit
 import UniformTypeIdentifiers
 import FolioCore
 
-public final class MainWindowController: NSWindowController {
+public final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     public unowned var htmlDocument: HTMLDocument
 
@@ -68,11 +68,47 @@ public final class MainWindowController: NSWindowController {
         window.title = document.displayName
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
-        window.tabbingMode = .preferred
+        window.tabbingIdentifier = "FolioDocumentWindow"
+        window.tab.title = document.displayName
 
         super.init(window: window)
 
+        window.delegate = self
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handlePreferencesDidChange),
+            name: .folioPreferencesDidChange,
+            object: nil
+        )
+        applyWindowOpenModePreference()
+
         setupEditor()
+    }
+
+    deinit {
+        NotificationCenter.default.removeObserver(self)
+    }
+
+    @objc private func handlePreferencesDidChange() {
+        DispatchQueue.main.async { [weak self] in
+            self?.applyWindowOpenModePreference()
+        }
+    }
+
+    public func applyWindowOpenModePreference() {
+        switch AppPreferences.shared.windowOpenMode {
+        case .tabbedSingleWindow:
+            window?.tabbingMode = .preferred
+        case .separateWindows:
+            window?.tabbingMode = .disallowed
+        case .hybrid:
+            window?.tabbingMode = .automatic
+        }
+    }
+
+    public func windowDidMove(_ notification: Notification) {
+        guard let win = window, (NSEvent.pressedMouseButtons & 1) != 0 else { return }
+        WindowMergeCoordinator.shared.updateDragHover(for: win)
     }
 
     required init?(coder: NSCoder) {
@@ -316,6 +352,7 @@ public final class MainWindowController: NSWindowController {
 
     public func syncDocumentStatus() {
         workspaceState.documentTitle = htmlDocument.displayName
+        window?.tab.title = htmlDocument.displayName
         workspaceState.isDocumentEdited = htmlDocument.isDocumentEdited
         switch workspaceState.layoutMode {
         case .source:
@@ -979,6 +1016,107 @@ public final class MainWindowController: NSWindowController {
                     }
                 }
             }
+        }
+    }
+}
+
+// MARK: - Window Merge Coordinator
+
+@MainActor
+public final class WindowMergeCoordinator {
+    public static let shared = WindowMergeCoordinator()
+
+    private weak var hoveredTargetWindow: NSWindow?
+    private weak var activeDraggedWindow: NSWindow?
+    private var mouseUpMonitor: Any?
+
+    public init() {}
+
+    private func removeMouseUpMonitor() {
+        if let monitor = mouseUpMonitor {
+            NSEvent.removeMonitor(monitor)
+            mouseUpMonitor = nil
+        }
+    }
+
+    private func clearAllMergeDropTargets() {
+        for win in NSApp.windows {
+            if let controller = win.windowController as? MainWindowController {
+                controller.workspaceState.isMergeDropTarget = false
+            }
+        }
+    }
+
+    public func updateDragHover(for draggedWindow: NSWindow) {
+        if AppPreferences.shared.windowOpenMode == .separateWindows {
+            clearAllMergeDropTargets()
+            hoveredTargetWindow = nil
+            activeDraggedWindow = nil
+            removeMouseUpMonitor()
+            return
+        }
+
+        activeDraggedWindow = draggedWindow
+        if mouseUpMonitor == nil {
+            mouseUpMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseUp) { [weak self] event in
+                if let dragged = self?.activeDraggedWindow {
+                    self?.finishDrag(for: dragged)
+                } else {
+                    self?.clearAllMergeDropTargets()
+                    self?.removeMouseUpMonitor()
+                }
+                return event
+            }
+        }
+
+        let mousePoint = NSEvent.mouseLocation
+        let candidate = NSApp.orderedWindows.first { win in
+            guard win !== draggedWindow,
+                  win.isVisible,
+                  win.windowController is MainWindowController,
+                  (draggedWindow.tabGroup == nil || win.tabGroup !== draggedWindow.tabGroup) else {
+                return false
+            }
+            return WindowTabCycleMath.isPointInMergeDropZone(
+                point: mousePoint,
+                targetWindowFrame: win.frame,
+                topBannerHeight: 68.0
+            )
+        }
+
+        clearAllMergeDropTargets()
+        if let target = candidate, let targetController = target.windowController as? MainWindowController {
+            targetController.workspaceState.isMergeDropTarget = true
+            hoveredTargetWindow = target
+        } else {
+            hoveredTargetWindow = nil
+        }
+    }
+
+    public func finishDrag(for draggedWindow: NSWindow) {
+        let targetWindow = hoveredTargetWindow
+        clearAllMergeDropTargets()
+        hoveredTargetWindow = nil
+        activeDraggedWindow = nil
+        removeMouseUpMonitor()
+
+        guard let targetWindow,
+              AppPreferences.shared.windowOpenMode != .separateWindows,
+              targetWindow !== draggedWindow,
+              targetWindow.isVisible else {
+            return
+        }
+
+        if draggedWindow.tabGroup !== targetWindow.tabGroup {
+            let rawTabs = draggedWindow.tabbedWindows
+            let windowsToMove = (rawTabs?.isEmpty == false) ? rawTabs! : [draggedWindow]
+            for w in windowsToMove {
+                targetWindow.addTabbedWindow(w, ordered: .above)
+            }
+            if targetWindow.tabGroup?.isTabBarVisible == false {
+                targetWindow.toggleTabBar(nil)
+            }
+            draggedWindow.makeKeyAndOrderFront(nil)
         }
     }
 }

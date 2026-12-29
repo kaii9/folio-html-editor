@@ -2,6 +2,7 @@ import SwiftUI
 import FolioCore
 
 public struct SettingsView: View {
+    @State private var windowOpenMode: AppPreferences.WindowOpenMode = AppPreferences.shared.windowOpenMode
     @State private var imageInsertMode: AppPreferences.ImageInsertMode = AppPreferences.shared.imageInsertMode
     @State private var defaultViewMode: AppPreferences.ViewMode = AppPreferences.shared.defaultViewMode
     @State private var sourceFontSize: Double = AppPreferences.shared.sourceFontSize
@@ -13,6 +14,16 @@ public struct SettingsView: View {
     public var body: some View {
         Form {
             Section("通用与视图") {
+                Picker("多文档窗口模式", selection: $windowOpenMode) {
+                    Text("混合模式（默认，同时支持标签页与独立窗口）").tag(AppPreferences.WindowOpenMode.hybrid)
+                    Text("单窗口多标签页（所有文件在同一窗口打开）").tag(AppPreferences.WindowOpenMode.tabbedSingleWindow)
+                    Text("每文件独立窗口（每个文件专属独立窗口）").tag(AppPreferences.WindowOpenMode.separateWindows)
+                }
+                .onChange(of: windowOpenMode) { _, newMode in
+                    AppPreferences.shared.windowOpenMode = newMode
+                    NotificationCenter.default.post(name: .folioPreferencesDidChange, object: nil)
+                }
+
                 Picker("默认视图模式", selection: $defaultViewMode) {
                     Text("Read 阅读模式（推荐，像浏览器一样阅读）").tag(AppPreferences.ViewMode.read)
                     Text("Edit 内容编辑（像 Word 一样编辑）").tag(AppPreferences.ViewMode.edit)
@@ -59,6 +70,6 @@ public struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: 340)
+        .frame(width: 460, height: 400)
     }
 }

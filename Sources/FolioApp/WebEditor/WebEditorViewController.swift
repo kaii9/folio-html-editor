@@ -1,5 +1,6 @@
 import AppKit
 import WebKit
+import UniformTypeIdentifiers
 import FolioCore
 
 public final class WebEditorViewController: NSViewController, WKScriptMessageHandler, WKNavigationDelegate {
@@ -58,6 +59,7 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
             "folio-block-handles",
             "folio-slash-menu",
             "folio-table-editor",
+            "folio-image-editor",
             "folio-keyboard-ime",
             "folio-find",
             "folio-reader",
@@ -232,7 +234,7 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
         case .activeHeadingChanged(let id):
             document.activeMainWindowController?.updateActiveHeading(id)
 
-        case .readHighlight(let action, let text, let before, let after, let color):
+        case .readHighlight(let action, let text, let before, let after, let color, let note, let index):
             let updatedBody: String?
             if action == "add" {
                 updatedBody = HTMLHighlightPatcher.applyHighlight(
@@ -240,14 +242,28 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
                     selectedText: text,
                     contextBefore: before,
                     contextAfter: after,
-                    color: color
+                    color: color,
+                    note: note
                 )
             } else if action == "remove" {
-                updatedBody = HTMLHighlightPatcher.removeHighlight(
+                if let idx = index {
+                    updatedBody = HTMLHighlightPatcher.removeHighlight(
+                        in: document.currentBodyHTML,
+                        at: idx
+                    )
+                } else {
+                    updatedBody = HTMLHighlightPatcher.removeHighlight(
+                        in: document.currentBodyHTML,
+                        selectedText: text,
+                        contextBefore: before,
+                        contextAfter: after
+                    )
+                }
+            } else if action == "updateNote", let idx = index {
+                updatedBody = HTMLHighlightPatcher.updateHighlightNote(
                     in: document.currentBodyHTML,
-                    selectedText: text,
-                    contextBefore: before,
-                    contextAfter: after
+                    at: idx,
+                    note: note
                 )
             } else {
                 updatedBody = nil
@@ -255,7 +271,14 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
 
             if let updated = updatedBody {
                 document.updateBodyContent(updated, origin: .visual, registerUndo: true)
+                document.activeMainWindowController?.refreshAnnotations()
             }
+
+        case .requestImageReplace:
+            handleImageReplaceRequest()
+
+        case .exportElementPNG(let x, let y, let width, let height):
+            exportElementPNG(rect: CGRect(x: x, y: y, width: width, height: height))
 
         case .inspectSource(let tag, let elementId, let classes, let href, let inlineStyle, let textSnippet, let outerHTMLSnippet):
             document.activeMainWindowController?.inspectElementInSource(
@@ -397,6 +420,29 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
 
     public func scrollToHeading(id: String) {
         webView.evaluateJavaScript("window.__folioAPI && window.__folioAPI.scrollToHeading(\"\(escapeForJavaScriptString(id))\")", completionHandler: nil)
+    }
+
+    public func scrollToAnnotation(index: Int) {
+        webView.evaluateJavaScript("window.__folioAPI && window.__folioAPI.scrollToAnnotation(\(index))", completionHandler: nil)
+    }
+
+    public func replaceActiveImage(src: String) {
+        guard let data = try? JSONEncoder().encode(src),
+              let jsonSrc = String(data: data, encoding: .utf8) else { return }
+        webView.evaluateJavaScript("window.__folioAPI && window.__folioAPI.replaceActiveImage(\(jsonSrc))", completionHandler: nil)
+    }
+
+    public func locateElementInPreview(hint: SourceElementHint) {
+        let dict: [String: Any] = [
+            "tag": hint.tag,
+            "elementID": hint.elementID ?? "",
+            "classes": hint.classes,
+            "href": hint.href ?? "",
+            "textSnippet": hint.textSnippet ?? ""
+        ]
+        guard let data = try? JSONSerialization.data(withJSONObject: dict),
+              let json = String(data: data, encoding: .utf8) else { return }
+        webView.evaluateJavaScript("window.__folioAPI && window.__folioAPI.locateElementInPreview(\(json))", completionHandler: nil)
     }
 
     public func navigateBack() {
@@ -549,6 +595,74 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
     }
 
     // MARK: - Image Paste Handling
+
+    private func handleImageReplaceRequest() {
+        guard let window = self.view.window else { return }
+        let openPanel = NSOpenPanel()
+        openPanel.allowedContentTypes = [.png, .jpeg, .gif, .svg, .webP]
+        openPanel.prompt = "替换图片"
+        openPanel.canChooseFiles = true
+        openPanel.canChooseDirectories = false
+        openPanel.allowsMultipleSelection = false
+
+        openPanel.beginSheetModal(for: window) { [weak self] response in
+            guard response == .OK, let url = openPanel.url, let self = self else { return }
+            guard let data = try? Data(contentsOf: url) else { return }
+
+            if AppPreferences.shared.imageInsertMode == .base64 || self.document.fileURL == nil {
+                let mime = ImageAssetHelper.mimeType(forPathExtension: url.pathExtension)
+                let dataURI = ImageAssetHelper.buildDataURI(mimeType: mime, data: data)
+                self.replaceActiveImage(src: dataURI)
+            } else {
+                guard let docURL = self.document.fileURL else { return }
+                let assetsDir = docURL.deletingLastPathComponent().appendingPathComponent("assets")
+                try? FileManager.default.createDirectory(at: assetsDir, withIntermediateDirectories: true)
+
+                let ext = url.pathExtension.isEmpty ? "png" : url.pathExtension.lowercased()
+                let timestamp = Int(Date().timeIntervalSince1970 * 1000)
+                let fileName = "\(timestamp).\(ext)"
+                let targetFile = assetsDir.appendingPathComponent(fileName)
+
+                try? data.write(to: targetFile)
+                self.replaceActiveImage(src: "assets/\(fileName)")
+            }
+        }
+    }
+
+    private func exportElementPNG(rect: CGRect) {
+        guard let window = self.view.window, self.webView != nil else { return }
+        let savePanel = NSSavePanel()
+        savePanel.allowedContentTypes = [.png]
+        let baseName = document.fileURL?.deletingPathExtension().lastPathComponent ?? "未命名"
+        savePanel.nameFieldStringValue = "\(baseName)-element.png"
+        savePanel.prompt = "导出透明 PNG"
+
+        savePanel.beginSheetModal(for: window) { [weak self] response in
+            guard response == .OK, let destinationURL = savePanel.url else { return }
+            guard let self = self, let webView = self.webView else { return }
+            WebSnapshotExporter.exportTransparentElementPNG(webView: webView, elementRect: rect, to: destinationURL, scale: 2.0) { result in
+                DispatchQueue.main.async {
+                    guard let window = self.view.window else { return }
+                    switch result {
+                    case .success:
+                        let alert = NSAlert()
+                        alert.messageText = "透明 PNG 已导出"
+                        alert.informativeText = destinationURL.lastPathComponent
+                        alert.addButton(withTitle: "在访达中显示")
+                        alert.addButton(withTitle: "好")
+                        alert.beginSheetModal(for: window) { modalResponse in
+                            if modalResponse == .alertFirstButtonReturn {
+                                NSWorkspace.shared.activateFileViewerSelecting([destinationURL])
+                            }
+                        }
+                    case .failure(let error):
+                        let alert = NSAlert(error: error)
+                        alert.beginSheetModal(for: window, completionHandler: nil)
+                    }
+                }
+            }
+        }
+    }
 
     private func handleImagePaste(mimeType: String, base64: String, name: String) {
         let mode = AppPreferences.shared.imageInsertMode

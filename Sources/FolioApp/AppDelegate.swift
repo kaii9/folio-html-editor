@@ -65,6 +65,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
 
         fileMenu.addItem(.separator())
         fileMenu.addItem(withTitle: "导出为 PDF...", action: #selector(exportPDFAction(_:)), keyEquivalent: "")
+        fileMenu.addItem(withTitle: "导出为高清长图 PNG...", action: #selector(exportFullPagePNGAction(_:)), keyEquivalent: "")
+        fileMenu.addItem(withTitle: "打包为单文件 HTML...", action: #selector(bundleSingleFileAction(_:)), keyEquivalent: "")
         fileMenu.addItem(withTitle: "打印...", action: #selector(printDocumentAction(_:)), keyEquivalent: "p")
 
         fileMenuItem.submenu = fileMenu
@@ -282,6 +284,14 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
         activeMainWindowController?.exportPDF()
     }
 
+    @objc public func exportFullPagePNGAction(_ sender: Any?) {
+        activeMainWindowController?.exportFullPagePNG()
+    }
+
+    @objc public func bundleSingleFileAction(_ sender: Any?) {
+        activeMainWindowController?.bundleSingleFileHTML()
+    }
+
     @objc public func printDocumentAction(_ sender: Any?) {
         activeMainWindowController?.printDocument()
     }
@@ -468,9 +478,12 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
         let alert = NSAlert()
         alert.messageText = "Folio 原生 HTML 总结编辑器"
         alert.informativeText = """
-        快捷键速查：
+        快捷键与交互速查：
         • ⌘1 / ⌘2 / ⌘3：源码模式 / 分屏模式 / 阅读模式
         • ⌘E：切换可视化编辑模式
+        • 双击正文（阅读模式）：直接进入编辑并定位光标
+        • 点击图片（编辑模式）：弹出图片编辑工具栏与透明 PNG 导出
+        • ⌘ + 点击：支持预览 ↔ 源码双向定位（且源码区右键支持「在预览中定位」）
         • ⌘F / ⌥⌘F：查找 / 查找和替换
         • ⌘G / ⇧⌘G：查找下一处 / 查找上一处
         • ⌘/：源码切换注释
@@ -479,7 +492,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
         • ⌘[ / ⌘]：阅读后退 / 前进
         • ⌘0 / ⌥⌘I：切换左侧栏 / 切换右侧检查器
         • ⌘= / ⌘- / ⌥⌘0：放大 / 缩小 / 实际大小
-        • ⌘ + 点击（分屏模式）：定位并高亮右侧元素对应的 HTML 源码（不触发页面跳转）
+        • 文件菜单支持「打包为单文件 HTML」与「导出为高清长图 PNG」
         """
         alert.runModal()
     }

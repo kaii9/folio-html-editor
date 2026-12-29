@@ -67,6 +67,7 @@
       if (internal.blockHandles) internal.blockHandles.init(shadowRoot);
       if (internal.slashMenu) internal.slashMenu.init(shadowRoot);
       if (internal.tableEditor) internal.tableEditor.init(shadowRoot);
+      if (internal.imageEditor) internal.imageEditor.init(shadowRoot);
       if (internal.keyboard) internal.keyboard.init();
     }
 
@@ -765,6 +766,41 @@
     });
   }
 
+  function flashTargetElement(target) {
+    if (!shadowRoot || !target) return;
+    const flash = document.createElement("div");
+    flash.className = "folio-heading-flash-box";
+    flash.style.opacity = "1";
+    shadowRoot.appendChild(flash);
+
+    const startTime = performance.now();
+    let animId = null;
+
+    function updateFlashPosition() {
+      const elapsed = performance.now() - startTime;
+      const rect = target.getBoundingClientRect();
+      flash.style.left = `${rect.left}px`;
+      flash.style.top = `${rect.top}px`;
+      flash.style.width = `${rect.width}px`;
+      flash.style.height = `${rect.height}px`;
+
+      if (elapsed < 600) {
+        animId = requestAnimationFrame(updateFlashPosition);
+      }
+    }
+
+    updateFlashPosition();
+
+    setTimeout(() => {
+      flash.style.opacity = "0";
+    }, 550);
+
+    setTimeout(() => {
+      if (animId) cancelAnimationFrame(animId);
+      flash.remove();
+    }, 950);
+  }
+
   // MARK: - Public __folioAPI
   window.__folioAPI = {
     restoreScrollY: function(y, toastPercent) {
@@ -941,40 +977,112 @@
       if (!target) return;
 
       target.scrollIntoView({ behavior: "smooth", block: "center" });
+      flashTargetElement(target);
+    },
 
-      // Section 4.5: Outline Jump Flash Pulse without mutating target DOM
-      if (shadowRoot) {
-        const flash = document.createElement("div");
-        flash.className = "folio-heading-flash-box";
-        flash.style.opacity = "1";
-        shadowRoot.appendChild(flash);
+    scrollToAnnotation: function(index) {
+      const marks = document.querySelectorAll("mark");
+      const idx = typeof index === "number" ? index : parseInt(index, 10);
+      if (isNaN(idx) || idx < 0 || idx >= marks.length) return;
+      const target = marks[idx];
+      if (!target) return;
 
-        const startTime = performance.now();
-        let animId = null;
+      pushNavHistory();
+      target.scrollIntoView({ behavior: "smooth", block: "center" });
+      flashTargetElement(target);
+    },
 
-        function updateFlashPosition() {
-          const elapsed = performance.now() - startTime;
-          const rect = target.getBoundingClientRect();
-          flash.style.left = `${rect.left}px`;
-          flash.style.top = `${rect.top}px`;
-          flash.style.width = `${rect.width}px`;
-          flash.style.height = `${rect.height}px`;
+    replaceActiveImage: function(src) {
+      if (internal.imageEditor && typeof internal.imageEditor.replaceActiveImage === "function") {
+        internal.imageEditor.replaceActiveImage(src);
+      }
+    },
 
-          if (elapsed < 600) {
-            animId = requestAnimationFrame(updateFlashPosition);
+    locateElementInPreview: function(hint) {
+      if (!hint || !document.body) return;
+
+      let target = null;
+
+      // 步骤 1（ID 精确命中）
+      if (hint.elementID && typeof hint.elementID === "string" && hint.elementID.trim().length > 0) {
+        const byId = document.getElementById(hint.elementID.trim());
+        if (byId && document.body.contains(byId)) {
+          target = byId;
+        }
+      }
+
+      // 步骤 2（标签 + 属性 + 文本打分消歧）
+      if (!target) {
+        let tag = (hint.tag || "*").toLowerCase();
+        let candidates = [];
+        try {
+          candidates = Array.from(document.body.querySelectorAll(tag));
+        } catch (e) {
+          try {
+            candidates = Array.from(document.body.querySelectorAll("*"));
+          } catch (e2) {
+            candidates = [];
           }
         }
 
-        updateFlashPosition();
+        const validCandidates = candidates.filter((el) => {
+          if (!el) return false;
+          if (el.id === "__folio_ui_root__") return false;
+          if (el.closest && el.closest("#__folio_ui_root__")) return false;
+          return true;
+        });
 
-        setTimeout(() => {
-          flash.style.opacity = "0";
-        }, 550);
+        if (validCandidates.length === 1 && !hint.href && (!hint.classes || hint.classes.length === 0) && !hint.textSnippet) {
+          target = validCandidates[0];
+        } else if (validCandidates.length > 0) {
+          let bestEl = null;
+          let bestScore = -1;
 
-        setTimeout(() => {
-          if (animId) cancelAnimationFrame(animId);
-          flash.remove();
-        }, 950);
+          const targetClasses = Array.isArray(hint.classes) ? hint.classes.filter((c) => typeof c === "string" && c.trim().length > 0) : [];
+          const targetSnippet = hint.textSnippet && typeof hint.textSnippet === "string" ? hint.textSnippet.trim() : null;
+
+          for (const el of validCandidates) {
+            let score = 0;
+
+            if (hint.href) {
+              const elHref = el.getAttribute("href") || "";
+              if (elHref === hint.href) {
+                score += 50;
+              }
+            }
+
+            for (const cls of targetClasses) {
+              if (el.classList && el.classList.contains(cls)) {
+                score += 15;
+              }
+            }
+
+            const elText = (el.innerText || el.textContent || "").replace(/\s+/g, " ").trim();
+            if (targetSnippet) {
+              if (elText === targetSnippet) {
+                score += 40;
+              } else if (elText.includes(targetSnippet)) {
+                score += 20;
+              }
+              score -= Math.min(10, Math.floor(elText.length / 80));
+            }
+
+            if (score > bestScore) {
+              bestScore = score;
+              bestEl = el;
+            }
+          }
+
+          if (bestScore > 0 || validCandidates.length === 1) {
+            target = bestEl || validCandidates[0];
+          }
+        }
+      }
+
+      if (target) {
+        pushNavHistory();
+        target.scrollIntoView({ behavior: "smooth", block: "center" });
+        flashTargetElement(target);
       }
     },
 

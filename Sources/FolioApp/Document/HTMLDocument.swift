@@ -46,6 +46,7 @@ public final class HTMLDocument: NSDocument {
         self.markContentModified()
         self.undoManager?.removeAllActions()
         self.updateChangeCount(.changeDone)
+        self.activeMainWindowController?.refreshAnnotations()
     }
 
     public override class var autosavesInPlace: Bool {
@@ -152,6 +153,7 @@ public final class HTMLDocument: NSDocument {
         undoManager?.removeAllActions()
         updateChangeCount(.changeCleared)
         fileWatcher?.syncBaselineFromDisk()
+        activeMainWindowController?.refreshAnnotations()
     }
 
     public enum ContentUpdateOrigin {
@@ -217,6 +219,8 @@ public final class HTMLDocument: NSDocument {
                 activeMainWindowController?.webEditorVC?.applyBodySnapshot(newDecomposed.bodyInnerHTML)
             }
         }
+
+        activeMainWindowController?.refreshAnnotations()
     }
 
     /// Updates the body HTML and records an undo action in the document undoManager.
@@ -245,5 +249,7 @@ public final class HTMLDocument: NSDocument {
             let fullHTML = HTMLRoundTripper.recompose(model: model, newBodyInnerHTML: newBody)
             activeMainWindowController?.sourceEditorVC?.setText(fullHTML)
         }
+
+        activeMainWindowController?.refreshAnnotations()
     }
 }

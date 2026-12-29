@@ -241,4 +241,153 @@ import Foundation
         let recomposed = HTMLRoundTripper.recompose(model: model, newBodyInnerHTML: model.bodyInnerHTML)
         #expect(recomposed == crlfHTML)
     }
+
+    @Test func testP0AndP1CorePipelineIntegration() throws {
+        // 1. HTMLHighlightPatcher: applyHighlight(with note) -> extractAnnotations -> updateHighlightNote -> removeHighlight(at:)
+        let initialBody = "<p>现代分布式系统需要强一致性存储。</p><p>第二段落说明。</p>"
+        let highlighted = HTMLHighlightPatcher.applyHighlight(
+            in: initialBody,
+            selectedText: "强一致性",
+            contextBefore: "系统需要",
+            contextAfter: "存储。",
+            color: "rgba(250, 204, 21, 0.35)",
+            note: "核心考点"
+        )
+        #expect(highlighted != nil)
+        guard let highlightedBody = highlighted else { return }
+        #expect(highlightedBody.contains("<mark style=\"background: rgba(250, 204, 21, 0.35); border-radius: 3px; padding: 0 2px;\" data-note=\"核心考点\">强一致性</mark>"))
+
+        let initialAnnotations = HTMLHighlightPatcher.extractAnnotations(from: highlightedBody)
+        #expect(initialAnnotations.count == 1)
+        #expect(initialAnnotations[0].text == "强一致性")
+        #expect(initialAnnotations[0].note == "核心考点")
+        #expect(initialAnnotations[0].index == 0)
+
+        let updatedNoteBody = HTMLHighlightPatcher.updateHighlightNote(
+            in: highlightedBody,
+            at: 0,
+            note: "更新后的笔记"
+        )
+        #expect(updatedNoteBody != nil)
+        guard let noteUpdated = updatedNoteBody else { return }
+        #expect(noteUpdated.contains("data-note=\"更新后的笔记\""))
+
+        let updatedAnnotations = HTMLHighlightPatcher.extractAnnotations(from: noteUpdated)
+        #expect(updatedAnnotations.count == 1)
+        #expect(updatedAnnotations[0].note == "更新后的笔记")
+
+        let removedBody = HTMLHighlightPatcher.removeHighlight(in: noteUpdated, at: 0)
+        #expect(removedBody == initialBody)
+
+        // 2. SourceLocator: extractElementHint -> findRange round trip
+        let sampleHTML = """
+        <!DOCTYPE html>
+        <html>
+        <head><title>定位测试</title></head>
+        <body>
+          <div id="container" class="layout-main">
+            <a href="https://example.com" class="btn primary">点击跳转</a>
+            <p id="target-p" class="desc highlight">源码反向定位精准测试内容</p>
+          </div>
+        </body>
+        </html>
+        """
+        let nsHTML = sampleHTML as NSString
+        let matchRange = nsHTML.range(of: "反向定位精准")
+        #expect(matchRange.location != NSNotFound)
+
+        let hint = SourceLocator.extractElementHint(in: sampleHTML, atUTF16Offset: matchRange.location)
+        #expect(hint != nil)
+        guard let validHint = hint else { return }
+        #expect(validHint.tag == "p")
+        #expect(validHint.elementID == "target-p")
+        #expect(validHint.classes.contains("desc"))
+        #expect(validHint.classes.contains("highlight"))
+        #expect(validHint.textSnippet?.contains("反向定位精准") == true)
+
+        let locatedRange = SourceLocator.findRange(
+            in: sampleHTML,
+            tag: validHint.tag,
+            elementID: validHint.elementID,
+            classes: validHint.classes,
+            href: validHint.href,
+            textSnippet: validHint.textSnippet
+        )
+        #expect(locatedRange != nil)
+        #expect(locatedRange == validHint.sourceRange)
+        if let r = locatedRange {
+            #expect(nsHTML.substring(with: r) == "<p id=\"target-p\" class=\"desc highlight\">源码反向定位精准测试内容</p>")
+        }
+
+        // 3. ImageAssetHelper & SingleFileBundler: Real temporary directory asset inlining
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("FolioE2ETest-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer {
+            try? FileManager.default.removeItem(at: tempDir)
+        }
+
+        let imgData = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+        let imgURL = tempDir.appendingPathComponent("sample.png")
+        try imgData.write(to: imgURL)
+
+        let dataURI = ImageAssetHelper.buildDataURI(
+            mimeType: ImageAssetHelper.mimeType(forPathExtension: "png"),
+            data: imgData
+        )
+        #expect(dataURI.hasPrefix("data:image/png;base64,"))
+
+        let cssText = "body { background: #fff; } .highlight { color: red; }"
+        let cssURL = tempDir.appendingPathComponent("style.css")
+        try cssText.write(to: cssURL, atomically: true, encoding: .utf8)
+
+        let jsText = "console.log('inlined script');"
+        let jsURL = tempDir.appendingPathComponent("app.js")
+        try jsText.write(to: jsURL, atomically: true, encoding: .utf8)
+
+        let htmlToBundle = """
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <link rel="stylesheet" href="style.css">
+          <script src="app.js"></script>
+        </head>
+        <body>
+          <img src="sample.png" alt="测试">
+          <img src="https://example.com/remote.png" alt="远程">
+        </body>
+        </html>
+        """
+
+        let bundleReport = SingleFileBundler.bundle(html: htmlToBundle, baseDirectoryURL: tempDir)
+        #expect(bundleReport.inlinedCSSCount == 1)
+        #expect(bundleReport.inlinedJSCount == 1)
+        #expect(bundleReport.inlinedImageCount == 1)
+        #expect(bundleReport.skippedRemoteCount == 1)
+        #expect(bundleReport.missingResources.isEmpty)
+        #expect(bundleReport.bundledHTML.contains("<style data-bundled-from=\"style.css\">"))
+        #expect(bundleReport.bundledHTML.contains("body { background: #fff; }"))
+        #expect(bundleReport.bundledHTML.contains("<script data-bundled-from=\"app.js\">"))
+        #expect(bundleReport.bundledHTML.contains("console.log('inlined script');"))
+        #expect(bundleReport.bundledHTML.contains("data:image/png;base64,"))
+        #expect(bundleReport.bundledHTML.contains("https://example.com/remote.png"))
+
+        // 4. ImageExportMath: clampedScale and computeVerticalTiles full coverage
+        #expect(ImageExportMath.clampedScale(0.5) == 1.0)
+        #expect(ImageExportMath.clampedScale(2.5) == 2.5)
+        #expect(ImageExportMath.clampedScale(5.0) == 3.0)
+        #expect(ImageExportMath.clampedScale(Double.nan) == 2.0)
+
+        let tiles = ImageExportMath.computeVerticalTiles(
+            contentWidth: 800,
+            contentHeight: 4500,
+            viewportHeight: 2000,
+            maxTileHeight: 2000
+        )
+        #expect(tiles.count == 3)
+        #expect(tiles[0] == SnapshotTileRect(x: 0, y: 0, width: 800, height: 2000))
+        #expect(tiles[1] == SnapshotTileRect(x: 0, y: 2000, width: 800, height: 2000))
+        #expect(tiles[2] == SnapshotTileRect(x: 0, y: 4000, width: 800, height: 500))
+        let totalTileHeight = tiles.reduce(0.0) { $0 + $1.height }
+        #expect(totalTileHeight == 4500)
+    }
 }

@@ -24,7 +24,9 @@ public enum BridgeMessage {
     case requestSmartPaste(plainText: String)
     case linkClicked(href: String, isExternal: Bool)
     case activeHeadingChanged(id: String)
-    case readHighlight(action: String, text: String, contextBefore: String, contextAfter: String, color: String)
+    case readHighlight(action: String, text: String, contextBefore: String, contextAfter: String, color: String, note: String?, index: Int?)
+    case requestImageReplace
+    case exportElementPNG(x: Double, y: Double, width: Double, height: Double)
     case inspectSource(tag: String, elementId: String?, classes: [String], href: String?, inlineStyle: [String: String], textSnippet: String?, outerHTMLSnippet: String?)
     case readingProgress(scrollY: Double, progress: Double)
     case requestEditAtPoint(scrollY: Double, clientX: Double, clientY: Double)
@@ -102,7 +104,19 @@ public enum BridgeMessage {
             let contextBefore = dict["contextBefore"] as? String ?? ""
             let contextAfter = dict["contextAfter"] as? String ?? ""
             let color = dict["color"] as? String ?? "rgba(250, 204, 21, 0.35)"
-            return .readHighlight(action: action, text: text, contextBefore: contextBefore, contextAfter: contextAfter, color: color)
+            let note = dict["note"] as? String
+            let index = (dict["index"] as? NSNumber)?.intValue ?? (dict["index"] as? Int)
+            return .readHighlight(action: action, text: text, contextBefore: contextBefore, contextAfter: contextAfter, color: color, note: note, index: index)
+
+        case "requestImageReplace":
+            return .requestImageReplace
+
+        case "exportElementPNG":
+            let x = (dict["x"] as? NSNumber)?.doubleValue ?? (dict["x"] as? Double ?? 0)
+            let y = (dict["y"] as? NSNumber)?.doubleValue ?? (dict["y"] as? Double ?? 0)
+            let width = (dict["width"] as? NSNumber)?.doubleValue ?? (dict["width"] as? Double ?? 0)
+            let height = (dict["height"] as? NSNumber)?.doubleValue ?? (dict["height"] as? Double ?? 0)
+            return .exportElementPNG(x: x, y: y, width: width, height: height)
 
         case "inspectSource":
             let tag = dict["tag"] as? String ?? "p"

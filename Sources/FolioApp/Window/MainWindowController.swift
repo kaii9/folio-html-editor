@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import WebKit
+import UniformTypeIdentifiers
 import FolioCore
 
 public final class MainWindowController: NSWindowController {
@@ -210,11 +211,22 @@ public final class MainWindowController: NSWindowController {
         sidebarViewModel.onSelectHeading = { [weak self] id in
             self?.webEditorVC?.scrollToHeading(id: id)
         }
+        sidebarViewModel.onSelectAnnotation = { [weak self] index in
+            self?.webEditorVC?.scrollToAnnotation(index: index)
+        }
+        sidebarViewModel.onDeleteAnnotation = { [weak self] index in
+            self?.deleteAnnotation(at: index)
+        }
         sidebarViewModel.onOpenFile = { url in
             NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, _ in }
         }
         sidebarViewModel.onOpenFolderPrompt = {
             NSApp.sendAction(#selector(AppDelegate.openFolderAction(_:)), to: nil, from: nil)
+        }
+
+        // Source Editor locate in preview callback
+        src.onLocateInPreview = { [weak self] hint in
+            self?.locateSourceHintInPreview(hint)
         }
 
         // Inspector ViewModel callbacks
@@ -248,6 +260,7 @@ public final class MainWindowController: NSWindowController {
         src.setText(initialFullHTML)
         lastSyncedSourceVersion = htmlDocument.contentVersion
         syncDocumentStatus()
+        refreshAnnotations()
     }
 
     public func syncDocumentStatus() {
@@ -428,6 +441,7 @@ public final class MainWindowController: NSWindowController {
         sourceEditorVC?.setText(fullHTML)
         lastSyncedSourceVersion = htmlDocument.contentVersion
         syncDocumentStatus()
+        refreshAnnotations()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
             self.isSyncingVisualToSource = false
         }
@@ -461,6 +475,7 @@ public final class MainWindowController: NSWindowController {
         refreshInspectorStyles()
         webEditorVC?.loadDocument()
         syncDocumentStatus()
+        refreshAnnotations()
     }
 
     public func updateInspectorElement(tag: String, id: String, classes: [String], styles: [String: String], textSnippet: String? = nil) {
@@ -805,5 +820,114 @@ public final class MainWindowController: NSWindowController {
 
     @objc public func navigateForwardAction(_ sender: Any? = nil) {
         webEditorVC?.navigateForward()
+    }
+
+    // MARK: - Annotations & Reverse Locate
+
+    public func refreshAnnotations() {
+        sidebarViewModel.annotations = HTMLHighlightPatcher.extractAnnotations(from: htmlDocument.currentBodyHTML)
+    }
+
+    public func deleteAnnotation(at index: Int) {
+        if let updated = HTMLHighlightPatcher.removeHighlight(in: htmlDocument.currentBodyHTML, at: index) {
+            htmlDocument.updateBodyContent(updated, origin: .external, registerUndo: true)
+            refreshAnnotations()
+        }
+    }
+
+    public func locateSourceHintInPreview(_ hint: SourceElementHint) {
+        if workspaceState.layoutMode == .source {
+            switchToLayoutMode(.split)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.32) { [weak self] in
+                self?.webEditorVC?.locateElementInPreview(hint: hint)
+            }
+        } else {
+            webEditorVC?.locateElementInPreview(hint: hint)
+        }
+    }
+
+    // MARK: - Export Single File HTML & Full Page PNG
+
+    public func bundleSingleFileHTML() {
+        guard let window = self.window else { return }
+        let cleanBody = requestCleanBodySynchronously()
+        let fullHTML = HTMLRoundTripper.recompose(model: htmlDocument.model, newBodyInnerHTML: cleanBody)
+        let report = SingleFileBundler.bundle(html: fullHTML, baseDirectoryURL: htmlDocument.fileURL?.deletingLastPathComponent())
+
+        let savePanel = NSSavePanel()
+        savePanel.allowedContentTypes = [.html]
+        let baseName = htmlDocument.fileURL?.deletingPathExtension().lastPathComponent ?? "未命名总结"
+        savePanel.nameFieldStringValue = "\(baseName)-standalone.html"
+        savePanel.prompt = "导出单文件 HTML"
+
+        savePanel.beginSheetModal(for: window) { response in
+            guard response == .OK, let destinationURL = savePanel.url else { return }
+            do {
+                try report.bundledHTML.write(to: destinationURL, atomically: true, encoding: .utf8)
+                var info = "已内联图片: \(report.inlinedImageCount) 处，CSS: \(report.inlinedCSSCount) 处，JS: \(report.inlinedJSCount) 处；跳过远程资源: \(report.skippedRemoteCount) 处。"
+                if !report.missingResources.isEmpty {
+                    let missingPreview = report.missingResources.prefix(5).joined(separator: "\n")
+                    info += "\n\n未找到以下本地资源：\n\(missingPreview)"
+                }
+                let alert = NSAlert()
+                alert.messageText = "单文件 HTML 打包完成"
+                alert.informativeText = info
+                alert.addButton(withTitle: "在访达中显示")
+                alert.addButton(withTitle: "好")
+                DispatchQueue.main.async {
+                    alert.beginSheetModal(for: window) { modalResponse in
+                        if modalResponse == .alertFirstButtonReturn {
+                            NSWorkspace.shared.activateFileViewerSelecting([destinationURL])
+                        }
+                    }
+                }
+            } catch {
+                let alert = NSAlert(error: error)
+                alert.beginSheetModal(for: window, completionHandler: nil)
+            }
+        }
+    }
+
+    public func exportFullPagePNG() {
+        guard let window = self.window else { return }
+        if workspaceState.layoutMode == .source {
+            let alert = NSAlert()
+            alert.alertStyle = .informational
+            alert.messageText = "请先切换到「阅读」或「分屏」模式后再导出高清长图。"
+            alert.addButton(withTitle: "好")
+            alert.beginSheetModal(for: window, completionHandler: nil)
+            return
+        }
+        guard let webView = webEditorVC?.webView else { return }
+
+        let savePanel = NSSavePanel()
+        savePanel.allowedContentTypes = [.png]
+        let baseName = htmlDocument.fileURL?.deletingPathExtension().lastPathComponent ?? "未命名总结"
+        savePanel.nameFieldStringValue = "\(baseName).png"
+        savePanel.prompt = "导出高清长图 PNG"
+
+        savePanel.beginSheetModal(for: window) { response in
+            guard response == .OK, let destinationURL = savePanel.url else { return }
+            WebSnapshotExporter.exportFullPagePNG(webView: webView, to: destinationURL, scale: 2.0) { result in
+                DispatchQueue.main.async {
+                    switch result {
+                    case .success:
+                        let alert = NSAlert()
+                        alert.messageText = "高清长图已导出"
+                        alert.informativeText = destinationURL.lastPathComponent
+                        alert.addButton(withTitle: "在访达中显示")
+                        alert.addButton(withTitle: "好")
+                        alert.beginSheetModal(for: window) { modalResponse in
+                            if modalResponse == .alertFirstButtonReturn {
+                                NSWorkspace.shared.activateFileViewerSelecting([destinationURL])
+                            }
+                        }
+                    case .failure(let error):
+                        let alert = NSAlert(error: error)
+                        alert.beginSheetModal(for: window, completionHandler: nil)
+                    }
+                }
+            }
+        }
     }
 }

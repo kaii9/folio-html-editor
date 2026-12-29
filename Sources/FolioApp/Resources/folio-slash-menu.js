@@ -98,6 +98,17 @@
   function handleKeyDown(e) {
     if (!window.__folioInternal.utils.isEditMode()) return;
 
+    if (e && e.target) {
+      let el = e.target.nodeType === Node.TEXT_NODE ? e.target.parentElement : e.target;
+      if (el && el.nodeType === Node.ELEMENT_NODE) {
+        const tag = el.tagName ? el.tagName.toUpperCase() : "";
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+        if (el.closest && el.closest("input, textarea, select")) return;
+        if (!el.isContentEditable) return;
+        if (el.closest && el.closest("[data-folio-chrome-id]")) return;
+      }
+    }
+
     // If slash menu is open, handle arrows / Enter / Esc
     if (slashMenuEl && slashMenuEl.style.display !== "none") {
       if (e.key === "ArrowDown") {

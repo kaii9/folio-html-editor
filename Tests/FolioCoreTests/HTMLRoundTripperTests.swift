@@ -230,4 +230,61 @@ import Foundation
         #expect(blocks.count == 1)
         #expect(blocks[0].css.contains("color: #333;"))
     }
+
+    @Test func testBuildInteractiveEditableHTMLPreservesScriptsAndInjectsChromeCapture() {
+        let originalHTML = """
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta charset="utf-8">
+          <title>交互式文档</title>
+          <script>console.log("head script");</script>
+        </head>
+        <body>
+          <header><button>收起目录</button></header>
+          <aside><nav><a href="#s1">1</a></nav></aside>
+          <main><p>正文</p></main>
+          <script>initTOC();</script>
+        </body>
+        </html>
+        """
+
+        let model = HTMLRoundTripper.decompose(originalHTML)
+        let interactiveHTML = HTMLRoundTripper.buildInteractiveEditableHTML(from: model)
+
+        #expect(interactiveHTML.contains("<meta name=\"folio-mode\" content=\"edit\">"))
+        #expect(!interactiveHTML.contains("text/folio-frozen"))
+        #expect(!interactiveHTML.contains("data-folio-script-id"))
+        #expect(interactiveHTML.contains("<script>initTOC();</script>"))
+        #expect(interactiveHTML.contains("data-folio-internal=\"true\""))
+
+        guard let captureRange = interactiveHTML.range(of: "data-folio-internal=\"true\""),
+              let tocRange = interactiveHTML.range(of: "<script>initTOC();</script>") else {
+            Issue.record("Missing capture script or original TOC script in interactive HTML")
+            return
+        }
+
+        #expect(captureRange.lowerBound < tocRange.lowerBound)
+    }
+
+    @Test func testCleanEditorArtifactsStripsInternalCaptureScriptAndChromeID() {
+        let dirtyHTML = """
+        <header data-folio-chrome-id="c0" data-folio-noneditable="true" contenteditable="false"><button>收起目录</button></header>
+        <main contenteditable="true" data-folio-ce="true">
+          <p>正常正文</p>
+        </main>
+        <script data-folio-internal="true">(function(){var map = new Map();})();</script>
+        <script>initTOC();</script>
+        """
+
+        let cleaned = HTMLRoundTripper.cleanEditorArtifacts(from: dirtyHTML)
+
+        #expect(!cleaned.contains("data-folio-internal=\"true\""))
+        #expect(!cleaned.contains("data-folio-chrome-id"))
+        #expect(!cleaned.contains("data-folio-noneditable"))
+        #expect(!cleaned.contains("data-folio-ce"))
+        #expect(!cleaned.contains("contenteditable"))
+        #expect(cleaned.contains("<p>正常正文</p>"))
+        #expect(cleaned.contains("<script>initTOC();</script>"))
+    }
 }

@@ -50,9 +50,8 @@ public final class FolioURLSchemeHandler: NSObject, WKURLSchemeHandler {
         if isPreview {
             htmlString = HTMLRoundTripper.recompose(model: renderModel, newBodyInnerHTML: doc.currentBodyHTML)
         } else {
-            let (editableHTML, scriptMap) = HTMLRoundTripper.buildEditableHTML(from: renderModel)
-            doc.model.scriptPlaceholders = scriptMap
-            htmlString = editableHTML
+            doc.model.scriptPlaceholders = [:]
+            htmlString = HTMLRoundTripper.buildInteractiveEditableHTML(from: renderModel)
         }
 
         guard let data = htmlString.data(using: .utf8) else {

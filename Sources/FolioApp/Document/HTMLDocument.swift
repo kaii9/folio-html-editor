@@ -16,6 +16,8 @@ public final class HTMLDocument: NSDocument {
     public override var fileURL: URL? {
         didSet {
             if let url = fileURL {
+                RecentDocumentsStore.shared.record(url: url)
+                NSDocumentController.shared.noteNewRecentDocumentURL(url)
                 fileWatcher = FileWatcher(fileURL: url)
                 fileWatcher?.onFileDidChangeExternally = { [weak self] in
                     self?.activeMainWindowController?.showExternalChangeBanner()
@@ -25,10 +27,53 @@ public final class HTMLDocument: NSDocument {
             }
             DispatchQueue.main.async { [weak self] in
                 guard let self = self else { return }
-                self.activeMainWindowController?.window?.title = self.displayName
+                let window = self.activeMainWindowController?.window
+                window?.title = self.displayName
+                window?.tab.title = self.displayName
                 self.activeMainWindowController?.syncDocumentStatus()
             }
         }
+    }
+
+    public func renameFile(to proposedName: String) throws -> URL {
+        guard let oldURL = fileURL else {
+            throw NSError(domain: "FolioErrorDomain", code: 1003, userInfo: [
+                NSLocalizedDescriptionKey: "尚未保存的文档无法直接重命名"
+            ])
+        }
+
+        let resolution = FileRenameHelper.resolveTargetURL(currentURL: oldURL, proposedInput: proposedName)
+        let newURL: URL
+        switch resolution {
+        case .failure(.sameName):
+            return oldURL
+        case .failure(let error):
+            throw error
+        case .success(let targetURL):
+            newURL = targetURL
+        }
+
+        fileWatcher?.stopWatching()
+
+        do {
+            try FileManager.default.moveItem(at: oldURL, to: newURL)
+        } catch {
+            fileWatcher = FileWatcher(fileURL: oldURL)
+            fileWatcher?.onFileDidChangeExternally = { [weak self] in
+                self?.activeMainWindowController?.showExternalChangeBanner()
+            }
+            throw error
+        }
+
+        self.fileURL = newURL
+
+        if let progress = ReadingProgressStore.shared.load(filePath: oldURL.path) {
+            ReadingProgressStore.shared.save(filePath: newURL.path, scrollY: progress.scrollY, progress: progress.progress, timestamp: progress.updatedAt)
+            ReadingProgressStore.shared.remove(filePath: oldURL.path)
+        }
+
+        RecentDocumentsStore.shared.replace(oldURL: oldURL, with: newURL)
+        return newURL
     }
 
     public override init() {

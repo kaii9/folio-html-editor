@@ -67,6 +67,7 @@ public final class WorkspaceState: ObservableObject {
     public var onNavigateBack: (() -> Void)?
     public var onNavigateForward: (() -> Void)?
     public var onSelectBreadcrumbIndex: ((Int) -> Void)?
+    public var onRenameDocument: ((String) -> String?)?
 
     public init() {}
 }

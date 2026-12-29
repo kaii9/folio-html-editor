@@ -27,6 +27,15 @@ public final class FolioDocumentController: NSDocumentController {
         return (try? super.typeForContents(of: url)) ?? "public.html"
     }
 
+    public override func openDocument(withContentsOf url: URL, display displayDocument: Bool, completionHandler: @escaping (NSDocument?, Bool, (any Error)?) -> Void) {
+        super.openDocument(withContentsOf: url, display: displayDocument) { document, documentWasAlreadyOpen, error in
+            if document != nil && error == nil {
+                RecentDocumentsStore.shared.record(url: url)
+            }
+            completionHandler(document, documentWasAlreadyOpen, error)
+        }
+    }
+
     /// Creates a new document populated with a template.
     public func openNewDocument(with template: SummaryTemplate) {
         let doc = HTMLDocument()

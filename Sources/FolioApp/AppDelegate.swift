@@ -2,10 +2,11 @@ import AppKit
 import SwiftUI
 import FolioCore
 
-public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
+public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSMenuDelegate {
 
     private var settingsWindow: NSWindow?
     private var templatePickerWindow: NSWindow?
+    private var openRecentMenu: NSMenu?
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
         setupMainMenu()
@@ -54,6 +55,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
         // Open Recent Submenu
         let openRecentItem = NSMenuItem(title: "打开最近", action: nil, keyEquivalent: "")
         let openRecentMenu = NSMenu(title: "打开最近")
+        openRecentMenu.delegate = self
+        self.openRecentMenu = openRecentMenu
         openRecentItem.submenu = openRecentMenu
         fileMenu.addItem(openRecentItem)
 
@@ -277,7 +280,75 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
         if menuItem.action == #selector(redoAction(_:)) {
             return activeMainWindowController?.canPerformRedo() ?? false
         }
+        if menuItem.action == #selector(clearRecentDocumentsAction(_:)) {
+            return !RecentDocumentsStore.shared.recentURLs(existingOnly: true).isEmpty
+        }
         return true
+    }
+
+    // MARK: - Open Recent Menu & Actions
+
+    public func menuNeedsUpdate(_ menu: NSMenu) {
+        guard menu === openRecentMenu else { return }
+        menu.removeAllItems()
+
+        let urls = RecentDocumentsStore.shared.recentURLs(existingOnly: true)
+        if urls.isEmpty {
+            let emptyItem = NSMenuItem(title: "无最近打开的文档", action: nil, keyEquivalent: "")
+            emptyItem.isEnabled = false
+            menu.addItem(emptyItem)
+        } else {
+            var nameCounts: [String: Int] = [:]
+            for url in urls {
+                nameCounts[url.lastPathComponent, default: 0] += 1
+            }
+
+            for url in urls {
+                let fileName = url.lastPathComponent
+                let title: String
+                if (nameCounts[fileName] ?? 0) > 1 {
+                    let parentDir = url.deletingLastPathComponent().lastPathComponent
+                    title = "\(fileName) — \(parentDir)"
+                } else {
+                    title = fileName
+                }
+
+                let item = NSMenuItem(
+                    title: title,
+                    action: #selector(openRecentDocumentAction(_:)),
+                    keyEquivalent: ""
+                )
+                item.representedObject = url
+                item.target = self
+                item.toolTip = url.path
+                menu.addItem(item)
+            }
+        }
+
+        menu.addItem(.separator())
+        let clearItem = NSMenuItem(
+            title: "清除菜单",
+            action: #selector(clearRecentDocumentsAction(_:)),
+            keyEquivalent: ""
+        )
+        clearItem.target = self
+        clearItem.isEnabled = !urls.isEmpty
+        menu.addItem(clearItem)
+    }
+
+    @objc public func openRecentDocumentAction(_ sender: NSMenuItem) {
+        guard let url = sender.representedObject as? URL else { return }
+        NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { document, documentWasAlreadyOpen, error in
+            if let error = error {
+                let alert = NSAlert(error: error)
+                alert.runModal()
+            }
+        }
+    }
+
+    @objc public func clearRecentDocumentsAction(_ sender: Any?) {
+        RecentDocumentsStore.shared.clear()
+        NSDocumentController.shared.clearRecentDocuments(sender)
     }
 
     @objc public func exportPDFAction(_ sender: Any?) {

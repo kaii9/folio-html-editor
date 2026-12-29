@@ -8,6 +8,12 @@ public struct TopToolbarView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
 
+    @State private var isRenamePopoverPresented: Bool = false
+    @State private var renameDraft: String = ""
+    @State private var renameError: String? = nil
+    @State private var isTitleHovered: Bool = false
+    @FocusState private var isNameFieldFocused: Bool
+
     public init(state: WorkspaceState) {
         self.state = state
     }
@@ -58,6 +64,10 @@ public struct TopToolbarView: View {
                     .font(.system(size: 13, weight: .medium))
                     .lineLimit(1)
                     .truncationMode(.middle)
+                    .contentShape(Rectangle())
+                    .onTapGesture(count: 2) {
+                        openRenamePopover()
+                    }
 
                 if state.isDocumentEdited {
                     Circle()
@@ -66,11 +76,80 @@ public struct TopToolbarView: View {
                         .help("有未保存的修改")
                         .accessibilityLabel("有未保存的修改")
                 }
+
+                Button {
+                    openRenamePopover()
+                } label: {
+                    Image(systemName: "pencil")
+                        .font(.system(size: 11.5, weight: .medium))
+                        .opacity(isTitleHovered ? 0.95 : 0.48)
+                }
+                .buttonStyle(.plain)
+                .help("重命名文件")
+                .accessibilityLabel("重命名文件")
+            }
+            .onHover { hovering in
+                isTitleHovered = hovering
+            }
+            .popover(isPresented: $isRenamePopoverPresented, arrowEdge: .bottom) {
+                renamePopoverContent
             }
         }
         .padding(.leading, FolioMetrics.trafficLightLeadingInset)
         .frame(maxWidth: maxWidth, alignment: .leading)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func openRenamePopover() {
+        renameDraft = FileRenameHelper.stem(for: state.documentTitle)
+        renameError = nil
+        isRenamePopoverPresented = true
+    }
+
+    private func performRename() {
+        if let err = state.onRenameDocument?(renameDraft) {
+            renameError = err
+        } else {
+            renameError = nil
+            isRenamePopoverPresented = false
+        }
+    }
+
+    private var renamePopoverContent: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("重命名文件")
+                .font(.system(size: 12.5, weight: .semibold))
+
+            TextField("输入新文件名", text: $renameDraft)
+                .textFieldStyle(.roundedBorder)
+                .focused($isNameFieldFocused)
+                .onSubmit {
+                    performRename()
+                }
+
+            if let error = renameError, !error.isEmpty {
+                Text(error)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.red)
+            }
+
+            HStack {
+                Spacer()
+                Button("取消") {
+                    renameError = nil
+                    isRenamePopoverPresented = false
+                }
+                Button("重命名") {
+                    performRename()
+                }
+                .buttonStyle(.borderedProminent)
+            }
+        }
+        .padding(14)
+        .frame(width: 280)
+        .task {
+            isNameFieldFocused = true
+        }
     }
 
     // MARK: - Center Section (Mode Switcher)

@@ -189,6 +189,57 @@ public final class MainWindowController: NSWindowController {
         workspaceState.onIgnoreExternal = {
             // Ignore external change
         }
+        workspaceState.onRenameDocument = { [weak self] newName in
+            guard let self = self else { return nil }
+            if self.htmlDocument.fileURL != nil {
+                do {
+                    _ = try self.htmlDocument.renameFile(to: newName)
+                    if let folderURL = self.sidebarViewModel.folderURL {
+                        self.loadFolder(folderURL)
+                    }
+                    self.syncDocumentStatus()
+                    return nil
+                } catch {
+                    return error.localizedDescription
+                }
+            } else {
+                let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+                if trimmed.isEmpty {
+                    return FileRenameError.emptyName.localizedDescription
+                }
+                if trimmed.contains(where: { $0 == "/" || $0 == "\\" || $0 == ":" || $0 == "\0" || $0.isNewline }) || trimmed == "." || trimmed == ".." {
+                    return FileRenameError.invalidCharacters.localizedDescription
+                }
+                let stem = FileRenameHelper.stem(for: trimmed)
+                let defaultFilename = "\(stem).html"
+
+                let savePanel = NSSavePanel()
+                savePanel.nameFieldStringValue = defaultFilename
+                savePanel.allowedContentTypes = [.html]
+                savePanel.prompt = "存储"
+
+                let handleResponse: (NSApplication.ModalResponse) -> Void = { [weak self] response in
+                    guard response == .OK, let targetURL = savePanel.url else { return }
+                    self?.htmlDocument.save(to: targetURL, ofType: "public.html", for: .saveAsOperation) { [weak self] error in
+                        if error == nil {
+                            DispatchQueue.main.async {
+                                if let folderURL = self?.sidebarViewModel.folderURL {
+                                    self?.loadFolder(folderURL)
+                                }
+                                self?.syncDocumentStatus()
+                            }
+                        }
+                    }
+                }
+
+                if let window = self.window {
+                    savePanel.beginSheetModal(for: window, completionHandler: handleResponse)
+                } else {
+                    savePanel.begin(completionHandler: handleResponse)
+                }
+                return nil
+            }
+        }
 
         // Source change handler
         src.onTextDidChange = { [weak self] newSource in

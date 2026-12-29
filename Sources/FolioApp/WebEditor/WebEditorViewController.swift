@@ -3,7 +3,7 @@ import WebKit
 import UniformTypeIdentifiers
 import FolioCore
 
-public final class WebEditorViewController: NSViewController, WKScriptMessageHandler, WKNavigationDelegate {
+public final class WebEditorViewController: NSViewController, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
 
     public unowned var document: HTMLDocument
     public private(set) var webView: WKWebView!
@@ -80,10 +80,12 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
 
         userContent.add(self, name: "folioBridge")
         config.userContentController = userContent
+        config.mediaTypesRequiringUserActionForPlayback = .all
 
         // 3. Create WKWebView
         webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = self
+        webView.uiDelegate = self
         webView.translatesAutoresizingMaskIntoConstraints = false
 
         self.view = webView
@@ -339,21 +341,41 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
     // MARK: - WKNavigationDelegate
 
     public func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-        if let url = navigationAction.request.url {
-            if navigationAction.navigationType == .linkActivated {
+        let decision = WebNavigationPolicy.decide(
+            url: navigationAction.request.url,
+            isMainFrame: navigationAction.targetFrame?.isMainFrame,
+            isLinkActivated: navigationAction.navigationType == .linkActivated
+        )
+        switch decision {
+        case .allowInWebView:
+            decisionHandler(.allow)
+        case .openExternally:
+            if let url = navigationAction.request.url {
                 openResolvedLink(href: url.absoluteString)
-                decisionHandler(.cancel)
-                return
-            } else if url.scheme == "folio-doc" {
-                decisionHandler(.allow)
-                return
-            } else if url.scheme == "http" || url.scheme == "https" {
-                NSWorkspace.shared.open(url)
-                decisionHandler(.cancel)
-                return
             }
+            decisionHandler(.cancel)
+        case .cancelSilently:
+            decisionHandler(.cancel)
         }
-        decisionHandler(.allow)
+    }
+
+    // MARK: - WKUIDelegate
+
+    public func webView(
+        _ webView: WKWebView,
+        createWebViewWith configuration: WKWebViewConfiguration,
+        for navigationAction: WKNavigationAction,
+        windowFeatures: WKWindowFeatures
+    ) -> WKWebView? {
+        let decision = WebNavigationPolicy.decide(
+            url: navigationAction.request.url,
+            isMainFrame: nil,
+            isLinkActivated: navigationAction.navigationType == .linkActivated
+        )
+        if decision == .openExternally, let url = navigationAction.request.url {
+            openResolvedLink(href: url.absoluteString)
+        }
+        return nil
     }
 
     // MARK: - Swift to JS API Invocations

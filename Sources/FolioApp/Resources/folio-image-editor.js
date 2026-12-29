@@ -139,6 +139,8 @@
     toolbarEl.className = "folio-image-toolbar folio-animated-pop";
     toolbarEl.style.display = "none";
     toolbarEl.innerHTML = `
+      <button class="folio-btn folio-image-btn" data-img-action="preview" title="应用内放大预览">放大</button>
+      <div class="folio-divider"></div>
       <button class="folio-btn folio-image-btn" data-img-action="replace" title="替换图片">${imgIcon}替换</button>
       <div class="folio-divider"></div>
       <button class="folio-btn folio-image-btn" data-img-action="w50" title="宽度 50%">50%</button>
@@ -212,6 +214,13 @@
     const utils = window.__folioInternal.utils;
 
     switch (action) {
+      case "preview":
+        if (window.__folioInternal.lightbox && typeof window.__folioInternal.lightbox.open === "function") {
+          window.__folioInternal.lightbox.open(activeImg);
+          hide();
+        }
+        break;
+
       case "replace":
         if (utils && utils.postToSwift) {
           utils.postToSwift({ type: "requestImageReplace" });
@@ -262,8 +271,16 @@
 
       case "delete":
         if (activeImg) {
+          const parent = activeImg.parentElement;
           activeImg.remove();
           activeImg = null;
+          if (parent && parent.tagName === "A") {
+            const hasText = parent.textContent && parent.textContent.trim().length > 0;
+            const hasOtherChildren = parent.children.length > 0;
+            if (!hasText && !hasOtherChildren) {
+              parent.remove();
+            }
+          }
           hide();
           reportContentChanged();
         }
@@ -455,9 +472,34 @@
     }
   }
 
+  function isImageLink(url) {
+    if (!url || typeof url !== "string") return false;
+    const trimmed = url.trim().toLowerCase();
+    if (trimmed.startsWith("data:image/")) return true;
+    const clean = trimmed.split("?")[0].split("#")[0];
+    const last = clean.split("/").pop() || "";
+    const dotIdx = last.lastIndexOf(".");
+    if (dotIdx === -1) return false;
+    const ext = last.substring(dotIdx + 1);
+    const valid = ["png", "jpg", "jpeg", "gif", "webp", "svg", "avif", "bmp"];
+    return valid.includes(ext);
+  }
+
   function replaceActiveImage(newSrc) {
     if (activeImg && newSrc && typeof newSrc === "string" && newSrc.trim().length > 0) {
-      activeImg.setAttribute("src", newSrc.trim());
+      const trimmedNewSrc = newSrc.trim();
+      const oldSrc = activeImg.getAttribute("src") || activeImg.src || "";
+      const parent = activeImg.parentElement;
+
+      activeImg.setAttribute("src", trimmedNewSrc);
+
+      if (parent && parent.tagName === "A") {
+        const href = parent.getAttribute("href") || "";
+        if (href === oldSrc || isImageLink(href)) {
+          parent.setAttribute("href", trimmedNewSrc);
+        }
+      }
+
       hide();
       reportContentChanged(true);
     }

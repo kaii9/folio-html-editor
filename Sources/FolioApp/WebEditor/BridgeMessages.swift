@@ -30,6 +30,8 @@ public enum BridgeMessage {
     case inspectSource(tag: String, elementId: String?, classes: [String], href: String?, inlineStyle: [String: String], textSnippet: String?, outerHTMLSnippet: String?)
     case readingProgress(scrollY: Double, progress: Double)
     case requestEditAtPoint(scrollY: Double, clientX: Double, clientY: Double)
+    case downloadImage(src: String, suggestedName: String)
+    case openImageExternal(src: String)
     case unknown(type: String)
 
     public static func parse(from jsonObject: Any) -> BridgeMessage? {
@@ -138,6 +140,15 @@ public enum BridgeMessage {
             let clientX = (dict["clientX"] as? NSNumber)?.doubleValue ?? (dict["clientX"] as? Double ?? 0)
             let clientY = (dict["clientY"] as? NSNumber)?.doubleValue ?? (dict["clientY"] as? Double ?? 0)
             return .requestEditAtPoint(scrollY: scrollY, clientX: clientX, clientY: clientY)
+
+        case "downloadImage":
+            let src = dict["src"] as? String ?? ""
+            let suggestedName = dict["suggestedName"] as? String ?? ""
+            return .downloadImage(src: src, suggestedName: suggestedName)
+
+        case "openImageExternal":
+            let src = dict["src"] as? String ?? ""
+            return .openImageExternal(src: src)
 
         default:
             return .unknown(type: type)

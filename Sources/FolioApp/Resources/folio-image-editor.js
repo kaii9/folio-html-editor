@@ -28,35 +28,44 @@
         position: fixed;
         display: flex;
         align-items: center;
-        gap: 2px;
-        height: 34px;
-        padding: 3px 6px;
-        background: var(--folio-surface, rgba(255, 255, 255, 0.78));
+        gap: 4px;
+        height: 40px;
+        padding: 5px 10px;
+        background: var(--folio-surface, rgba(255, 255, 255, 0.84));
         -webkit-backdrop-filter: var(--folio-blur, blur(24px) saturate(190%));
         backdrop-filter: var(--folio-blur, blur(24px) saturate(190%));
         border: 1px solid var(--folio-border, rgba(0, 0, 0, 0.08));
         box-shadow: var(--folio-shadow-bar, 0 8px 24px rgba(0, 0, 0, 0.08)), inset 0 0.5px 0 var(--folio-highlight-edge, rgba(255, 255, 255, 0.85));
-        border-radius: var(--folio-radius-md, 9px);
+        border-radius: 11px;
         z-index: 10000;
         pointer-events: auto;
         user-select: none;
+        white-space: nowrap;
+      }
+
+      .folio-image-toolbar .folio-divider {
+        margin: 0 4px;
+        height: 18px;
+        flex-shrink: 0;
       }
 
       .folio-image-btn {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 3px;
-        min-width: 28px;
-        height: 26px;
-        padding: 0 6px;
+        gap: 5px;
+        width: auto;
+        min-width: 34px;
+        height: 28px;
+        padding: 0 10px;
+        flex-shrink: 0;
         border: none;
         background: transparent;
-        border-radius: var(--folio-radius-sm, 6px);
+        border-radius: 7px;
         cursor: pointer;
         color: var(--folio-fg, #1d1d1f);
         font-family: var(--folio-font-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif);
-        font-size: 11px;
+        font-size: 12px;
         font-weight: 500;
         white-space: nowrap;
         transition: background-color 120ms ease-out, color 120ms ease-out, transform 90ms ease-out;
@@ -139,18 +148,18 @@
     toolbarEl.className = "folio-image-toolbar folio-animated-pop";
     toolbarEl.style.display = "none";
     toolbarEl.innerHTML = `
-      <button class="folio-btn folio-image-btn" data-img-action="preview" title="应用内放大预览">放大</button>
+      <button class="folio-image-btn" data-img-action="preview" title="应用内放大预览">放大</button>
       <div class="folio-divider"></div>
-      <button class="folio-btn folio-image-btn" data-img-action="replace" title="替换图片">${imgIcon}替换</button>
+      <button class="folio-image-btn" data-img-action="replace" title="替换图片">${imgIcon}替换</button>
       <div class="folio-divider"></div>
-      <button class="folio-btn folio-image-btn" data-img-action="w50" title="宽度 50%">50%</button>
-      <button class="folio-btn folio-image-btn" data-img-action="w75" title="宽度 75%">75%</button>
-      <button class="folio-btn folio-image-btn" data-img-action="w100" title="宽度 100%">100%</button>
+      <button class="folio-image-btn" data-img-action="w50" title="宽度 50%">50%</button>
+      <button class="folio-image-btn" data-img-action="w75" title="宽度 75%">75%</button>
+      <button class="folio-image-btn" data-img-action="w100" title="宽度 100%">100%</button>
       <div class="folio-divider"></div>
-      <button class="folio-btn folio-image-btn" data-img-action="alt" title="编辑说明文字 (Alt)">Alt</button>
-      <button class="folio-btn folio-image-btn" data-img-action="exportPNG" title="导出透明 PNG">导出PNG</button>
+      <button class="folio-image-btn" data-img-action="alt" title="编辑说明文字 (Alt)">Alt</button>
+      <button class="folio-image-btn" data-img-action="exportPNG" title="导出透明 PNG">导出 PNG</button>
       <div class="folio-divider"></div>
-      <button class="folio-btn folio-image-btn folio-btn-danger" data-img-action="delete" title="删除图片">${trashIcon}删除</button>
+      <button class="folio-image-btn folio-btn-danger" data-img-action="delete" title="删除图片">${trashIcon}删除</button>
     `;
 
     toolbarEl.addEventListener("mousedown", (e) => {
@@ -166,7 +175,7 @@
     altPopoverEl.style.display = "none";
     altPopoverEl.innerHTML = `
       <input type="text" class="folio-image-alt-input" placeholder="输入图片描述 (Alt)，回车确认">
-      <button class="folio-btn folio-image-btn folio-image-alt-confirm" title="确认">${checkIcon}</button>
+      <button class="folio-image-btn folio-image-alt-confirm" title="确认">${checkIcon}</button>
     `;
 
     altPopoverEl.addEventListener("mousedown", (e) => {
@@ -375,13 +384,13 @@
     // Show and position toolbar
     toolbarEl.style.display = "flex";
 
-    const tbHeight = toolbarEl.offsetHeight || 34;
-    let top = rect.top - tbHeight - 8;
-    if (rect.top < 48) {
-      top = rect.bottom + 8;
+    const tbHeight = toolbarEl.offsetHeight || 40;
+    let top = rect.top - tbHeight - 10;
+    if (rect.top < 54) {
+      top = rect.bottom + 10;
     }
 
-    const tbWidth = toolbarEl.offsetWidth || 300;
+    const tbWidth = toolbarEl.offsetWidth || 460;
     let left = rect.left + (rect.width - tbWidth) / 2;
     left = Math.max(8, Math.min(left, window.innerWidth - tbWidth - 8));
 

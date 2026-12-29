@@ -55,6 +55,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
     private var lastSyncedSourceVersion: UInt64 = .max
     private var pendingSourceRefreshWorkItem: DispatchWorkItem?
     private var versionHistorySheetWindow: NSWindow?
+    private var versionHistoryCloseObserver: NSObjectProtocol?
 
     public init(document: HTMLDocument) {
         self.htmlDocument = document
@@ -107,10 +108,13 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         if let win = window {
             WindowMergeCoordinator.shared.cancelDragIfNeeded(for: win)
         }
-        if let sheet = versionHistorySheetWindow {
-            window?.endSheet(sheet)
-            sheet.orderOut(nil)
-            sheet.contentViewController = nil
+        if let observer = versionHistoryCloseObserver {
+            NotificationCenter.default.removeObserver(observer)
+            versionHistoryCloseObserver = nil
+        }
+        if let historyWin = versionHistorySheetWindow {
+            historyWin.close()
+            historyWin.contentViewController = nil
             versionHistorySheetWindow = nil
         }
         webEditorVC?.cleanup()
@@ -1095,15 +1099,21 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
     }
 
     public func showVersionHistorySheet() {
-        guard versionHistorySheetWindow == nil else { return }
+        if let existing = versionHistorySheetWindow {
+            existing.makeKeyAndOrderFront(nil)
+            return
+        }
         guard self.window != nil, let doc = self.htmlDocument else { return }
 
         doc.captureLatestFullHTML { [weak self] latestHTML in
             DispatchQueue.main.async {
                 guard let self = self,
-                      let window = self.window,
-                      let doc = self.htmlDocument,
-                      self.versionHistorySheetWindow == nil else { return }
+                      let doc = self.htmlDocument else { return }
+
+                if let existing = self.versionHistorySheetWindow {
+                    existing.makeKeyAndOrderFront(nil)
+                    return
+                }
 
                 let documentTitle = doc.displayName ?? "未命名"
                 let vm = VersionHistoryViewModel(
@@ -1151,36 +1161,61 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
                     },
                     onClose: { [weak self] in
                         DispatchQueue.main.async {
-                            guard let self = self, let sheet = self.versionHistorySheetWindow else { return }
-                            self.window?.endSheet(sheet)
-                            sheet.orderOut(nil)
-                            sheet.contentViewController = nil
-                            self.versionHistorySheetWindow = nil
+                            self?.versionHistorySheetWindow?.close()
                         }
                     }
                 )
 
-                let sheetWindow = NSWindow(
-                    contentRect: NSRect(x: 0, y: 0, width: 1060, height: 680),
-                    styleMask: [.titled, .resizable],
+                let targetWidth: CGFloat = 1080
+                let targetHeight: CGFloat = 680
+                let contentRect: NSRect
+                if let parentFrame = self.window?.frame {
+                    let originX = parentFrame.midX - targetWidth / 2
+                    let originY = parentFrame.midY - targetHeight / 2
+                    contentRect = NSRect(x: originX, y: originY, width: targetWidth, height: targetHeight)
+                } else {
+                    contentRect = NSRect(x: 0, y: 0, width: targetWidth, height: targetHeight)
+                }
+
+                let historyWindow = NSWindow(
+                    contentRect: contentRect,
+                    styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                     backing: .buffered,
                     defer: false
                 )
-                sheetWindow.title = "历史版本与对比 · \(documentTitle)"
-                sheetWindow.minSize = NSSize(width: 860, height: 560)
-                sheetWindow.isReleasedWhenClosed = false
-                sheetWindow.contentViewController = NSHostingController(rootView: VersionHistoryView(viewModel: vm))
+                historyWindow.title = "历史版本与对比 · \(documentTitle)"
+                historyWindow.titlebarAppearsTransparent = true
+                historyWindow.titleVisibility = .hidden
+                historyWindow.isMovableByWindowBackground = false
+                historyWindow.minSize = NSSize(width: 880, height: 560)
+                historyWindow.isReleasedWhenClosed = false
+                if self.window?.frame == nil {
+                    historyWindow.center()
+                }
 
-                self.versionHistorySheetWindow = sheetWindow
-                window.beginSheet(sheetWindow) { [weak self] _ in
-                    DispatchQueue.main.async {
-                        sheetWindow.orderOut(nil)
-                        sheetWindow.contentViewController = nil
-                        if self?.versionHistorySheetWindow === sheetWindow {
-                            self?.versionHistorySheetWindow = nil
-                        }
+                historyWindow.contentViewController = NSHostingController(rootView: VersionHistoryView(viewModel: vm))
+
+                if let oldObserver = self.versionHistoryCloseObserver {
+                    NotificationCenter.default.removeObserver(oldObserver)
+                    self.versionHistoryCloseObserver = nil
+                }
+                self.versionHistoryCloseObserver = NotificationCenter.default.addObserver(
+                    forName: NSWindow.willCloseNotification,
+                    object: historyWindow,
+                    queue: .main
+                ) { [weak self, weak historyWindow] _ in
+                    if let self = self, let observer = self.versionHistoryCloseObserver {
+                        NotificationCenter.default.removeObserver(observer)
+                        self.versionHistoryCloseObserver = nil
+                    }
+                    historyWindow?.contentViewController = nil
+                    if self?.versionHistorySheetWindow === historyWindow {
+                        self?.versionHistorySheetWindow = nil
                     }
                 }
+
+                self.versionHistorySheetWindow = historyWindow
+                historyWindow.makeKeyAndOrderFront(nil)
             }
         }
     }

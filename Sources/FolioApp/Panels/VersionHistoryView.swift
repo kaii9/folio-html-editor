@@ -10,6 +10,15 @@ public enum VersionCompareTab: String, CaseIterable, Identifiable {
     case visualDiff = "效果对比"
 
     public var id: String { rawValue }
+
+    public var symbolName: String {
+        switch self {
+        case .sourceDiff:
+            return "chevron.left.forwardslash.chevron.right"
+        case .visualDiff:
+            return "rectangle.split.2x1"
+        }
+    }
 }
 
 public enum SourceDiffScope: String, CaseIterable, Identifiable {
@@ -235,11 +244,42 @@ private func formatSnapshotBytes(_ bytes: Int) -> String {
     return bcf.string(fromByteCount: Int64(bytes))
 }
 
+// MARK: - History Window Drag Overlay
+
+private struct HistoryWindowDragOverlay: NSViewRepresentable {
+    func makeNSView(context: Context) -> HistoryWindowDragView {
+        HistoryWindowDragView()
+    }
+
+    func updateNSView(_ nsView: HistoryWindowDragView, context: Context) {}
+}
+
+private final class HistoryWindowDragView: NSView {
+    override var mouseDownCanMoveWindow: Bool {
+        true
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        if event.clickCount == 2 {
+            window?.performZoom(nil)
+            return
+        }
+        guard let win = window else {
+            super.mouseDown(with: event)
+            return
+        }
+        win.performDrag(with: event)
+    }
+}
+
 // MARK: - Main VersionHistoryView
 
 public struct VersionHistoryView: View {
     @ObservedObject public var viewModel: VersionHistoryViewModel
     @State private var isShowingRestoreAlert: Bool = false
+    @Namespace private var compareTabNS
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(viewModel: VersionHistoryViewModel) {
         self.viewModel = viewModel
@@ -248,7 +288,7 @@ public struct VersionHistoryView: View {
     public var body: some View {
         HStack(spacing: 0) {
             timelineSidebarView
-                .frame(width: 264)
+                .frame(width: 268)
                 .background(.bar)
 
             FolioHairline(.vertical)
@@ -256,7 +296,7 @@ public struct VersionHistoryView: View {
             comparisonMainView
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(minWidth: 860, minHeight: 560)
+        .frame(minWidth: 880, minHeight: 560)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -264,11 +304,12 @@ public struct VersionHistoryView: View {
 
     private var timelineSidebarView: some View {
         VStack(spacing: 0) {
-            // Top 48 pt header bar
+            // Top 52 pt header bar
             HStack {
                 HStack(spacing: 6) {
                     Text("历史版本")
                         .font(.system(size: 13, weight: .semibold))
+                        .lineLimit(1)
                     Text("\(viewModel.snapshots.count)")
                         .font(.system(size: 11, weight: .medium))
                         .foregroundColor(.secondary)
@@ -284,25 +325,29 @@ public struct VersionHistoryView: View {
                         viewModel.isShowingCreateNote.toggle()
                     }
                 } label: {
-                    HStack(spacing: 3) {
-                        Image(systemName: "plus")
-                            .font(.system(size: 10, weight: .semibold))
-                        Text("保存快照")
-                            .font(.system(size: 11.5, weight: .medium))
-                    }
+                    Image(systemName: "plus")
+                        .font(.system(size: 11, weight: .semibold))
                 }
                 .buttonStyle(FolioInteractiveButtonStyle(
                     isSelected: viewModel.isShowingCreateNote,
-                    horizontalPadding: 7,
+                    horizontalPadding: 6,
                     verticalPadding: 4
                 ))
                 .disabled(viewModel.documentURL == nil)
                 .help(viewModel.documentURL == nil ? "请先保存文档" : "保存当前快照")
+                .accessibilityLabel("保存快照")
+                .focusEffectDisabled()
             }
-            .frame(height: 48)
-            .padding(.horizontal, 12)
-
-            FolioHairline(.horizontal)
+            .frame(height: 52)
+            .padding(.leading, 76)
+            .padding(.trailing, 12)
+            .background {
+                HistoryWindowDragOverlay()
+                    .background(.bar)
+            }
+            .overlay(alignment: .bottom) {
+                FolioHairline(.horizontal)
+            }
 
             // Manual snapshot note expansion
             if viewModel.isShowingCreateNote {
@@ -388,13 +433,7 @@ public struct VersionHistoryView: View {
 
     private var comparisonMainView: some View {
         VStack(spacing: 0) {
-            // Top 48 pt control bar
             topControlBar
-                .frame(height: 48)
-                .background(.bar)
-                .overlay(alignment: .bottom) {
-                    FolioHairline(.horizontal)
-                }
 
             // Main Tab Content
             if viewModel.compareTab == .sourceDiff {
@@ -410,103 +449,159 @@ public struct VersionHistoryView: View {
     // MARK: - Top Control Bar
 
     private var topControlBar: some View {
-        HStack(spacing: 12) {
-            // Left: Snapshot label and diff stats
-            HStack(spacing: 8) {
-                if let snapshot = viewModel.selectedSnapshot {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(snapshot.label)
-                            .font(.system(size: 12.5, weight: .semibold))
-                            .lineLimit(1)
+        GeometryReader { geo in
+            let sideMaxWidth = max(140, (geo.size.width - 240) / 2 - 16)
+            ZStack {
+                leftHeaderInfo(maxWidth: sideMaxWidth)
+                centerTabSwitcher
+                rightHeaderActions
+            }
+            .frame(width: geo.size.width, height: 52)
+        }
+        .frame(height: 52)
+        .padding(.horizontal, 14)
+        .background {
+            HistoryWindowDragOverlay()
+                .background(.bar)
+        }
+        .overlay(alignment: .bottom) {
+            FolioHairline(.horizontal)
+        }
+    }
 
-                        if viewModel.isComputingDiff {
-                            Text("正在计算差异...")
+    private func leftHeaderInfo(maxWidth: CGFloat) -> some View {
+        HStack(spacing: 8) {
+            if let snapshot = viewModel.selectedSnapshot {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(snapshot.label)
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+
+                    if viewModel.isComputingDiff {
+                        Text("正在计算差异...")
+                            .font(.system(size: 11))
+                            .foregroundColor(.secondary)
+                            .lineLimit(1)
+                    } else if viewModel.diffResult.stats.isIdentical {
+                        Text("内容完全一致")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundColor(.secondary)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1)
+                            .background(Capsule().fill(Color.primary.opacity(0.08)))
+                            .lineLimit(1)
+                    } else {
+                        HStack(spacing: 4) {
+                            Text("+\(viewModel.diffResult.stats.addedLines)")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundColor(.green)
+                            Text("-\(viewModel.diffResult.stats.removedLines)")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundColor(.red)
+                            Text("· \(viewModel.diffResult.stats.hunkCount) 处变更")
                                 .font(.system(size: 11))
                                 .foregroundColor(.secondary)
-                        } else if viewModel.diffResult.stats.isIdentical {
-                            Text("内容完全一致")
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundColor(.secondary)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 1)
-                                .background(Capsule().fill(Color.primary.opacity(0.08)))
-                        } else {
-                            HStack(spacing: 4) {
-                                Text("+\(viewModel.diffResult.stats.addedLines)")
-                                    .font(.system(size: 11, weight: .semibold))
-                                    .foregroundColor(.green)
-                                Text("-\(viewModel.diffResult.stats.removedLines)")
-                                    .font(.system(size: 11, weight: .semibold))
-                                    .foregroundColor(.red)
-                                Text("· \(viewModel.diffResult.stats.hunkCount) 处变更")
-                                    .font(.system(size: 11))
-                                    .foregroundColor(.secondary)
-                            }
+                        }
+                        .lineLimit(1)
+                    }
+                }
+            } else {
+                Text("未选择快照")
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundColor(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+        }
+        .frame(maxWidth: maxWidth, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var centerTabSwitcher: some View {
+        HStack(spacing: 2) {
+            ForEach(VersionCompareTab.allCases) { tab in
+                let isSelected = viewModel.compareTab == tab
+                Button {
+                    viewModel.compareTab = tab
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: tab.symbolName)
+                            .font(.system(size: 11.5, weight: .medium))
+                        Text(tab.rawValue)
+                            .font(.system(size: 12.5, weight: .medium))
+                            .lineLimit(1)
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                    .foregroundStyle(isSelected ? Color.primary : Color.secondary)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 5)
+                    .background {
+                        if isSelected {
+                            activeTabPill
                         }
                     }
-                } else {
-                    Text("未选择快照")
-                        .font(.system(size: 12.5, weight: .medium))
-                        .foregroundColor(.secondary)
+                    .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
+                .buttonStyle(.plain)
+                .focusEffectDisabled()
+                .accessibilityLabel(tab.rawValue)
             }
-            .frame(minWidth: 180, alignment: .leading)
-
-            Spacer()
-
-            // Center: Liquid Glass segment switcher
-            HStack(spacing: 2) {
-                ForEach(VersionCompareTab.allCases) { tab in
-                    Button {
-                        viewModel.compareTab = tab
-                    } label: {
-                        Text(tab.rawValue)
-                            .font(.system(size: 12, weight: viewModel.compareTab == tab ? .semibold : .regular))
-                            .foregroundColor(viewModel.compareTab == tab ? .primary : .secondary)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 4.5)
-                            .background(
-                                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                    .fill(viewModel.compareTab == tab ? FolioColors.subtleActive : Color.clear)
-                            )
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(3)
-            .folioGlassPill(cornerRadius: FolioMetrics.cornerRadiusMD)
-
-            Spacer()
-
-            // Right: Restore button + Close button
-            HStack(spacing: 10) {
-                Button("恢复此版本") {
-                    isShowingRestoreAlert = true
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.regular)
-                .disabled(
-                    viewModel.selectedSnapshotID == nil ||
-                    viewModel.diffResult.stats.isIdentical ||
-                    viewModel.isRestoring
-                )
-                .alert("恢复此历史版本？", isPresented: $isShowingRestoreAlert) {
-                    Button("取消", role: .cancel) {}
-                    Button("恢复此版本", role: .destructive) {
-                        viewModel.restoreSelectedSnapshot()
-                    }
-                } message: {
-                    Text("回滚前会自动将当前内容保存为「回滚前备份」，且支持 ⌘Z 撤销。")
-                }
-
-                Button("完成") {
-                    viewModel.onClose()
-                }
-                .keyboardShortcut(.cancelAction)
-            }
-            .frame(minWidth: 180, alignment: .trailing)
         }
-        .padding(.horizontal, 14)
+        .padding(3)
+        .folioGlassPill(cornerRadius: 10)
+        .fixedSize(horizontal: true, vertical: false)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.22, extraBounce: 0), value: viewModel.compareTab)
+    }
+
+    @ViewBuilder
+    private var activeTabPill: some View {
+        if colorScheme == .dark {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Color.white.opacity(0.18))
+                .matchedGeometryEffect(id: "history-compare-tab", in: compareTabNS)
+                .allowsHitTesting(false)
+        } else {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Color.white)
+                .shadow(color: Color.black.opacity(0.10), radius: 2, x: 0, y: 1)
+                .matchedGeometryEffect(id: "history-compare-tab", in: compareTabNS)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private var rightHeaderActions: some View {
+        HStack(spacing: 10) {
+            Button("恢复此版本") {
+                isShowingRestoreAlert = true
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.regular)
+            .fixedSize(horizontal: true, vertical: false)
+            .disabled(
+                viewModel.selectedSnapshotID == nil ||
+                viewModel.diffResult.stats.isIdentical ||
+                viewModel.isRestoring
+            )
+            .focusEffectDisabled()
+            .alert("恢复此历史版本？", isPresented: $isShowingRestoreAlert) {
+                Button("取消", role: .cancel) {}
+                Button("恢复此版本", role: .destructive) {
+                    viewModel.restoreSelectedSnapshot()
+                }
+            } message: {
+                Text("回滚前会自动将当前内容保存为「回滚前备份」，且支持 ⌘Z 撤销。")
+            }
+
+            Button("完成") {
+                viewModel.onClose()
+            }
+            .buttonStyle(FolioInteractiveButtonStyle(horizontalPadding: 10, verticalPadding: 5))
+            .keyboardShortcut(.cancelAction)
+            .focusEffectDisabled()
+            .fixedSize(horizontal: true, vertical: false)
+        }
+        .frame(maxWidth: .infinity, alignment: .trailing)
     }
 
     // MARK: - Visual Diff View
@@ -523,20 +618,41 @@ public struct VersionHistoryView: View {
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundColor(.secondary)
                         .lineLimit(1)
+                        .truncationMode(.tail)
                     Spacer()
                 }
-                .frame(height: 30)
+                .frame(height: 32)
                 .padding(.horizontal, 12)
                 .background(.bar)
                 .overlay(alignment: .bottom) {
                     FolioHairline(.horizontal)
                 }
 
-                SnapshotPreviewWebView(
-                    html: viewModel.selectedSnapshotHTML,
-                    baseURL: viewModel.documentURL?.deletingLastPathComponent()
-                )
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if viewModel.selectedSnapshotID != nil {
+                    SnapshotPreviewWebView(
+                        html: viewModel.selectedSnapshotHTML,
+                        baseURL: viewModel.documentURL?.deletingLastPathComponent()
+                    )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    VStack(spacing: 10) {
+                        Spacer()
+                        Image(systemName: "doc.text.magnifyingglass")
+                            .font(.system(size: 32))
+                            .foregroundColor(.secondary.opacity(0.5))
+                        Text("未选择历史快照")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundColor(.secondary)
+                        Text("在左侧选择任意快照即可并排对比渲染效果")
+                            .font(.system(size: 11.5))
+                            .foregroundColor(.secondary.opacity(0.8))
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 20)
+                        Spacer()
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color.primary.opacity(0.02))
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
@@ -551,9 +667,11 @@ public struct VersionHistoryView: View {
                     Text("当前版本")
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundColor(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
                     Spacer()
                 }
-                .frame(height: 30)
+                .frame(height: 32)
                 .padding(.horizontal, 12)
                 .background(.bar)
                 .overlay(alignment: .bottom) {
@@ -599,6 +717,7 @@ private struct SnapshotRowView: View {
                             .foregroundColor(.secondary)
                     }
                     .buttonStyle(.plain)
+                    .focusEffectDisabled()
                     .help("删除此快照")
                 }
             }
@@ -677,13 +796,28 @@ private struct SourceDiffView: View {
             VStack(spacing: 0) {
                 // Secondary 34 pt toolbar
                 HStack {
-                    Picker("", selection: $viewModel.sourceDiffScope) {
+                    HStack(spacing: 2) {
                         ForEach(SourceDiffScope.allCases) { scope in
-                            Text(scope.rawValue).tag(scope)
+                            let isSelected = viewModel.sourceDiffScope == scope
+                            Button {
+                                viewModel.sourceDiffScope = scope
+                            } label: {
+                                Text(scope.rawValue)
+                                    .font(.system(size: 11.5, weight: isSelected ? .medium : .regular))
+                                    .foregroundColor(isSelected ? .primary : .secondary)
+                                    .padding(.horizontal, 9)
+                                    .padding(.vertical, 3.5)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                            .fill(isSelected ? FolioColors.subtleActive : Color.clear)
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                            .focusEffectDisabled()
                         }
                     }
-                    .pickerStyle(.segmented)
-                    .frame(width: 160)
+                    .padding(2)
+                    .folioGlassPill(cornerRadius: 8)
 
                     Spacer()
 
@@ -707,6 +841,7 @@ private struct SourceDiffView: View {
                                     .background(RoundedRectangle(cornerRadius: 4).fill(FolioColors.subtleHover))
                             }
                             .buttonStyle(.plain)
+                            .focusEffectDisabled()
                             .disabled(viewModel.activeHunkIndex <= 0)
 
                             Button {
@@ -723,6 +858,7 @@ private struct SourceDiffView: View {
                                     .background(RoundedRectangle(cornerRadius: 4).fill(FolioColors.subtleHover))
                             }
                             .buttonStyle(.plain)
+                            .focusEffectDisabled()
                             .disabled(viewModel.activeHunkIndex >= viewModel.diffResult.hunks.count - 1)
                         }
                     }
@@ -735,7 +871,22 @@ private struct SourceDiffView: View {
                 }
 
                 // Diff Content Area
-                if viewModel.isComputingDiff {
+                if viewModel.selectedSnapshotID == nil {
+                    VStack(spacing: 10) {
+                        Spacer()
+                        Image(systemName: "doc.text.magnifyingglass")
+                            .font(.system(size: 32))
+                            .foregroundColor(.secondary.opacity(0.5))
+                        Text("请先在左侧选择历史快照")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundColor(.secondary)
+                        Text("在左侧选择任意快照即可查看详细代码差异")
+                            .font(.system(size: 11.5))
+                            .foregroundColor(.secondary.opacity(0.8))
+                        Spacer()
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if viewModel.isComputingDiff {
                     VStack(spacing: 8) {
                         ProgressView()
                             .controlSize(.small)
@@ -757,6 +908,7 @@ private struct SourceDiffView: View {
                         }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
+                        .focusEffectDisabled()
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {

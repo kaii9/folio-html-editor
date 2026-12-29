@@ -212,7 +212,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
         }
 
         let win = NSWindow(
-            contentRect: NSRect(x: 200, y: 200, width: 460, height: 400),
+            contentRect: NSRect(x: 200, y: 200, width: 480, height: 520),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false

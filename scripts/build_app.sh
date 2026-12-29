@@ -2,9 +2,25 @@
 set -euo pipefail
 
 # Folio - macOS Native HTML Editor .app Packager
-# Usage: ./scripts/build_app.sh [debug|release]
+# Usage: ./scripts/build_app.sh [debug|release] [--install]
 
-CONFIG="${1:-release}"
+CONFIG="release"
+INSTALL_APP=0
+
+for arg in "$@"; do
+    case "$arg" in
+        --install)
+            INSTALL_APP=1
+            ;;
+        debug|release)
+            CONFIG="$arg"
+            ;;
+        *)
+            echo "Warning: Unknown argument '$arg'" >&2
+            ;;
+    esac
+done
+
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIST_DIR="$PROJECT_ROOT/dist"
 APP_BUNDLE="$DIST_DIR/Folio.app"
@@ -113,3 +129,31 @@ codesign --verify --deep --strict "$APP_BUNDLE"
 echo "=========================================="
 echo "✔ Successfully built: $APP_BUNDLE"
 echo "=========================================="
+
+# 9. Optional install to /Applications
+if [ "$INSTALL_APP" -eq 1 ]; then
+    TARGET_APP="/Applications/Folio.app"
+    echo ""
+    echo "=========================================="
+    echo "Installing to $TARGET_APP ..."
+    echo "=========================================="
+
+    if pgrep -x "Folio" >/dev/null 2>&1; then
+        echo "Notice: Folio is currently running. Please restart Folio after installation to use the new version."
+    fi
+
+    rm -rf "$TARGET_APP"
+    ditto "$APP_BUNDLE" "$TARGET_APP"
+
+    echo "Verifying installed copy signature ..."
+    codesign --verify --deep --strict "$TARGET_APP"
+
+    LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+    if [ -x "$LSREGISTER" ]; then
+        "$LSREGISTER" -f "$TARGET_APP" || true
+    fi
+
+    echo "=========================================="
+    echo "✔ Successfully installed: /Applications/Folio.app"
+    echo "=========================================="
+fi

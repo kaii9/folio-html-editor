@@ -93,7 +93,7 @@ public struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(minWidth: 460, minHeight: 400)
+        .frame(minWidth: 480, minHeight: 520)
         .onAppear {
             autoScanUnknownHTML = AppPreferences.shared.autoScanUnknownHTML
             trustedDocumentCount = DocumentTrustStore.shared.count()

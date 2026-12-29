@@ -44,6 +44,7 @@ public final class VersionHistoryViewModel: ObservableObject {
     @Published public var snapshotNoteDraft: String = ""
     @Published public var feedbackMessage: String? = nil
     @Published public var isRestoring: Bool = false
+    @Published public var isVisualScrollSyncEnabled: Bool = true
 
     public let documentURL: URL?
     public let documentTitle: String
@@ -276,6 +277,7 @@ private final class HistoryWindowDragView: NSView {
 
 public struct VersionHistoryView: View {
     @ObservedObject public var viewModel: VersionHistoryViewModel
+    @StateObject private var scrollSyncCoordinator = VisualDiffScrollSyncCoordinator()
     @State private var isShowingRestoreAlert: Bool = false
     @Namespace private var compareTabNS
     @Environment(\.colorScheme) private var colorScheme
@@ -298,6 +300,12 @@ public struct VersionHistoryView: View {
         }
         .frame(minWidth: 880, minHeight: 560)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onAppear {
+            scrollSyncCoordinator.isSyncEnabled = viewModel.isVisualScrollSyncEnabled
+        }
+        .onChange(of: viewModel.isVisualScrollSyncEnabled) { _, newValue in
+            scrollSyncCoordinator.isSyncEnabled = newValue
+        }
     }
 
     // MARK: - Left Timeline Sidebar
@@ -631,7 +639,9 @@ public struct VersionHistoryView: View {
                 if viewModel.selectedSnapshotID != nil {
                     SnapshotPreviewWebView(
                         html: viewModel.selectedSnapshotHTML,
-                        baseURL: viewModel.documentURL?.deletingLastPathComponent()
+                        baseURL: viewModel.documentURL?.deletingLastPathComponent(),
+                        syncCoordinator: scrollSyncCoordinator,
+                        syncPane: .left
                     )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
@@ -670,6 +680,24 @@ public struct VersionHistoryView: View {
                         .lineLimit(1)
                         .truncationMode(.tail)
                     Spacer()
+
+                    Button {
+                        viewModel.isVisualScrollSyncEnabled.toggle()
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: viewModel.isVisualScrollSyncEnabled ? "link" : "link.badge.plus")
+                                .font(.system(size: 11))
+                            Text("同步滚动")
+                                .font(.system(size: 11, weight: .medium))
+                        }
+                    }
+                    .buttonStyle(FolioInteractiveButtonStyle(
+                        isSelected: viewModel.isVisualScrollSyncEnabled,
+                        horizontalPadding: 6,
+                        verticalPadding: 2.5
+                    ))
+                    .focusEffectDisabled()
+                    .help("切换左右渲染视图按比例同步滚动")
                 }
                 .frame(height: 32)
                 .padding(.horizontal, 12)
@@ -680,7 +708,9 @@ public struct VersionHistoryView: View {
 
                 SnapshotPreviewWebView(
                     html: viewModel.currentHTML,
-                    baseURL: viewModel.documentURL?.deletingLastPathComponent()
+                    baseURL: viewModel.documentURL?.deletingLastPathComponent(),
+                    syncCoordinator: scrollSyncCoordinator,
+                    syncPane: .right
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -1001,15 +1031,80 @@ private struct SourceDiffView: View {
     }
 }
 
+// MARK: - Visual Diff Scroll Sync Coordinator
+
+public final class VisualDiffScrollSyncCoordinator: ObservableObject {
+    public enum Pane { case left, right }
+    public var isSyncEnabled: Bool = true
+    weak var leftWebView: WKWebView?
+    weak var rightWebView: WKWebView?
+
+    public init() {}
+
+    func register(_ webView: WKWebView, pane: Pane) {
+        switch pane {
+        case .left: leftWebView = webView
+        case .right: rightWebView = webView
+        }
+    }
+
+    func unregister(_ webView: WKWebView, pane: Pane) {
+        switch pane {
+        case .left:
+            if leftWebView === webView { leftWebView = nil }
+        case .right:
+            if rightWebView === webView { rightWebView = nil }
+        }
+    }
+
+    func didScroll(pane: Pane, ratio: Double) {
+        guard isSyncEnabled else { return }
+        let clamped = min(max(ratio, 0.0), 1.0)
+        let target = (pane == .left) ? rightWebView : leftWebView
+        target?.evaluateJavaScript(
+            "window.__folioPreviewScrollToRatio && window.__folioPreviewScrollToRatio(\(clamped));",
+            in: nil,
+            in: SnapshotPreviewWebView.previewSyncWorld,
+            completionHandler: nil
+        )
+    }
+}
+
+// MARK: - Weak Script Message Handler for Preview Scroll
+
+private final class WeakPreviewScrollHandler: NSObject, WKScriptMessageHandler {
+    weak var delegate: WKScriptMessageHandler?
+
+    init(delegate: WKScriptMessageHandler) {
+        self.delegate = delegate
+        super.init()
+    }
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        delegate?.userContentController(userContentController, didReceive: message)
+    }
+}
+
 // MARK: - SnapshotPreviewWebView
 
 public struct SnapshotPreviewWebView: NSViewRepresentable {
+    public static let previewSyncWorld: WKContentWorld = .world(name: "FolioPreviewSyncWorld")
+
     public let html: String
     public let baseURL: URL?
+    public let syncCoordinator: VisualDiffScrollSyncCoordinator?
+    public let syncPane: VisualDiffScrollSyncCoordinator.Pane?
 
-    public init(html: String, baseURL: URL? = nil) {
+    public init(
+        html: String,
+        baseURL: URL? = nil,
+        syncCoordinator: VisualDiffScrollSyncCoordinator? = nil,
+        syncPane: VisualDiffScrollSyncCoordinator.Pane? = nil
+    ) {
         self.html = html
         self.baseURL = baseURL
+        self.syncCoordinator = syncCoordinator
+        self.syncPane = syncPane
     }
 
     public func makeCoordinator() -> Coordinator {
@@ -1021,14 +1116,82 @@ public struct SnapshotPreviewWebView: NSViewRepresentable {
         config.mediaTypesRequiringUserActionForPlayback = .all
         config.defaultWebpagePreferences.allowsContentJavaScript = false
 
+        context.coordinator.syncCoordinator = syncCoordinator
+        context.coordinator.syncPane = syncPane
+
+        if syncCoordinator != nil, syncPane != nil {
+            let syncScriptSource = """
+            (function() {
+                let suppressUntil = 0;
+                let rafPending = false;
+
+                window.addEventListener("scroll", function() {
+                    if (Date.now() < suppressUntil) { return; }
+                    if (rafPending) { return; }
+                    rafPending = true;
+                    requestAnimationFrame(function() {
+                        rafPending = false;
+                        if (Date.now() < suppressUntil) { return; }
+                        const docEl = document.documentElement;
+                        const body = document.body;
+                        const scrollH = Math.max(docEl ? docEl.scrollHeight : 0, body ? body.scrollHeight : 0);
+                        const maxScroll = Math.max(0, scrollH - window.innerHeight);
+                        const ratio = maxScroll > 0 ? (window.scrollY / maxScroll) : 0;
+                        if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.folioPreviewScroll) {
+                            window.webkit.messageHandlers.folioPreviewScroll.postMessage(ratio);
+                        }
+                    });
+                }, { passive: true });
+
+                window.__folioPreviewScrollToRatio = function(ratio) {
+                    suppressUntil = Date.now() + 90;
+                    const docEl = document.documentElement;
+                    const body = document.body;
+                    const scrollH = Math.max(docEl ? docEl.scrollHeight : 0, body ? body.scrollHeight : 0);
+                    const maxScroll = Math.max(0, scrollH - window.innerHeight);
+                    window.scrollTo({
+                        top: Math.round(maxScroll * Math.min(1, Math.max(0, ratio))),
+                        left: 0,
+                        behavior: "instant"
+                    });
+                };
+            })();
+            """
+            let userScript = WKUserScript(
+                source: syncScriptSource,
+                injectionTime: .atDocumentEnd,
+                forMainFrameOnly: true,
+                in: Self.previewSyncWorld
+            )
+            config.userContentController.addUserScript(userScript)
+
+            let weakHandler = WeakPreviewScrollHandler(delegate: context.coordinator)
+            config.userContentController.add(
+                weakHandler,
+                contentWorld: Self.previewSyncWorld,
+                name: "folioPreviewScroll"
+            )
+        }
+
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = context.coordinator
         context.coordinator.lastLoadedHTML = html
+
+        if let syncCoordinator = syncCoordinator, let syncPane = syncPane {
+            syncCoordinator.register(webView, pane: syncPane)
+        }
+
         webView.loadHTMLString(html, baseURL: baseURL)
         return webView
     }
 
     public func updateNSView(_ nsView: WKWebView, context: Context) {
+        context.coordinator.syncCoordinator = syncCoordinator
+        context.coordinator.syncPane = syncPane
+        if let syncCoordinator = syncCoordinator, let syncPane = syncPane {
+            syncCoordinator.register(nsView, pane: syncPane)
+        }
+
         if context.coordinator.lastLoadedHTML != html {
             context.coordinator.lastLoadedHTML = html
             nsView.loadHTMLString(html, baseURL: baseURL)
@@ -1036,12 +1199,38 @@ public struct SnapshotPreviewWebView: NSViewRepresentable {
     }
 
     public static func dismantleNSView(_ nsView: WKWebView, coordinator: Coordinator) {
+        if let pane = coordinator.syncPane {
+            coordinator.syncCoordinator?.unregister(nsView, pane: pane)
+            nsView.configuration.userContentController.removeScriptMessageHandler(
+                forName: "folioPreviewScroll",
+                contentWorld: Self.previewSyncWorld
+            )
+        }
         nsView.stopLoading()
         nsView.navigationDelegate = nil
     }
 
-    public final class Coordinator: NSObject, WKNavigationDelegate {
+    public final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         var lastLoadedHTML: String? = nil
+        weak var syncCoordinator: VisualDiffScrollSyncCoordinator?
+        var syncPane: VisualDiffScrollSyncCoordinator.Pane?
+
+        public func userContentController(
+            _ userContentController: WKUserContentController,
+            didReceive message: WKScriptMessage
+        ) {
+            guard message.name == "folioPreviewScroll" else { return }
+            let ratio: Double
+            if let num = message.body as? NSNumber {
+                ratio = num.doubleValue
+            } else if let d = message.body as? Double {
+                ratio = d
+            } else {
+                return
+            }
+            guard let pane = syncPane else { return }
+            syncCoordinator?.didScroll(pane: pane, ratio: ratio)
+        }
 
         public func webView(
             _ webView: WKWebView,

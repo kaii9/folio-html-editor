@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 import WebKit
 import UniformTypeIdentifiers
@@ -58,6 +59,8 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
     private var versionHistoryCloseObserver: NSObjectProtocol?
     private var securityReviewSheetWindow: NSWindow?
     private var hasPresentedInitialSecurityPrompt: Bool = false
+    private var lastObservedDesignOverlayEnabled: Bool? = nil
+    private var cancellables = Set<AnyCancellable>()
 
     public init(document: HTMLDocument) {
         self.htmlDocument = document
@@ -109,6 +112,8 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         rootVarDebounceTimer = nil
         classRuleDebounceTimer?.invalidate()
         classRuleDebounceTimer = nil
+        lastObservedDesignOverlayEnabled = nil
+        cancellables.removeAll()
     }
 
     public func windowWillClose(_ notification: Notification) {
@@ -139,6 +144,10 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
     @objc private func handlePreferencesDidChange() {
         DispatchQueue.main.async { [weak self] in
             self?.applyWindowOpenModePreference()
+            let showDesignOverlay = AppPreferences.shared.showDesignOverlay
+            if self?.workspaceState.isDesignOverlayEnabled != showDesignOverlay {
+                self?.workspaceState.isDesignOverlayEnabled = showDesignOverlay
+            }
         }
     }
 
@@ -204,6 +213,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         window?.center()
 
         // Read default view mode preference
+        workspaceState.isDesignOverlayEnabled = AppPreferences.shared.showDesignOverlay
         let defaultMode = AppPreferences.shared.defaultViewMode
         switch defaultMode {
         case .read:
@@ -226,6 +236,12 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         }
         workspaceState.onToggleVisualEditing = { [weak self] in
             self?.toggleVisualEditing()
+        }
+        workspaceState.onToggleDesignOverlay = { [weak self] in
+            self?.toggleDesignOverlayAction(nil)
+        }
+        workspaceState.onSetDesignOverlay = { [weak self] enabled in
+            self?.setDesignOverlayEnabled(enabled)
         }
         workspaceState.onSelectReadingAppearance = { [weak self] appearance in
             self?.webEditorVC?.setReadingAppearance(appearance)
@@ -299,6 +315,27 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         workspaceState.onOpenVersionHistory = { [weak self] in
             self?.showVersionHistorySheet()
         }
+        workspaceState.onSelectBreadcrumbIndex = { [weak self] index in
+            self?.webEditorVC?.selectBreadcrumbElement(at: index)
+        }
+        Publishers.CombineLatest(
+            workspaceState.$isDesignOverlayEnabled.removeDuplicates(),
+            workspaceState.$layoutMode.removeDuplicates()
+        )
+        .receive(on: DispatchQueue.main)
+        .sink { [weak self] isDesignOverlayEnabled, layoutMode in
+            guard let self = self else { return }
+            let activeDesign = isDesignOverlayEnabled && layoutMode != .source
+            let shouldAnnounce: Bool
+            if let previous = self.lastObservedDesignOverlayEnabled {
+                shouldAnnounce = (previous != isDesignOverlayEnabled) && (layoutMode != .source)
+            } else {
+                shouldAnnounce = false
+            }
+            self.lastObservedDesignOverlayEnabled = isDesignOverlayEnabled
+            self.webEditorVC?.setDesignOverlayEnabled(activeDesign, announce: shouldAnnounce)
+        }
+        .store(in: &cancellables)
         workspaceState.onSelectSecurityPolicy = { [weak self] policy, remember in
             self?.htmlDocument?.applySecurityPolicy(policy, rememberForFile: remember)
         }
@@ -823,6 +860,18 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     @objc public func toggleInspectorAction(_ sender: Any?) {
         workspaceState.isInspectorOpen.toggle()
+    }
+
+    @objc public func setDesignOverlayEnabled(_ enabled: Bool) {
+        workspaceState.isDesignOverlayEnabled = enabled
+        if AppPreferences.shared.showDesignOverlay != enabled {
+            AppPreferences.shared.showDesignOverlay = enabled
+            NotificationCenter.default.post(name: .folioPreferencesDidChange, object: nil)
+        }
+    }
+
+    @objc public func toggleDesignOverlayAction(_ sender: Any?) {
+        setDesignOverlayEnabled(!workspaceState.isDesignOverlayEnabled)
     }
 
     @objc public func togglePreviewAction(_ sender: Any?) {

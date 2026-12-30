@@ -13,12 +13,12 @@
 [![macOS 14+](https://img.shields.io/badge/macOS-14.0%2B-000000?logo=apple&logoColor=white)](#)
 [![Swift 6](https://img.shields.io/badge/Swift-6.0-F05138?logo=swift&logoColor=white)](#)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero-success)](Package.swift)
-[![133 Tests](https://img.shields.io/badge/Tests-133%20passed-brightgreen)](Tests)
+[![134 Tests](https://img.shields.io/badge/Tests-134%20passed-brightgreen)](Tests)
 [![MIT License](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
 
 <br />
 
-[**下载 v1.1.0**](https://github.com/kaii9/folio-html-editor/releases/tag/v1.1.0) &nbsp;•&nbsp;
+[**下载 v1.2.0**](https://github.com/kaii9/folio-html-editor/releases/tag/v1.2.0) &nbsp;•&nbsp;
 [核心特性](#核心特性) &nbsp;•&nbsp;
 [界面预览](#界面预览) &nbsp;•&nbsp;
 [快捷键速查](#快捷键速查表) &nbsp;•&nbsp;
@@ -100,6 +100,7 @@ HTML 是数字世界中最通用、生命力最持久的文档格式。然而，
 - **划词悬浮格式栏与斜杠命令**：划选文字即弹出悬浮格式栏（粗体、斜体、下划线、删除线、行内代码、多色荧光高亮、插入链接）。行首输入 `/` 快速唤起块级插入菜单（H1–H3、段落、提示框 Callout、代码块、无序/有序列表、待办清单、表格、分割线）。
 - **表格就地高效编辑**：使用 `Tab` / `Shift-Tab` 在单元格间顺畅切换，在末格按 `Enter` 或 `Tab` 自动新增一行。鼠标悬浮于表格边缘即可直观增删行列。
 - **高亮与批注笔记**：支持对重点文本应用荧光高亮并附加笔记，在左侧栏「批注」面板中集中浏览、快速搜索并一键跳回正文高亮处。
+- **画布元素线框与盒模型检查 (`⌥⌘B`)**：通过顶部工具栏专属小窗、设置（`⌘,`）或 `⌥⌘B` 随时开关 Shadow DOM 元素悬停/选中线框、Margin（橙）/ Padding（绿）色带与尺寸徽章，并在底部状态栏点击任意祖先面包屑反向选中父容器，切换时自动弹出状态提示。
 - **全能图片工作区**：
   - 阅读与编辑模式下均支持点击任意图片或 GIF 打开应用内 **Liquid Glass 灯箱**，支持平滑缩放、拖拽查看、原图下载与外部打开。
   - 编辑模式下点击图片弹出专用工具栏：灯箱放大、本地图片替换、预设宽度切换（50% / 75% / 100%）、Alt 文本编辑、一键导出透明背景 PNG，以及安全删除。
@@ -116,7 +117,7 @@ HTML 是数字世界中最通用、生命力最持久的文档格式。然而，
 
 ### 4. Smart Reading Experience（沉浸式阅读体验）
 - **目录大纲与阅读进度恢复**：自动提取文档 `H1`–`H6` 生成树状目录大纲，随正文滚动实时高亮当前小节。自动记忆每个文档的历史阅读进度并在下次打开时无缝恢复。
-- **阅读护眼主题**：内置**原样（Default）**、**暖纸（Sepia）**、**暗夜（Night）** 三套阅读主题，纯视图层无侵入渲染，绝不篡改底层 HTML/CSS 源码。
+- **阅读护眼主题**：通过带交互动画的顶部主题小窗随时切换**原样（Default）**、**暖纸（Sepia）**、**暗夜（Night）** 三套阅读主题，纯视图层无侵入渲染，绝不篡改底层 HTML/CSS 源码。
 - **零延迟页内查找与替换 (`⌘F` / `⌥⌘F`)**：基于 WebKit 原生 CSS Custom Highlight API 实现，瞬时渲染所有匹配高亮，不污染 DOM 树结构、不截断文本节点。
 - **多图与长文档专项优化**：针对含有海量动图 GIF 的长文档引入 `content-visibility: auto`，大幅降低视口外 GPU 渲染负担。内嵌视频 `<iframe>` 原地播放，不弹外部浏览器干扰阅读。
 
@@ -163,6 +164,7 @@ HTML 是数字世界中最通用、生命力最持久的文档格式。然而，
 | `⌘E` | 切换可视化编辑 / 只读阅读 |
 | `⌘0` | 展开 / 折叠左侧栏（大纲 / 文件 / 批注） |
 | `⌥⌘I` | 展开 / 折叠右侧样式检查器 |
+| `⌥⌘B` | 显示 / 隐藏画布元素线框与盒模型 |
 | `⌘[` / `⌘]` | 阅读历史记录后退 / 前进 |
 | `⌘+` (`⌘=`) | 放大视图 |
 | `⌘-` | 缩小视图 |
@@ -204,10 +206,10 @@ HTML 是数字世界中最通用、生命力最持久的文档格式。然而，
 
 ### 方式一：直接下载发布包 (GitHub Release)
 
-前往 [GitHub Releases v1.1.0](https://github.com/kaii9/folio-html-editor/releases/tag/v1.1.0) 下载预编译的 macOS 原生应用程序包（Apple Silicon `arm64`）：
+前往 [GitHub Releases v1.2.0](https://github.com/kaii9/folio-html-editor/releases/tag/v1.2.0) 下载预编译的 macOS 原生应用程序包（Apple Silicon `arm64`）：
 
-- **DMG 安装镜像**：[Folio-v1.1.0-macOS-arm64.dmg](https://github.com/kaii9/folio-html-editor/releases/download/v1.1.0/Folio-v1.1.0-macOS-arm64.dmg) — 双击打开后拖入 `/Applications` 应用程序文件夹。
-- **ZIP 压缩包**：[Folio-v1.1.0-macOS-arm64.zip](https://github.com/kaii9/folio-html-editor/releases/download/v1.1.0/Folio-v1.1.0-macOS-arm64.zip) — 解压后将 `Folio.app` 移动至 `/Applications`。
+- **DMG 安装镜像**：[Folio-v1.2.0-macOS-arm64.dmg](https://github.com/kaii9/folio-html-editor/releases/download/v1.2.0/Folio-v1.2.0-macOS-arm64.dmg) — 双击打开后拖入 `/Applications` 应用程序文件夹。
+- **ZIP 压缩包**：[Folio-v1.2.0-macOS-arm64.zip](https://github.com/kaii9/folio-html-editor/releases/download/v1.2.0/Folio-v1.2.0-macOS-arm64.zip) — 解压后将 `Folio.app` 移动至 `/Applications`。
 
 > **首次启动提示（Ad-hoc 本地签名）**：由于应用采用本地 ad-hoc 签名分发，macOS Gatekeeper 首次启动时可能会提示「无法验证开发者」。若遇此提示，在终端执行一次以下命令即可正常开启：
 > ```bash
@@ -227,7 +229,7 @@ HTML 是数字世界中最通用、生命力最持久的文档格式。然而，
 #### 构建命令
 
 ```bash
-# 1. 运行完整单元测试套件（133 个测试）
+# 1. 运行完整单元测试套件（134 个测试）
 swift test
 
 # 2. 编译打包 Release 原生应用程序包（产物位于 dist/Folio.app）
@@ -270,6 +272,7 @@ Folio/
 │       ├── Panels/                      # 侧边栏、样式检查器、历史对比、安全审查、设置
 │       └── Resources/                   # 独立模块化 JavaScript 运行时与编辑样式
 │           ├── editor-runtime.js        # 核心编辑引擎与 Shadow DOM 挂载
+│           ├── folio-design-overlay.js  # Shadow DOM 元素线框、Margin/Padding 盒模型与尺寸徽章
 │           ├── folio-selection-bar.js   # 划词浮动排版格式栏
 │           ├── folio-slash-menu.js      # "/" 斜杠块级插入菜单
 │           ├── folio-table-editor.js    # 表格就地编辑控制器
@@ -279,7 +282,7 @@ Folio/
 │           └── folio-reader.js          # 阅读护眼主题与目录大纲追踪
 │
 ├── Tests/
-│   └── FolioCoreTests/        # 133 个 Swift Testing 现代化单元测试
+│   └── FolioCoreTests/        # 134 个 Swift Testing 现代化单元测试
 └── scripts/
     ├── build_app.sh           # 自动化打包与安装脚本
     └── generate_icon.swift    # 纯 Swift 渲染生成 squircle 应用图标

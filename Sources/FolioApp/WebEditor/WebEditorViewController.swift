@@ -171,6 +171,7 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
             "folio-keyboard-ime",
             "folio-find",
             "folio-reader",
+            "folio-design-overlay",
             "editor-runtime"
         ]
 
@@ -323,9 +324,11 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
 
         switch parsed {
         case .ready:
-            let isSplit = (document.activeMainWindowController?.workspaceState.layoutMode == .split)
+            let state = document.activeMainWindowController?.workspaceState
+            let isSplit = (state?.layoutMode == .split)
             setSplitMode(isSplit)
-            if let appearance = document.activeMainWindowController?.workspaceState.readingAppearance {
+            setDesignOverlayEnabled((state?.isDesignOverlayEnabled == true) && (state?.layoutMode != .source), announce: false)
+            if let appearance = state?.readingAppearance {
                 setReadingAppearance(appearance)
             }
             applyPendingScrollRestoreIfNeeded()
@@ -333,6 +336,7 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
         case .initialStats(let wordCount):
             if let state = document.activeMainWindowController?.workspaceState {
                 state.breadcrumb = []
+                state.selectedBreadcrumbIndex = nil
                 state.wordCount = wordCount
                 state.zoomLevel = zoomLevel
             }
@@ -345,9 +349,10 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
                 state.zoomLevel = zoomLevel
             }
 
-        case .selectionChanged(_, _, let breadcrumb, _):
+        case .selectionChanged(_, _, let breadcrumb, let activeIndex, _):
             if let state = document.activeMainWindowController?.workspaceState {
                 state.breadcrumb = breadcrumb
+                state.selectedBreadcrumbIndex = activeIndex ?? (breadcrumb.isEmpty ? nil : breadcrumb.count - 1)
                 state.zoomLevel = zoomLevel
             }
 
@@ -357,7 +362,11 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
             }
             document.activeMainWindowController?.updateOutline(outlineItems)
 
-        case .elementSelected(let tag, let elementId, let classes, let inlineStyle, let textSnippet):
+        case .elementSelected(let tag, let elementId, let classes, let inlineStyle, let breadcrumb, let activeIndex, let textSnippet):
+            if !breadcrumb.isEmpty, let state = document.activeMainWindowController?.workspaceState {
+                state.breadcrumb = breadcrumb
+                state.selectedBreadcrumbIndex = activeIndex ?? (breadcrumb.isEmpty ? nil : breadcrumb.count - 1)
+            }
             document.activeMainWindowController?.updateInspectorElement(
                 tag: tag,
                 id: elementId ?? "",
@@ -546,6 +555,20 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
     public func setSplitMode(_ enabled: Bool) {
         let flag = enabled ? "true" : "false"
         evaluateEditorJS("window.__folioAPI && window.__folioAPI.setSplitMode(\(flag))")
+    }
+
+    public func setDesignOverlayEnabled(_ enabled: Bool, announce: Bool = false) {
+        let flag = enabled ? "true" : "false"
+        let announceFlag = announce ? "true" : "false"
+        evaluateEditorJS("window.__folioAPI && window.__folioAPI.setDesignOverlayEnabled(\(flag), \(announceFlag))")
+    }
+
+    public func setInspectorOpen(_ enabled: Bool) {
+        setDesignOverlayEnabled(enabled)
+    }
+
+    public func selectBreadcrumbElement(at index: Int) {
+        evaluateEditorJS("window.__folioAPI && window.__folioAPI.selectBreadcrumbIndex(\(index))")
     }
 
     public func requestSelectedBlockHTML(completion: @escaping (String) -> Void) {

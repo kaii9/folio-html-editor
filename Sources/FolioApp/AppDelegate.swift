@@ -189,6 +189,12 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
         viewMenu.addItem(withTitle: FolioL10n.text("切换侧边栏", "Toggle Sidebar"), action: #selector(toggleSidebarAction(_:)), keyEquivalent: "0")
         let inspectorItem = viewMenu.addItem(withTitle: FolioL10n.text("切换检查器", "Toggle Inspector"), action: #selector(toggleInspectorAction(_:)), keyEquivalent: "i")
         inspectorItem.keyEquivalentModifierMask = [.command, .option]
+        let designOverlayItem = viewMenu.addItem(
+            withTitle: FolioL10n.text("显示元素线框与盒模型", "Show Element Wireframe & Box Model"),
+            action: #selector(toggleDesignOverlayAction(_:)),
+            keyEquivalent: "b"
+        )
+        designOverlayItem.keyEquivalentModifierMask = [.command, .option]
         viewMenu.addItem(.separator())
         viewMenu.addItem(withTitle: FolioL10n.text("放大", "Zoom In"), action: #selector(zoomInAction(_:)), keyEquivalent: "=")
         viewMenu.addItem(withTitle: FolioL10n.text("缩小", "Zoom Out"), action: #selector(zoomOutAction(_:)), keyEquivalent: "-")
@@ -320,6 +326,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
     }
 
     public func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if menuItem.action == #selector(toggleDesignOverlayAction(_:)) {
+            menuItem.state = (activeMainWindowController?.workspaceState.isDesignOverlayEnabled ?? AppPreferences.shared.showDesignOverlay) ? .on : .off
+            return true
+        }
         if menuItem.action == #selector(cycleNextDocumentWindowAction(_:)) || menuItem.action == #selector(cyclePreviousDocumentWindowAction(_:)) {
             return collectOrderedDocumentWindows().count > 1
         }
@@ -590,6 +600,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
         activeMainWindowController?.toggleInspectorAction(sender)
     }
 
+    @objc public func toggleDesignOverlayAction(_ sender: Any?) {
+        activeMainWindowController?.toggleDesignOverlayAction(sender)
+    }
+
     @objc public func zoomInAction(_ sender: Any?) {
         activeMainWindowController?.webEditorVC?.zoomIn()
     }
@@ -685,6 +699,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
         • ⇧⌥⌘V：粘贴并匹配样式（纯文本粘贴）
         • ⌘[ / ⌘]：阅读后退 / 前进
         • ⌘0 / ⌥⌘I：切换左侧栏 / 切换右侧检查器
+        • ⌥⌘B：显示/隐藏画布元素线框与盒模型
         • ⌘= / ⌘- / ⌥⌘0：放大 / 缩小 / 实际大小
         • 文件菜单支持「打包为单文件 HTML」与「导出为高清长图 PNG」
         """, """
@@ -705,6 +720,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
         • ⇧⌥⌘V: Paste and Match Style (plain text)
         • ⌘[ / ⌘]: Navigate Back / Forward
         • ⌘0 / ⌥⌘I: Toggle Sidebar / Toggle Inspector
+        • ⌥⌘B: Show / Hide Canvas Element Wireframe & Box Model
         • ⌘= / ⌘- / ⌥⌘0: Zoom In / Zoom Out / Actual Size
         • File menu supports "Bundle as Single-File HTML" and "Export as Full-Page PNG"
         """)

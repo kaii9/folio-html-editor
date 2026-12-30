@@ -17,6 +17,28 @@
 
   let shadowRoot = null;
   let activeEditableRoot = null;
+  let manualBreadcrumbPinned = false;
+  let pinnedSelectionKey = null;
+
+  function getCurrentSelectionKey() {
+    const sel = window.getSelection();
+    if (!sel || !sel.anchorNode) return null;
+    return {
+      anchorNode: sel.anchorNode,
+      anchorOffset: sel.anchorOffset,
+      focusNode: sel.focusNode,
+      focusOffset: sel.focusOffset
+    };
+  }
+
+  function isSameSelectionKey(a, b) {
+    if (!a && !b) return true;
+    if (!a || !b) return false;
+    return a.anchorNode === b.anchorNode &&
+      a.anchorOffset === b.anchorOffset &&
+      a.focusNode === b.focusNode &&
+      a.focusOffset === b.focusOffset;
+  }
 
   function applyEditableRoot() {
     if (!utils.isEditMode() || !document.body) return;
@@ -110,6 +132,11 @@
     // Initialize lightbox module (available in both Read and Edit modes)
     if (internal.lightbox) internal.lightbox.init(shadowRoot);
 
+    // Initialize design canvas overlay (available in both Read and Edit modes)
+    if (internal.designOverlay && typeof internal.designOverlay.init === "function") {
+      internal.designOverlay.init(shadowRoot, flashTargetElement);
+    }
+
     // Initialize reader capsule bar if in Read mode
     if (!isEdit && internal.reader) {
       internal.reader.init(shadowRoot);
@@ -153,6 +180,21 @@
       if (node && node.nodeType === Node.TEXT_NODE) node = node.parentElement;
       if (!node || node === document.body || !document.body || !document.body.contains(node)) return;
 
+      manualBreadcrumbPinned = false;
+      pinnedSelectionKey = null;
+
+      let breadcrumb = utils.extractBreadcrumb(node);
+      let activeBreadcrumbIndex = Math.max(0, breadcrumb.length - 1);
+      if (internal.designOverlay && typeof internal.designOverlay.selectNode === "function") {
+        const selInfo = internal.designOverlay.selectNode(node);
+        if (selInfo && Array.isArray(selInfo.labels)) {
+          breadcrumb = selInfo.labels;
+          activeBreadcrumbIndex = typeof selInfo.activeIndex === "number"
+            ? selInfo.activeIndex
+            : Math.max(0, breadcrumb.length - 1);
+        }
+      }
+
       const inlineStyle = {};
       if (node.style) {
         for (let i = 0; i < node.style.length; i++) {
@@ -167,6 +209,8 @@
         elementId: node.id || "",
         classes: Array.from(node.classList || []),
         inlineStyle: inlineStyle,
+        breadcrumb: breadcrumb,
+        activeBreadcrumbIndex: activeBreadcrumbIndex,
         textSnippet: (node.innerText || node.textContent || "").trim().slice(0, 32)
       });
     });
@@ -205,7 +249,14 @@
 
     // Selection & Element reporting
     document.addEventListener("selectionchange", reportSelectionAndElement);
-    document.addEventListener("click", reportSelectionAndElement);
+    document.addEventListener("click", (e) => {
+      if (e.target && e.target.id === "__folio_ui_root__") return;
+      if (e.composedPath && e.composedPath().some((n) => n && n.id === "__folio_ui_root__")) return;
+      if (isSplitMode && utils.isPrimaryModifier(e)) return;
+      manualBreadcrumbPinned = false;
+      pinnedSelectionKey = null;
+      reportSelectionAndElement();
+    });
   }
 
   // MARK: - Link Click Handling
@@ -428,8 +479,27 @@
     if (!utils.isEditMode()) return;
     if (internal.keyboard && internal.keyboard.isComposing()) return;
 
+    const currentKeyBeforeTimer = getCurrentSelectionKey();
+    if (manualBreadcrumbPinned) {
+      if (isSameSelectionKey(currentKeyBeforeTimer, pinnedSelectionKey)) {
+        return;
+      }
+      manualBreadcrumbPinned = false;
+      pinnedSelectionKey = null;
+    }
+
     if (selReportTimer) clearTimeout(selReportTimer);
     selReportTimer = setTimeout(() => {
+      selReportTimer = null;
+      const currentKey = getCurrentSelectionKey();
+      if (manualBreadcrumbPinned) {
+        if (isSameSelectionKey(currentKey, pinnedSelectionKey)) {
+          return;
+        }
+        manualBreadcrumbPinned = false;
+        pinnedSelectionKey = null;
+      }
+
       const sel = window.getSelection();
       if (!sel || !sel.anchorNode) return;
 
@@ -437,7 +507,17 @@
       if (node.nodeType === Node.TEXT_NODE) node = node.parentElement;
       if (!node) return;
 
-      const breadcrumb = utils.extractBreadcrumb(node);
+      let breadcrumb = utils.extractBreadcrumb(node);
+      let activeBreadcrumbIndex = Math.max(0, breadcrumb.length - 1);
+      if (internal.designOverlay && typeof internal.designOverlay.selectNode === "function") {
+        const selInfo = internal.designOverlay.selectNode(node);
+        if (selInfo && Array.isArray(selInfo.labels)) {
+          breadcrumb = selInfo.labels;
+          activeBreadcrumbIndex = typeof selInfo.activeIndex === "number"
+            ? selInfo.activeIndex
+            : Math.max(0, breadcrumb.length - 1);
+        }
+      }
 
       const formats = [];
       if (document.queryCommandState("bold")) formats.push("bold");
@@ -459,6 +539,7 @@
         formats: formats,
         inTable: inTable,
         breadcrumb: breadcrumb,
+        activeBreadcrumbIndex: activeBreadcrumbIndex,
         linkHref: linkHref
       });
 
@@ -476,6 +557,8 @@
           elementId: node.id || "",
           classes: Array.from(node.classList || []),
           inlineStyle: inlineStyle,
+          breadcrumb: breadcrumb,
+          activeBreadcrumbIndex: activeBreadcrumbIndex,
           textSnippet: (node.innerText || node.textContent || "").trim().slice(0, 32)
         });
       }
@@ -690,10 +773,19 @@
     };
   }
 
+  function syncMetaInspectState(nextPressed) {
+    isMetaKeyPressed = !!nextPressed;
+    if (internal.designOverlay && typeof internal.designOverlay.setMetaInspecting === "function") {
+      internal.designOverlay.setMetaInspecting(isSplitMode && isMetaKeyPressed);
+    }
+  }
+
   function setupInspectSourceHandler() {
+    const primaryModifierKey = utils.isMacPlatform() ? "Meta" : "Control";
+
     window.addEventListener("mousedown", (e) => {
       if (!isSplitMode) return;
-      if (!e.metaKey || e.button !== 0) return;
+      if (!utils.isPrimaryModifier(e) || e.button !== 0) return;
       if (e.target && e.target.id === "__folio_ui_root__") return;
       if (e.composedPath && e.composedPath().some((n) => n && n.id === "__folio_ui_root__")) return;
 
@@ -704,7 +796,7 @@
 
     window.addEventListener("click", (e) => {
       if (!isSplitMode) return;
-      if (!e.metaKey || e.button !== 0) return;
+      if (!utils.isPrimaryModifier(e) || e.button !== 0) return;
       if (e.target && e.target.id === "__folio_ui_root__") return;
       if (e.composedPath && e.composedPath().some((n) => n && n.id === "__folio_ui_root__")) return;
 
@@ -724,7 +816,13 @@
 
     window.addEventListener("mousemove", (e) => {
       lastHoveredPoint = { x: e.clientX, y: e.clientY };
-      if (isSplitMode && (e.metaKey || isMetaKeyPressed)) {
+      const primaryPressed = utils.isPrimaryModifier(e);
+      if (isSplitMode) {
+        if (primaryPressed !== isMetaKeyPressed) {
+          syncMetaInspectState(primaryPressed);
+        }
+      }
+      if (isSplitMode && (primaryPressed || isMetaKeyPressed)) {
         const node = resolveInspectTarget(e.target);
         if (node) {
           updateInspectOverlay(node);
@@ -737,8 +835,8 @@
     }, true);
 
     window.addEventListener("keydown", (e) => {
-      if (e.key === "Meta") {
-        isMetaKeyPressed = true;
+      if (e.key === primaryModifierKey) {
+        syncMetaInspectState(true);
         if (isSplitMode && lastHoveredPoint) {
           const hoveredEl = document.elementFromPoint(lastHoveredPoint.x, lastHoveredPoint.y);
           const node = resolveInspectTarget(hoveredEl);
@@ -752,20 +850,20 @@
     }, true);
 
     window.addEventListener("keyup", (e) => {
-      if (e.key === "Meta") {
-        isMetaKeyPressed = false;
+      if (e.key === primaryModifierKey) {
+        syncMetaInspectState(false);
         hideInspectOverlay();
       }
     }, true);
 
     window.addEventListener("blur", () => {
-      isMetaKeyPressed = false;
+      syncMetaInspectState(false);
       hideInspectOverlay();
     }, true);
 
     window.addEventListener("scroll", () => {
       if (isMetaKeyPressed || (inspectBoxEl && inspectBoxEl.style.display !== "none")) {
-        isMetaKeyPressed = false;
+        syncMetaInspectState(false);
         hideInspectOverlay();
       }
     }, true);
@@ -910,6 +1008,16 @@
           topBtn.textContent = t("回到顶部", "Back to Top");
         }
       }
+      if (activeDesignOverlayToast) {
+        const spans = activeDesignOverlayToast.querySelectorAll("span");
+        const labelSpan = spans.length > 1 ? spans[1] : null;
+        if (labelSpan) {
+          const isOn = activeDesignOverlayToast.dataset.enabled === "1";
+          labelSpan.textContent = isOn
+            ? t("已开启元素线框与盒模型（悬停查看边框，点击看盒模型）", "Element Wireframe & Box Model On (Hover outline, click box model)")
+            : t("已关闭元素线框与盒模型", "Element Wireframe & Box Model Off");
+        }
+      }
     });
   }
 
@@ -963,6 +1071,54 @@
       dismissToast(toast);
       progressToastTimer = null;
     }, 2800);
+  }
+
+  // MARK: - Design Overlay Toggle Toast
+  let activeDesignOverlayToast = null;
+  let designOverlayToastTimer = null;
+
+  function showDesignOverlayToast(enabled) {
+    if (!shadowRoot) return;
+    if (activeDesignOverlayToast) {
+      activeDesignOverlayToast.remove();
+      activeDesignOverlayToast = null;
+    }
+    if (designOverlayToastTimer) {
+      clearTimeout(designOverlayToastTimer);
+      designOverlayToastTimer = null;
+    }
+
+    const toast = document.createElement("div");
+    toast.className = "folio-progress-toast";
+    toast.style.pointerEvents = "none";
+    toast.style.gap = "8px";
+    toast.dataset.enabled = enabled ? "1" : "0";
+
+    const dot = document.createElement("span");
+    dot.style.cssText = "width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; background: " + (enabled ? "#34c759" : "#8e8e93") + ";";
+    toast.appendChild(dot);
+
+    const text = document.createElement("span");
+    text.textContent = enabled
+      ? t("已开启元素线框与盒模型（悬停查看边框，点击看盒模型）", "Element Wireframe & Box Model On (Hover outline, click box model)")
+      : t("已关闭元素线框与盒模型", "Element Wireframe & Box Model Off");
+    toast.appendChild(text);
+
+    shadowRoot.appendChild(toast);
+    activeDesignOverlayToast = toast;
+
+    requestAnimationFrame(() => {
+      toast.classList.add("visible");
+    });
+
+    designOverlayToastTimer = setTimeout(() => {
+      designOverlayToastTimer = null;
+      toast.classList.remove("visible");
+      setTimeout(() => {
+        if (toast.parentNode) toast.remove();
+        if (activeDesignOverlayToast === toast) activeDesignOverlayToast = null;
+      }, 260);
+    }, 1600);
   }
 
   // MARK: - Double Click to Edit
@@ -1114,8 +1270,41 @@
     setSplitMode: function(enabled) {
       isSplitMode = !!enabled;
       if (!isSplitMode) {
+        syncMetaInspectState(false);
         hideInspectOverlay();
+      } else {
+        syncMetaInspectState(isMetaKeyPressed);
       }
+    },
+    setDesignOverlayEnabled: function(enabled, announce) {
+      const next = !!enabled;
+      if (internal.designOverlay && typeof internal.designOverlay.setInspectorOpen === "function") {
+        internal.designOverlay.setInspectorOpen(next);
+      }
+      if (announce === true) {
+        showDesignOverlayToast(next);
+      }
+    },
+    setInspectorOpen: function(enabled, announce) {
+      if (window.__folioAPI && typeof window.__folioAPI.setDesignOverlayEnabled === "function") {
+        window.__folioAPI.setDesignOverlayEnabled(enabled, announce);
+      }
+    },
+    selectBreadcrumbIndex: function(index) {
+      if (selReportTimer) {
+        clearTimeout(selReportTimer);
+        selReportTimer = null;
+      }
+      if (!internal.designOverlay || typeof internal.designOverlay.selectBreadcrumbIndex !== "function") {
+        return null;
+      }
+      const info = internal.designOverlay.selectBreadcrumbIndex(index);
+      if (info) {
+        manualBreadcrumbPinned = true;
+        pinnedSelectionKey = getCurrentSelectionKey();
+        utils.postToSwift(Object.assign({ type: "elementSelected" }, info));
+      }
+      return info;
     },
     getSelectedBlockHTML: function() {
       const sel = window.getSelection();
@@ -1161,6 +1350,9 @@
       // Restore scroll and caret
       utils.restoreSelection(savedSelection);
       reportOutline();
+      if (internal.designOverlay && typeof internal.designOverlay.refresh === "function") {
+        internal.designOverlay.refresh();
+      }
     },
 
     applyFormat: function(command, value) {
@@ -1323,22 +1515,45 @@
       for (let i = 0; i < styleTags.length && i < cssList.length; i++) {
         styleTags[i].textContent = cssList[i];
       }
+      if (internal.designOverlay && typeof internal.designOverlay.refresh === "function") {
+        requestAnimationFrame(() => {
+          internal.designOverlay.refresh();
+        });
+      }
     },
 
     updateSelectedElement: function(patch) {
-      const sel = window.getSelection();
-      if (!sel || !sel.anchorNode) return;
-      let node = sel.anchorNode;
-      if (node.nodeType === Node.TEXT_NODE) node = node.parentElement;
-      if (!node || node === document.body) return;
+      if (!patch || typeof patch !== "object") return;
 
-      if (patch.elementId !== undefined) {
+      let node = (internal.designOverlay && typeof internal.designOverlay.getTargetElement === "function")
+        ? internal.designOverlay.getTargetElement()
+        : null;
+
+      if (!node) {
+        const sel = window.getSelection();
+        if (!sel || !sel.anchorNode) return;
+        node = sel.anchorNode;
+        if (node.nodeType === Node.TEXT_NODE) node = node.parentElement;
+      }
+
+      if (!node || node === document.documentElement) return;
+      if (node.id === "__folio_ui_root__" || (node.closest && node.closest("#__folio_ui_root__"))) return;
+      if (document.body && node !== document.body && !document.body.contains(node)) return;
+
+      const isBody = (node === document.body);
+      const prevSegment = utils.formatBreadcrumbSegment ? utils.formatBreadcrumbSegment(node) : "";
+
+      if (!isBody && patch.elementId !== undefined) {
         if (patch.elementId) node.setAttribute("id", patch.elementId);
         else node.removeAttribute("id");
       }
 
       if (patch.classes !== undefined && Array.isArray(patch.classes)) {
-        node.className = patch.classes.join(" ");
+        if (patch.classes.length > 0) {
+          node.className = patch.classes.join(" ");
+        } else {
+          node.removeAttribute("class");
+        }
       }
 
       if (patch.inlineStyle && typeof patch.inlineStyle === "object") {
@@ -1348,12 +1563,46 @@
         }
       }
 
+      if (internal.designOverlay && typeof internal.designOverlay.refreshLabelsAndOverlay === "function") {
+        internal.designOverlay.refreshLabelsAndOverlay();
+      }
+
       utils.postToSwift({
         type: "contentChanged",
         bodyHTML: utils.getCleanBodyHTML(),
-        wordCount: utils.calculateWordCount(document.body.innerText),
+        wordCount: document.body ? utils.calculateWordCount(document.body.innerText) : 0,
         isCheckpoint: true
       });
+
+      const nextSegment = utils.formatBreadcrumbSegment ? utils.formatBreadcrumbSegment(node) : "";
+      if (nextSegment !== prevSegment) {
+        const inlineStyle = {};
+        if (node.style) {
+          for (let i = 0; i < node.style.length; i++) {
+            const prop = node.style[i];
+            inlineStyle[prop] = node.style.getPropertyValue(prop);
+          }
+        }
+        let breadcrumb = utils.extractBreadcrumb(node);
+        let activeBreadcrumbIndex = Math.max(0, breadcrumb.length - 1);
+        if (internal.designOverlay && typeof internal.designOverlay.getChainState === "function") {
+          const state = internal.designOverlay.getChainState();
+          if (state && Array.isArray(state.labels) && state.labels.length > 0) {
+            breadcrumb = state.labels;
+            activeBreadcrumbIndex = state.activeIndex;
+          }
+        }
+        utils.postToSwift({
+          type: "elementSelected",
+          tag: node.tagName ? node.tagName.toLowerCase() : "p",
+          elementId: node.id || "",
+          classes: Array.from(node.classList || []),
+          inlineStyle: inlineStyle,
+          breadcrumb: breadcrumb,
+          activeBreadcrumbIndex: activeBreadcrumbIndex,
+          textSnippet: (node.innerText || node.textContent || "").trim().slice(0, 32)
+        });
+      }
     },
 
     insertHTMLAtCursor: function(html) {

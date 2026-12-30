@@ -563,15 +563,15 @@
   height: 32px;
   padding: 0 8px;
   background: var(--folio-surface);
-  backdrop-filter: var(--folio-blur);
   -webkit-backdrop-filter: var(--folio-blur);
+  backdrop-filter: var(--folio-blur);
   border: 1px solid var(--folio-border);
   border-radius: 10px;
   box-shadow: var(--folio-shadow-bar), inset 0 0.5px 0 var(--folio-highlight-edge);
   pointer-events: auto;
   z-index: 9999;
-  user-select: none;
   -webkit-user-select: none;
+  user-select: none;
 }
 
 .folio-reader-bar .folio-color-dot {
@@ -647,8 +647,8 @@
   gap: 10px;
   padding: 6px 12px 6px 14px;
   background: var(--folio-surface);
-  backdrop-filter: var(--folio-blur);
   -webkit-backdrop-filter: var(--folio-blur);
+  backdrop-filter: var(--folio-blur);
   border: 1px solid var(--folio-border);
   border-radius: 9999px;
   box-shadow: var(--folio-shadow-bar), inset 0 0.5px 0 var(--folio-highlight-edge);
@@ -657,8 +657,8 @@
   color: var(--folio-fg);
   pointer-events: auto;
   z-index: 10009;
-  user-select: none;
   -webkit-user-select: none;
+  user-select: none;
   opacity: 0;
   transition: opacity 0.24s ease, transform 0.24s ease;
 }
@@ -689,6 +689,85 @@
 
 .folio-toast-btn:active {
   transform: scale(0.96);
+}
+
+/* Design Canvas Box Model & Selection Overlays */
+.folio-design-hover-box,
+.folio-design-hover-badge,
+.folio-design-margin-band,
+.folio-design-padding-band,
+.folio-design-select-box,
+.folio-design-select-badge {
+  position: fixed;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.folio-design-hover-box {
+  z-index: 9970;
+  border: 1px dashed var(--folio-accent);
+  background: rgba(0, 122, 255, 0.04);
+  border-radius: 3px;
+}
+
+.folio-design-hover-badge {
+  z-index: 9971;
+  padding: 1.5px 6px;
+  border-radius: 4px;
+  background: rgba(0, 122, 255, 0.88);
+  color: #ffffff;
+  font-family: var(--folio-font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.folio-design-margin-band {
+  z-index: 9972;
+  background: rgba(246, 178, 107, 0.30);
+}
+
+.folio-design-padding-band {
+  z-index: 9973;
+  background: rgba(147, 196, 125, 0.32);
+}
+
+.folio-design-select-box {
+  z-index: 9974;
+  border: 1.5px solid var(--folio-accent);
+  border-radius: 2px;
+}
+
+.folio-design-select-badge {
+  z-index: 9975;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--folio-accent);
+  color: #ffffff;
+  font-family: var(--folio-font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+}
+
+@media (prefers-color-scheme: dark) {
+  .folio-design-margin-band {
+    background: rgba(246, 178, 107, 0.24);
+  }
+  .folio-design-padding-band {
+    background: rgba(147, 196, 125, 0.25);
+  }
+}
+
+:host([data-folio-theme="dark"]) .folio-design-margin-band {
+  background: rgba(246, 178, 107, 0.24);
+}
+
+:host([data-folio-theme="dark"]) .folio-design-padding-band {
+  background: rgba(147, 196, 125, 0.25);
 }
 
 @media print {

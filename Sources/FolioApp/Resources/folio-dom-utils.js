@@ -120,21 +120,73 @@
     return cjk + words;
   }
 
-  // Extract breadcrumb path from node up to body
-  function extractBreadcrumb(node) {
-    if (!node) return ["body"];
-    let el = node.nodeType === Node.TEXT_NODE ? node.parentElement : node;
-    const path = [];
+  // Format a single element into a concise breadcrumb segment
+  function formatBreadcrumbSegment(el) {
+    if (!el || !el.tagName) return "";
+    if (el === document.body) return "body";
+
+    let seg = el.tagName.toLowerCase();
+    if (el.id && typeof el.id === "string" && !el.id.startsWith("folio-h-")) {
+      seg += "#" + el.id;
+    } else if (el.classList && el.classList.length > 0) {
+      for (let i = 0; i < el.classList.length; i++) {
+        const cls = typeof el.classList.item === "function" ? el.classList.item(i) : el.classList[i];
+        if (cls && !cls.startsWith("folio-") && !cls.startsWith("__folio")) {
+          seg += "." + cls;
+          break;
+        }
+      }
+    }
+
+    if (seg.length > 28) {
+      seg = seg.slice(0, 27) + "…";
+    }
+    return seg;
+  }
+
+  // Extract element chain and breadcrumb labels from body down to target node
+  function extractElementChain(node) {
+    const fallbackElements = document.body ? [document.body] : [];
+    const fallbackLabels = ["body"];
+    if (!node) {
+      return { elements: fallbackElements, labels: fallbackLabels };
+    }
+
+    const isTextNode = (typeof Node !== "undefined" && node.nodeType === Node.TEXT_NODE) || node.nodeType === 3;
+    let el = isTextNode ? node.parentElement : node;
+
+    if (el && el.closest && el.closest("#__folio_ui_root__")) {
+      return { elements: fallbackElements, labels: fallbackLabels };
+    }
+
+    const elements = [];
+    const labels = [];
 
     while (el && el !== document.documentElement) {
-      if (el.tagName && el.id !== "__folio_ui_root__") {
-        path.unshift(el.tagName.toLowerCase());
+      if (el.id === "__folio_ui_root__") {
+        elements.length = 0;
+        labels.length = 0;
+      } else if (el.tagName) {
+        elements.unshift(el);
+        labels.unshift(formatBreadcrumbSegment(el));
       }
       if (el === document.body) break;
       el = el.parentElement;
     }
 
-    return path.length > 0 ? path : ["body"];
+    if (elements.length === 0) {
+      return { elements: fallbackElements, labels: fallbackLabels };
+    }
+    if (document.body && elements[0] !== document.body) {
+      return { elements: fallbackElements, labels: fallbackLabels };
+    }
+
+    return { elements: elements, labels: labels };
+  }
+
+  // Extract breadcrumb path from node up to body
+  function extractBreadcrumb(node) {
+    return extractElementChain(node).labels;
   }
 
   // Serialize selection into node index paths for robust undo restoration
@@ -277,10 +329,26 @@
     return clone.innerHTML;
   }
 
-  function postToSwift(payload) {
+  function isMacPlatform() {
+    if (typeof window.__FOLIO_PLATFORM__ === "string") {
+      return window.__FOLIO_PLATFORM__ === "macos";
+    }
+    return /Mac|iPhone|iPad|iPod/i.test(navigator.platform || "");
+  }
+
+  function isPrimaryModifier(e) {
+    if (!e) return false;
+    return isMacPlatform() ? !!(e.metaKey && !e.ctrlKey) : !!(e.ctrlKey && !e.metaKey);
+  }
+
+  function postToHost(payload) {
     try {
-      if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.folioBridge) {
+      if (typeof window.__FOLIO_POST_HOST__ === "function") {
+        window.__FOLIO_POST_HOST__(payload);
+      } else if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.folioBridge) {
         window.webkit.messageHandlers.folioBridge.postMessage(payload);
+      } else if (window.chrome && window.chrome.webview && typeof window.chrome.webview.postMessage === "function") {
+        window.chrome.webview.postMessage(payload);
       }
     } catch (e) {
       console.warn("[Folio] Failed to post message:", e);
@@ -294,11 +362,16 @@
     isNonEditableTarget: isNonEditableTarget,
     findClosestBlock: findClosestBlock,
     calculateWordCount: calculateWordCount,
+    formatBreadcrumbSegment: formatBreadcrumbSegment,
+    extractElementChain: extractElementChain,
     extractBreadcrumb: extractBreadcrumb,
     serializeSelection: serializeSelection,
     restoreSelection: restoreSelection,
     getCleanBodyHTML: getCleanBodyHTML,
     hydratePristineChrome: hydratePristineChrome,
-    postToSwift: postToSwift
+    isMacPlatform: isMacPlatform,
+    isPrimaryModifier: isPrimaryModifier,
+    postToHost: postToHost,
+    postToSwift: postToHost
   };
 })();

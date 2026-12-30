@@ -46,6 +46,7 @@ public final class AppPreferences: Sendable {
         static let autoBackup = "Folio_AutoBackup"
         static let windowOpenMode = "Folio_WindowOpenMode"
         static let autoScanUnknownHTML = "Folio_AutoScanUnknownHTML"
+        static let showDesignOverlay = "Folio_ShowDesignOverlay"
     }
 
     public var appLanguage: AppLanguage {
@@ -145,6 +146,11 @@ public final class AppPreferences: Sendable {
         set {
             UserDefaults.standard.set(newValue, forKey: Keys.autoScanUnknownHTML)
         }
+    }
+
+    public var showDesignOverlay: Bool {
+        get { UserDefaults.standard.bool(forKey: Keys.showDesignOverlay) }
+        set { UserDefaults.standard.set(newValue, forKey: Keys.showDesignOverlay) }
     }
 }
 

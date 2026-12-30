@@ -17,9 +17,9 @@ public enum BridgeMessage {
     case ready
     case initialStats(wordCount: Int)
     case contentChanged(bodyHTML: String, wordCount: Int, isCheckpoint: Bool)
-    case selectionChanged(formats: [String], inTable: Bool, breadcrumb: [String], linkHref: String?)
+    case selectionChanged(formats: [String], inTable: Bool, breadcrumb: [String], activeBreadcrumbIndex: Int?, linkHref: String?)
     case outlineChanged(items: [OutlineChangedItem])
-    case elementSelected(tag: String, elementId: String?, classes: [String], inlineStyle: [String: String], textSnippet: String?)
+    case elementSelected(tag: String, elementId: String?, classes: [String], inlineStyle: [String: String], breadcrumb: [String], activeBreadcrumbIndex: Int?, textSnippet: String?)
     case requestImagePaste(mimeType: String, base64Data: String, suggestedName: String)
     case requestSmartPaste(plainText: String)
     case linkClicked(href: String, isExternal: Bool)
@@ -58,8 +58,9 @@ public enum BridgeMessage {
             let formats = dict["formats"] as? [String] ?? []
             let inTable = dict["inTable"] as? Bool ?? false
             let breadcrumb = dict["breadcrumb"] as? [String] ?? []
+            let activeBreadcrumbIndex = (dict["activeBreadcrumbIndex"] as? NSNumber)?.intValue ?? (dict["activeBreadcrumbIndex"] as? Int)
             let linkHref = dict["linkHref"] as? String
-            return .selectionChanged(formats: formats, inTable: inTable, breadcrumb: breadcrumb, linkHref: linkHref)
+            return .selectionChanged(formats: formats, inTable: inTable, breadcrumb: breadcrumb, activeBreadcrumbIndex: activeBreadcrumbIndex, linkHref: linkHref)
 
         case "outlineChanged":
             var items: [OutlineChangedItem] = []
@@ -78,8 +79,10 @@ public enum BridgeMessage {
             let elementId = dict["elementId"] as? String
             let classes = dict["classes"] as? [String] ?? []
             let style = dict["inlineStyle"] as? [String: String] ?? [:]
+            let breadcrumb = dict["breadcrumb"] as? [String] ?? []
+            let activeBreadcrumbIndex = (dict["activeBreadcrumbIndex"] as? NSNumber)?.intValue ?? (dict["activeBreadcrumbIndex"] as? Int)
             let textSnippet = dict["textSnippet"] as? String
-            return .elementSelected(tag: tag, elementId: elementId, classes: classes, inlineStyle: style, textSnippet: textSnippet)
+            return .elementSelected(tag: tag, elementId: elementId, classes: classes, inlineStyle: style, breadcrumb: breadcrumb, activeBreadcrumbIndex: activeBreadcrumbIndex, textSnippet: textSnippet)
 
         case "requestImagePaste":
             let mime = dict["mimeType"] as? String ?? "image/png"

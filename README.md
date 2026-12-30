@@ -13,12 +13,12 @@
 [![macOS 14+](https://img.shields.io/badge/macOS-14.0%2B-000000?logo=apple&logoColor=white)](#)
 [![Swift 6](https://img.shields.io/badge/Swift-6.0-F05138?logo=swift&logoColor=white)](#)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero-success)](Package.swift)
-[![133 Tests](https://img.shields.io/badge/Tests-133%20passed-brightgreen)](Tests)
+[![134 Tests](https://img.shields.io/badge/Tests-134%20passed-brightgreen)](Tests)
 [![MIT License](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
 
 <br />
 
-[**Download v1.1.0**](https://github.com/kaii9/folio-html-editor/releases/tag/v1.1.0) &nbsp;•&nbsp;
+[**Download v1.2.0**](https://github.com/kaii9/folio-html-editor/releases/tag/v1.2.0) &nbsp;•&nbsp;
 [Features](#core-features) &nbsp;•&nbsp;
 [Screenshots](#screenshots) &nbsp;•&nbsp;
 [Keyboard Shortcuts](#keyboard-shortcuts) &nbsp;•&nbsp;
@@ -100,6 +100,7 @@ HTML is the most universal and durable document format on the web. However, trad
 - **Floating Formatting Bar & Slash Commands**: Select text to reveal the inline typography toolbar (bold, italic, underline, strikethrough, inline code, highlight markers, links). Type `/` at the beginning of a line to trigger the block insertion menu (H1–H3, paragraphs, callout boxes, code blocks, bullet/numbered lists, task lists, tables, dividers).
 - **Inline Table Editor**: Navigate cells with `Tab` and `Shift-Tab`. Pressing `Enter` or `Tab` in the last cell automatically appends a new row. Hover over table edges to insert or remove rows and columns.
 - **Highlights & Marginalia**: Highlight text in multiple shades, attach notes, and navigate or search annotations directly from the left sidebar.
+- **Canvas Wireframe & Box-Model Overlay (`⌥⌘B`)**: Toggle Figma-style Shadow DOM hover outlines, Margin (orange) / Padding (green) bands, live dimensions badge, and a clickable bottom ancestor breadcrumb bar via the canvas popover, Settings (`⌘,`), or `⌥⌘B`—complete with interactive guides and status confirmation toasts.
 - **Rich Image Workspace**:
   - In both Read and Edit modes, click any image or GIF to open the native **Liquid Glass Lightbox** with smooth zoom, pan, image download, and external preview.
   - In Edit mode, clicking an image opens an action toolbar: zoom preview, file replacement, preset width buttons (50%, 75%, 100%), Alt text editor, transparent PNG extraction, and deletion.
@@ -116,7 +117,7 @@ HTML is the most universal and durable document format on the web. However, trad
 
 ### 4. Smart Reading Experience
 - **Outline Navigation & Reading Memory**: Automatically parses heading hierarchies (`H1`–`H6`) into a navigable sidebar outline with real-time scroll tracking. Remembers and restores the exact scroll position upon reopening.
-- **Eye-Care Reading Themes**: Switch between **Default**, **Warm Paper (Sepia)**, and **Night (Dark)** palettes. Theme adjustments are applied as view-layer styles and never alter the underlying document source code.
+- **Eye-Care Reading Themes**: Switch between **Default**, **Warm Paper (Sepia)**, and **Night (Dark)** palettes via the animated toolbar theme popover. Theme adjustments are applied as view-layer styles and never alter the underlying document source code.
 - **Zero-Latency Search (`⌘F` / `⌥⌘F`)**: Integrated search powered by the WebKit CSS Custom Highlight API highlights occurrences instantly without mutating the DOM or breaking element boundaries.
 - **Optimized for Media-Heavy Documents**: Leverages `content-visibility: auto` to prevent frame drops in long documents containing dozens of animated GIFs. Embedded video `<iframe>`s render in-place without triggering unwanted external browser launches.
 
@@ -163,6 +164,7 @@ HTML is the most universal and durable document format on the web. However, trad
 | `⌘E` | Toggle Visual Editing / Read-only |
 | `⌘0` | Toggle Left Sidebar (Outline / Files / Notes) |
 | `⌥⌘I` | Toggle Right Style Inspector |
+| `⌥⌘B` | Toggle Element Wireframe & Box-Model Overlay |
 | `⌘[` / `⌘]` | Navigate Backward / Forward in Reading History |
 | `⌘+` (`⌘=`) | Zoom In |
 | `⌘-` | Zoom Out |
@@ -204,10 +206,10 @@ HTML is the most universal and durable document format on the web. However, trad
 
 ### Option 1: Direct Download (GitHub Release)
 
-Download pre-built binary packages for macOS (Apple Silicon `arm64`) from [GitHub Releases v1.1.0](https://github.com/kaii9/folio-html-editor/releases/tag/v1.1.0):
+Download pre-built binary packages for macOS (Apple Silicon `arm64`) from [GitHub Releases v1.2.0](https://github.com/kaii9/folio-html-editor/releases/tag/v1.2.0):
 
-- **DMG Installer**: [Folio-v1.1.0-macOS-arm64.dmg](https://github.com/kaii9/folio-html-editor/releases/download/v1.1.0/Folio-v1.1.0-macOS-arm64.dmg) — Open and drag `Folio.app` into `/Applications`.
-- **ZIP Archive**: [Folio-v1.1.0-macOS-arm64.zip](https://github.com/kaii9/folio-html-editor/releases/download/v1.1.0/Folio-v1.1.0-macOS-arm64.zip) — Decompress and move `Folio.app` to `/Applications`.
+- **DMG Installer**: [Folio-v1.2.0-macOS-arm64.dmg](https://github.com/kaii9/folio-html-editor/releases/download/v1.2.0/Folio-v1.2.0-macOS-arm64.dmg) — Open and drag `Folio.app` into `/Applications`.
+- **ZIP Archive**: [Folio-v1.2.0-macOS-arm64.zip](https://github.com/kaii9/folio-html-editor/releases/download/v1.2.0/Folio-v1.2.0-macOS-arm64.zip) — Decompress and move `Folio.app` to `/Applications`.
 
 > **Note on First Launch (Ad-Hoc Signature)**: Folio is signed locally using an ad-hoc certificate. On first launch, macOS Gatekeeper may present an "unidentified developer" notice. If prompted, run the following command once in Terminal:
 > ```bash
@@ -227,7 +229,7 @@ Download pre-built binary packages for macOS (Apple Silicon `arm64`) from [GitHu
 #### Build Commands
 
 ```bash
-# 1. Run unit test suite (133 tests)
+# 1. Run unit test suite (134 tests)
 swift test
 
 # 2. Build release bundle (outputs to dist/Folio.app)
@@ -270,6 +272,7 @@ Folio/
 │       ├── Panels/                      # Sidebar, Inspector, History, Security, Settings
 │       └── Resources/                   # Isolated JavaScript runtimes & CSS overlays
 │           ├── editor-runtime.js        # Core editing engine and Shadow DOM mounting
+│           ├── folio-design-overlay.js  # Shadow DOM wireframe, Margin/Padding box model & size badge
 │           ├── folio-selection-bar.js   # Floating text formatting toolbar
 │           ├── folio-slash-menu.js      # "/" block insertion palette
 │           ├── folio-table-editor.js    # Interactive table editor
@@ -279,7 +282,7 @@ Folio/
 │           └── folio-reader.js          # Reading themes and outline tracker
 │
 ├── Tests/
-│   └── FolioCoreTests/        # 133 Swift Testing unit tests
+│   └── FolioCoreTests/        # 134 Swift Testing unit tests
 └── scripts/
     ├── build_app.sh           # Automated packaging and installation script
     └── generate_icon.swift    # Procedural squircle icon generator

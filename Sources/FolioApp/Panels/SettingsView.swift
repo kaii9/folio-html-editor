@@ -13,6 +13,7 @@ public struct SettingsView: View {
     @State private var autoWrapLines: Bool = AppPreferences.shared.autoWrapLines
     @State private var autoBackup: Bool = AppPreferences.shared.autoBackup
     @State private var autoScanUnknownHTML: Bool = AppPreferences.shared.autoScanUnknownHTML
+    @State private var showDesignOverlay: Bool = AppPreferences.shared.showDesignOverlay
     @State private var trustedDocumentCount: Int = DocumentTrustStore.shared.count()
 
     public init() {}
@@ -81,6 +82,21 @@ public struct SettingsView: View {
                 .onChange(of: defaultViewMode) { _, newMode in
                     AppPreferences.shared.defaultViewMode = newMode
                 }
+
+                Toggle(FolioL10n.text("显示画布元素悬停线框与盒模型", "Show Canvas Element Wireframe & Box Model"), isOn: $showDesignOverlay)
+                    .onChange(of: showDesignOverlay) { _, newValue in
+                        if AppPreferences.shared.showDesignOverlay != newValue {
+                            AppPreferences.shared.showDesignOverlay = newValue
+                            NotificationCenter.default.post(name: .folioPreferencesDidChange, object: nil)
+                        }
+                    }
+
+                Text(FolioL10n.text(
+                    "默认关闭以保持纯净阅读。开启后（或点击画布顶栏线框按钮），鼠标悬停将显示元素边框，点击可查看 Padding / Margin 盒模型与尺寸。",
+                    "Off by default for distraction-free reading. When enabled (or toggled from the canvas bar), hovering outlines elements and clicking displays Padding/Margin box model & dimensions."
+                ))
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
 
             Section(FolioL10n.text("图片插入策略", "Image Insertion Strategy")) {
@@ -142,7 +158,14 @@ public struct SettingsView: View {
         .onAppear {
             appLanguage = AppPreferences.shared.appLanguage
             autoScanUnknownHTML = AppPreferences.shared.autoScanUnknownHTML
+            showDesignOverlay = AppPreferences.shared.showDesignOverlay
             trustedDocumentCount = DocumentTrustStore.shared.count()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .folioPreferencesDidChange)) { _ in
+            let latest = AppPreferences.shared.showDesignOverlay
+            if showDesignOverlay != latest {
+                showDesignOverlay = latest
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: .folioLanguageDidChange)) { _ in
             languageRevision &+= 1

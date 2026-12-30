@@ -44,4 +44,28 @@ import Testing
         UserDefaults.standard.set("non_existent_mode", forKey: key)
         #expect(AppPreferences.shared.windowOpenMode == .hybrid)
     }
+
+    @Test func testShowDesignOverlayDefaultAndPersistence() {
+        let key = "Folio_ShowDesignOverlay"
+        let hadPreviousValue = UserDefaults.standard.object(forKey: key) != nil
+        let saved = UserDefaults.standard.bool(forKey: key)
+        defer {
+            if hadPreviousValue {
+                UserDefaults.standard.set(saved, forKey: key)
+            } else {
+                UserDefaults.standard.removeObject(forKey: key)
+            }
+        }
+
+        UserDefaults.standard.removeObject(forKey: key)
+        #expect(AppPreferences.shared.showDesignOverlay == false)
+
+        AppPreferences.shared.showDesignOverlay = true
+        #expect(AppPreferences.shared.showDesignOverlay == true)
+        #expect(UserDefaults.standard.bool(forKey: key) == true)
+
+        AppPreferences.shared.showDesignOverlay = false
+        #expect(AppPreferences.shared.showDesignOverlay == false)
+        #expect(UserDefaults.standard.bool(forKey: key) == false)
+    }
 }

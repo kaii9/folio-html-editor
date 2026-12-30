@@ -11,6 +11,7 @@ public struct SecurityReviewSheetView: View {
     public let onDismiss: () -> Void
 
     @State private var rememberForFile: Bool = true
+    @State private var languageRevision: Int = 0
 
     public init(
         documentTitle: String,
@@ -53,6 +54,7 @@ public struct SecurityReviewSheetView: View {
     }
 
     public var body: some View {
+        let _ = languageRevision
         VStack(alignment: .leading, spacing: 14) {
             // Top Area
             HStack(alignment: .top, spacing: 14) {
@@ -73,8 +75,8 @@ public struct SecurityReviewSheetView: View {
 
                     Text(
                         isInitialPrompt
-                        ? "已自动在「安全隔离」状态下打开该文档，尚未执行任何页面脚本或外网请求。请确认后选择放行级别："
-                        : "当前安全策略：\(currentPolicy.title)（原生应用桥接始终受独立沙箱保护）"
+                        ? FolioL10n.text("已自动在「安全隔离」状态下打开该文档，尚未执行任何页面脚本或外网请求。请确认后选择放行级别：", "Document opened in Isolated mode automatically without executing page scripts or external network requests. Please choose a security level:")
+                        : FolioL10n.text("当前安全策略：\(currentPolicy.title)（原生应用桥接始终受独立沙箱保护）", "Current security policy: \(currentPolicy.title) (Native bridge is always protected by sandbox)")
                     )
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
@@ -86,7 +88,7 @@ public struct SecurityReviewSheetView: View {
             // Findings List
             if !report.findings.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("检测发现项（\(report.findings.count)）")
+                    Text(FolioL10n.text("检测发现项（\(report.findings.count)）", "Security Findings (\(report.findings.count))"))
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.secondary)
 
@@ -134,13 +136,13 @@ public struct SecurityReviewSheetView: View {
             // External Domains List
             if !report.externalDomains.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("涉及外部域名（\(report.externalDomains.count)）")
+                    Text(FolioL10n.text("涉及外部域名（\(report.externalDomains.count)）", "External Domains (\(report.externalDomains.count))"))
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.secondary)
 
                     let displayed = report.externalDomains.prefix(8).joined(separator: ", ")
                     let summaryText = report.externalDomains.count > 8
-                        ? "\(displayed) 等共 \(report.externalDomains.count) 个域名"
+                        ? (FolioL10n.isChinese ? "\(displayed) 等共 \(report.externalDomains.count) 个域名" : "\(displayed) and \(report.externalDomains.count - 8) more (\(report.externalDomains.count) total)")
                         : displayed
 
                     Text(summaryText)
@@ -164,7 +166,7 @@ public struct SecurityReviewSheetView: View {
 
             // Remember Choice Toggle
             if hasSavedFileURL {
-                Toggle("记住对此文件的选择（文件内容变动后将重新检查）", isOn: $rememberForFile)
+                Toggle(FolioL10n.text("记住对此文件的选择（文件内容变动后将重新检查）", "Remember choice for this file (will re-check if content changes)"), isOn: $rememberForFile)
                     .font(.system(size: 12))
                     .toggleStyle(.checkbox)
                     .padding(.top, 2)
@@ -180,7 +182,7 @@ public struct SecurityReviewSheetView: View {
                     Button {
                         onDismiss()
                     } label: {
-                        Text("完成")
+                        Text(FolioL10n.text("完成", "Done"))
                             .lineLimit(1)
                     }
                     .buttonStyle(.borderedProminent)
@@ -189,7 +191,7 @@ public struct SecurityReviewSheetView: View {
                     Button {
                         onChoosePolicy(.isolated, rememberForFile)
                     } label: {
-                        Text("保持安全隔离")
+                        Text(FolioL10n.text("保持安全隔离", "Keep Isolated"))
                             .lineLimit(1)
                     }
                     .keyboardShortcut(.cancelAction)
@@ -200,7 +202,7 @@ public struct SecurityReviewSheetView: View {
                     Button {
                         onChoosePolicy(.scriptsOnly, rememberForFile)
                     } label: {
-                        Text("仅放行本地脚本")
+                        Text(FolioL10n.text("仅放行本地脚本", "Allow Local Scripts Only"))
                             .lineLimit(1)
                     }
                     .focusEffectDisabled()
@@ -208,7 +210,7 @@ public struct SecurityReviewSheetView: View {
                     Button {
                         onChoosePolicy(.trusted, rememberForFile)
                     } label: {
-                        Text("信任此文件")
+                        Text(FolioL10n.text("信任此文件", "Trust This Document"))
                             .lineLimit(1)
                     }
                     .buttonStyle(.borderedProminent)
@@ -219,6 +221,9 @@ public struct SecurityReviewSheetView: View {
         }
         .padding(20)
         .frame(width: 520)
+        .onReceive(NotificationCenter.default.publisher(for: .folioLanguageDidChange)) { _ in
+            languageRevision &+= 1
+        }
     }
 
     private func severityCapsule(_ severity: SecurityRiskSeverity) -> some View {
@@ -226,13 +231,13 @@ public struct SecurityReviewSheetView: View {
         let color: Color
         switch severity {
         case .high:
-            title = "高风险"
+            title = FolioL10n.text("高风险", "High Risk")
             color = .red
         case .medium:
-            title = "中风险"
+            title = FolioL10n.text("中风险", "Medium Risk")
             color = .orange
         case .low:
-            title = "低风险"
+            title = FolioL10n.text("低风险", "Low Risk")
             color = .blue
         }
         return Text(title)
@@ -253,6 +258,8 @@ public struct SecurityStatusPopoverView: View {
     public let hasSavedFileURL: Bool
     public let onSelectPolicy: (DocumentSecurityPolicy, Bool) -> Void
     public let onOpenReport: () -> Void
+
+    @State private var languageRevision: Int = 0
 
     public init(
         currentPolicy: DocumentSecurityPolicy,
@@ -280,6 +287,7 @@ public struct SecurityStatusPopoverView: View {
     }
 
     public var body: some View {
+        let _ = languageRevision
         VStack(alignment: .leading, spacing: 6) {
             // Header summary
             HStack(alignment: .center, spacing: 8) {
@@ -291,11 +299,11 @@ public struct SecurityStatusPopoverView: View {
                     Text(report.summaryTitle)
                         .font(.system(size: 12.5, weight: .semibold))
                     if !report.externalDomains.isEmpty {
-                        Text("涉及 \(report.externalDomains.count) 个外部域名")
+                        Text(FolioL10n.isChinese ? "涉及 \(report.externalDomains.count) 个外部域名" : "\(report.externalDomains.count) external domain\(report.externalDomains.count == 1 ? "" : "s")")
                             .font(.system(size: 11))
                             .foregroundStyle(.secondary)
                     } else if report.isClean {
-                        Text("纯静态安全内容")
+                        Text(FolioL10n.text("纯静态安全内容", "Pure static safe content"))
                             .font(.system(size: 11))
                             .foregroundStyle(.secondary)
                     }
@@ -356,7 +364,7 @@ public struct SecurityStatusPopoverView: View {
                 onOpenReport()
             } label: {
                 HStack {
-                    Text("查看详细扫描报告…")
+                    Text(FolioL10n.text("查看详细扫描报告…", "View Detailed Report…"))
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(Color.accentColor)
                     Spacer()
@@ -373,5 +381,8 @@ public struct SecurityStatusPopoverView: View {
         }
         .padding(12)
         .frame(width: 312)
+        .onReceive(NotificationCenter.default.publisher(for: .folioLanguageDidChange)) { _ in
+            languageRevision &+= 1
+        }
     }
 }

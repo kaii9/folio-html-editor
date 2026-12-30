@@ -111,12 +111,14 @@ public final class InspectorViewModel: ObservableObject {
 public struct InspectorView: View {
     @ObservedObject public var viewModel: InspectorViewModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var languageRevision: Int = 0
 
     public init(viewModel: InspectorViewModel) {
         self.viewModel = viewModel
     }
 
     public var body: some View {
+        let _ = languageRevision
         VStack(spacing: 0) {
             headerView
 
@@ -130,6 +132,9 @@ public struct InspectorView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.bar)
+        .onReceive(NotificationCenter.default.publisher(for: .folioLanguageDidChange)) { _ in
+            languageRevision &+= 1
+        }
     }
 
     // MARK: - 42pt Header
@@ -137,9 +142,9 @@ public struct InspectorView: View {
     private var headerView: some View {
         HStack(spacing: 12) {
             HStack(spacing: 12) {
-                tabButton(title: "元素", tabIndex: 0, tip: "元素属性检查器")
-                tabButton(title: "主题", tabIndex: 1, tip: "主题变量与可视化调色")
-                tabButton(title: "CSS", tabIndex: 2, tip: "文档样式块检查器")
+                tabButton(title: FolioL10n.text("元素", "Element"), tabIndex: 0, tip: FolioL10n.text("元素属性检查器", "Element Inspector"))
+                tabButton(title: FolioL10n.text("主题", "Theme"), tabIndex: 1, tip: FolioL10n.text("主题变量与可视化调色", "Theme Variables & Color Palette"))
+                tabButton(title: "CSS", tabIndex: 2, tip: FolioL10n.text("文档样式块检查器", "Document Style Block Inspector"))
             }
 
             Spacer(minLength: 0)
@@ -176,12 +181,12 @@ public struct InspectorView: View {
             VStack(alignment: .leading, spacing: 14) {
                 // Section 1: Tag & ID
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("标签与标识符")
+                    Text(FolioL10n.text("标签与标识符", "Tag & Identifier"))
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(.secondary)
 
                     HStack(spacing: 8) {
-                        Text("标签")
+                        Text(FolioL10n.text("标签", "Tag"))
                             .font(.system(size: 12))
                             .foregroundStyle(.secondary)
                             .frame(width: 32, alignment: .leading)
@@ -227,12 +232,12 @@ public struct InspectorView: View {
 
                 // Section 2: Class Names
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("CLASS 类名")
+                    Text(FolioL10n.text("CLASS 类名", "Class Names"))
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(.secondary)
 
                     if viewModel.classList.isEmpty {
-                        Text("无类名")
+                        Text(FolioL10n.text("无类名", "No classes"))
                             .font(.system(size: 12))
                             .foregroundStyle(.secondary.opacity(0.8))
                     } else {
@@ -260,7 +265,7 @@ public struct InspectorView: View {
                     }
 
                     HStack(spacing: 6) {
-                        TextField("添加类名...", text: $viewModel.newClassInput)
+                        TextField(FolioL10n.text("添加类名...", "Add class..."), text: $viewModel.newClassInput)
                             .textFieldStyle(.plain)
                             .font(.system(size: 11.5, design: .monospaced))
                             .padding(.horizontal, 8)
@@ -284,8 +289,8 @@ public struct InspectorView: View {
                                 .font(.system(size: 11, weight: .medium))
                         }
                         .buttonStyle(FolioInteractiveButtonStyle(horizontalPadding: 7, verticalPadding: 4))
-                        .help("添加类名")
-                        .accessibilityLabel("添加类名")
+                        .help(FolioL10n.text("添加类名", "Add Class"))
+                        .accessibilityLabel(FolioL10n.text("添加类名", "Add Class"))
                     }
                 }
 
@@ -294,7 +299,7 @@ public struct InspectorView: View {
                 // Section 3: Quick Typography & Style Adjustments
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
-                        Text("快捷排版与样式")
+                        Text(FolioL10n.text("快捷排版与样式", "Quick Typography & Styles"))
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(.secondary)
 
@@ -307,16 +312,16 @@ public struct InspectorView: View {
 
                     // Text Alignment (4 icon buttons)
                     HStack(spacing: 8) {
-                        Text("对齐")
+                        Text(FolioL10n.text("对齐", "Align"))
                             .font(.system(size: 12))
                             .foregroundStyle(.secondary)
                             .frame(width: 32, alignment: .leading)
 
                         HStack(spacing: 4) {
-                            alignmentButton(mode: "left", icon: "text.alignleft", tip: "左对齐")
-                            alignmentButton(mode: "center", icon: "text.aligncenter", tip: "居中对齐")
-                            alignmentButton(mode: "right", icon: "text.alignright", tip: "右对齐")
-                            alignmentButton(mode: "justify", icon: "text.justify", tip: "两端对齐")
+                            alignmentButton(mode: "left", icon: "text.alignleft", tip: FolioL10n.text("左对齐", "Align Left"))
+                            alignmentButton(mode: "center", icon: "text.aligncenter", tip: FolioL10n.text("居中对齐", "Align Center"))
+                            alignmentButton(mode: "right", icon: "text.alignright", tip: FolioL10n.text("右对齐", "Align Right"))
+                            alignmentButton(mode: "justify", icon: "text.justify", tip: FolioL10n.text("两端对齐", "Justify"))
                         }
 
                         Spacer()
@@ -325,7 +330,7 @@ public struct InspectorView: View {
                     // Top Margin
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
-                            Text("上边距")
+                            Text(FolioL10n.text("上边距", "Margin Top"))
                                 .font(.system(size: 12))
                                 .foregroundStyle(.secondary)
                             Spacer()
@@ -343,7 +348,7 @@ public struct InspectorView: View {
                     // Bottom Margin
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
-                            Text("下边距")
+                            Text(FolioL10n.text("下边距", "Margin Bottom"))
                                 .font(.system(size: 12))
                                 .foregroundStyle(.secondary)
                             Spacer()
@@ -361,7 +366,7 @@ public struct InspectorView: View {
                     // Padding (0...36)
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
-                            Text("内边距")
+                            Text(FolioL10n.text("内边距", "Padding"))
                                 .font(.system(size: 12))
                                 .foregroundStyle(.secondary)
                             Spacer()
@@ -379,7 +384,7 @@ public struct InspectorView: View {
                     // Border Radius (0...24)
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
-                            Text("圆角")
+                            Text(FolioL10n.text("圆角", "Border Radius"))
                                 .font(.system(size: 12))
                                 .foregroundStyle(.secondary)
                             Spacer()
@@ -406,7 +411,7 @@ public struct InspectorView: View {
             Button {
                 viewModel.applyToClassScope = false
             } label: {
-                Text("仅此元素")
+                Text(FolioL10n.text("仅此元素", "This Element"))
                     .font(.system(size: 10.5, weight: !viewModel.applyToClassScope ? .semibold : .regular))
                     .foregroundStyle(!viewModel.applyToClassScope ? Color.primary : Color.secondary)
                     .padding(.horizontal, 7)
@@ -414,13 +419,13 @@ public struct InspectorView: View {
                     .background(!viewModel.applyToClassScope ? Color.primary.opacity(0.12) : Color.clear)
             }
             .buttonStyle(.plain)
-            .help("仅修改当前选中元素的内联样式")
+            .help(FolioL10n.text("仅修改当前选中元素的内联样式", "Modify inline styles for this element only"))
 
             Button {
                 viewModel.applyToClassScope = true
             } label: {
                 HStack(spacing: 2) {
-                    Text("同步")
+                    Text(FolioL10n.text("同步", "Sync"))
                     Text(".\(viewModel.selectedClassForScope)")
                         .font(.system(size: 10.5, weight: .medium, design: .monospaced))
                 }
@@ -431,7 +436,7 @@ public struct InspectorView: View {
                 .background(viewModel.applyToClassScope ? Color.primary.opacity(0.12) : Color.clear)
             }
             .buttonStyle(.plain)
-            .help("同步修改 .\(viewModel.selectedClassForScope) 规则到样式表")
+            .help(FolioL10n.text("同步修改 .\(viewModel.selectedClassForScope) 规则到样式表", "Sync changes to .\(viewModel.selectedClassForScope) in stylesheet"))
         }
         .background(Color.primary.opacity(0.05))
         .clipShape(Capsule())
@@ -471,7 +476,7 @@ public struct InspectorView: View {
                             .foregroundStyle(.secondary.opacity(0.55))
                             .padding(.top, 36)
 
-                        Text("当前文档未定义 :root CSS 变量")
+                        Text(FolioL10n.text("当前文档未定义 :root CSS 变量", "No :root CSS variables defined in document"))
                             .font(.system(size: 12.5, weight: .medium))
                             .foregroundStyle(.secondary)
 
@@ -481,19 +486,19 @@ public struct InspectorView: View {
                             HStack(spacing: 5) {
                                 Image(systemName: "plus")
                                     .font(.system(size: 11, weight: .medium))
-                                Text("插入基础主题变量")
+                                Text(FolioL10n.text("插入基础主题变量", "Insert Base Theme Variables"))
                                     .font(.system(size: 12, weight: .medium))
                             }
                         }
                         .buttonStyle(FolioInteractiveButtonStyle(horizontalPadding: 10, verticalPadding: 5))
-                        .help("向样式表中插入基础主题变量")
+                        .help(FolioL10n.text("向样式表中插入基础主题变量", "Insert base theme variables into stylesheet"))
                     }
                     .frame(maxWidth: .infinity)
                     .padding(16)
                 } else {
                     // Section 1: Variables List
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("CSS 变量")
+                        Text(FolioL10n.text("CSS 变量", "CSS Variables"))
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(.secondary)
 
@@ -508,15 +513,15 @@ public struct InspectorView: View {
 
                     // Section 2: Theme Presets
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("主题预设")
+                        Text(FolioL10n.text("主题预设", "Theme Presets"))
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(.secondary)
 
                         LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-                            presetButton(name: "极简白", bg: "#ffffff", text: "#1d1d1f", accent: "#0071e3")
-                            presetButton(name: "暖沙护眼", bg: "#f8f4ec", text: "#2c261f", accent: "#b45309")
-                            presetButton(name: "深空暗黑", bg: "#161618", text: "#f5f5f7", accent: "#0a84ff")
-                            presetButton(name: "森林墨绿", bg: "#f5f8f6", text: "#1b2a22", accent: "#15803d")
+                            presetButton(name: FolioL10n.text("极简白", "Minimal White"), bg: "#ffffff", text: "#1d1d1f", accent: "#0071e3")
+                            presetButton(name: FolioL10n.text("暖沙护眼", "Warm Sand"), bg: "#f8f4ec", text: "#2c261f", accent: "#b45309")
+                            presetButton(name: FolioL10n.text("深空暗黑", "Space Dark"), bg: "#161618", text: "#f5f5f7", accent: "#0a84ff")
+                            presetButton(name: FolioL10n.text("森林墨绿", "Forest Green"), bg: "#f5f8f6", text: "#1b2a22", accent: "#15803d")
                         }
                     }
                 }
@@ -561,7 +566,7 @@ public struct InspectorView: View {
                         }
                     }
             } else {
-                TextField("值", text: bindingForVariableText(variable))
+                TextField(FolioL10n.text("值", "Value"), text: bindingForVariableText(variable))
                     .textFieldStyle(.plain)
                     .font(.system(size: 11.5, design: .monospaced))
                     .padding(.horizontal, 6)
@@ -650,7 +655,7 @@ public struct InspectorView: View {
             )
         }
         .buttonStyle(.plain)
-        .help("应用 \(name) 预设")
+        .help(FolioL10n.text("应用 \(name) 预设", "Apply \(name) preset"))
     }
 
     private func applyPreset(bg: String, text: String, accent: String) {
@@ -689,7 +694,7 @@ public struct InspectorView: View {
                             .foregroundStyle(.secondary.opacity(0.55))
                             .padding(.top, 36)
 
-                        Text("当前文档没有 <style> 样式块")
+                        Text(FolioL10n.text("当前文档没有 <style> 样式块", "No <style> blocks in current document"))
                             .font(.system(size: 12.5, weight: .medium))
                             .foregroundStyle(.secondary)
 
@@ -699,12 +704,12 @@ public struct InspectorView: View {
                             HStack(spacing: 5) {
                                 Image(systemName: "plus")
                                     .font(.system(size: 11, weight: .medium))
-                                Text("新建 <style>")
+                                Text(FolioL10n.text("新建 <style>", "New <style>"))
                                     .font(.system(size: 12, weight: .medium))
                             }
                         }
                         .buttonStyle(FolioInteractiveButtonStyle(horizontalPadding: 10, verticalPadding: 5))
-                        .help("添加新的 style 标签")
+                        .help(FolioL10n.text("添加新的 style 标签", "Add new style tag"))
                     }
                     .frame(maxWidth: .infinity)
                     .padding(16)
@@ -712,7 +717,7 @@ public struct InspectorView: View {
                     ForEach(Array(viewModel.styleBlocks.enumerated()), id: \.offset) { index, block in
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
-                                Text("样式块 #\(index + 1)")
+                                Text(FolioL10n.text("样式块 #\(index + 1)", "Style Block #\(index + 1)"))
                                     .font(.system(size: 11.5, weight: .semibold))
                                     .foregroundStyle(.secondary)
                                 if !block.id.isEmpty {
@@ -872,7 +877,7 @@ private struct ClassChipView: View {
                 }
             }
             .buttonStyle(.plain)
-            .help("选择 .\(name) 作为样式同步作用域")
+            .help(FolioL10n.text("选择 .\(name) 作为样式同步作用域", "Select .\(name) as style sync scope"))
 
             Button(action: onDelete) {
                 Image(systemName: "xmark")
@@ -880,7 +885,7 @@ private struct ClassChipView: View {
                     .foregroundStyle(isHovered ? Color.primary : Color.secondary)
             }
             .buttonStyle(.plain)
-            .help("移除类名 \(name)")
+            .help(FolioL10n.text("移除类名 \(name)", "Remove class \(name)"))
         }
         .padding(.horizontal, 7)
         .padding(.vertical, 3)

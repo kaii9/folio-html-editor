@@ -11,6 +11,15 @@ public enum VersionCompareTab: String, CaseIterable, Identifiable {
 
     public var id: String { rawValue }
 
+    public var title: String {
+        switch self {
+        case .sourceDiff:
+            return FolioL10n.text("源码对比", "Source Diff")
+        case .visualDiff:
+            return FolioL10n.text("效果对比", "Visual Diff")
+        }
+    }
+
     public var symbolName: String {
         switch self {
         case .sourceDiff:
@@ -26,6 +35,15 @@ public enum SourceDiffScope: String, CaseIterable, Identifiable {
     case fullSource = "完整源码"
 
     public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .hunksOnly:
+            return FolioL10n.text("仅看变更", "Changes Only")
+        case .fullSource:
+            return FolioL10n.text("完整源码", "Full Source")
+        }
+    }
 }
 
 // MARK: - ViewModel
@@ -166,13 +184,13 @@ public final class VersionHistoryViewModel: ObservableObject {
                 self.snapshotNoteDraft = ""
                 switch outcome {
                 case .created(let snapshot):
-                    self.feedbackMessage = "已创建手动快照"
+                    self.feedbackMessage = FolioL10n.text("已创建手动快照", "Manual snapshot created")
                     self.reloadSnapshots(preferredID: snapshot.id)
                 case .deduplicated(let snapshot):
-                    self.feedbackMessage = "内容未变化，已是最新快照"
+                    self.feedbackMessage = FolioL10n.text("内容未变化，已是最新快照", "No changes, already at latest snapshot")
                     self.reloadSnapshots(preferredID: snapshot.id)
                 case .none:
-                    self.feedbackMessage = "保存快照失败"
+                    self.feedbackMessage = FolioL10n.text("保存快照失败", "Failed to save snapshot")
                 }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
                     if self?.feedbackMessage != nil {
@@ -210,7 +228,7 @@ public final class VersionHistoryViewModel: ObservableObject {
                 if success {
                     self.onClose()
                 } else {
-                    self.feedbackMessage = "恢复历史版本失败"
+                    self.feedbackMessage = FolioL10n.text("恢复历史版本失败", "Failed to restore version")
                 }
             }
         }
@@ -228,13 +246,16 @@ private let snapshotDateFormatter: DateFormatter = {
 private func relativeTimeDisplay(for timestamp: TimeInterval) -> String {
     let diff = Int(Date().timeIntervalSince1970 - timestamp)
     if diff < 60 {
-        return "刚刚"
+        return FolioL10n.text("刚刚", "Just now")
     } else if diff < 3600 {
-        return "\(max(1, diff / 60)) 分钟前"
+        let mins = max(1, diff / 60)
+        return FolioL10n.isChinese ? "\(mins) 分钟前" : (mins == 1 ? "1 min ago" : "\(mins) mins ago")
     } else if diff < 86400 {
-        return "\(diff / 3600) 小时前"
+        let hours = diff / 3600
+        return FolioL10n.isChinese ? "\(hours) 小时前" : (hours == 1 ? "1 hr ago" : "\(hours) hrs ago")
     } else {
-        return "\(diff / 86400) 天前"
+        let days = diff / 86400
+        return FolioL10n.isChinese ? "\(days) 天前" : (days == 1 ? "1 day ago" : "\(days) days ago")
     }
 }
 
@@ -279,6 +300,7 @@ public struct VersionHistoryView: View {
     @ObservedObject public var viewModel: VersionHistoryViewModel
     @StateObject private var scrollSyncCoordinator = VisualDiffScrollSyncCoordinator()
     @State private var isShowingRestoreAlert: Bool = false
+    @State private var languageRevision: Int = 0
     @Namespace private var compareTabNS
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -288,6 +310,7 @@ public struct VersionHistoryView: View {
     }
 
     public var body: some View {
+        let _ = languageRevision
         HStack(spacing: 0) {
             timelineSidebarView
                 .frame(width: 268)
@@ -306,6 +329,9 @@ public struct VersionHistoryView: View {
         .onChange(of: viewModel.isVisualScrollSyncEnabled) { _, newValue in
             scrollSyncCoordinator.isSyncEnabled = newValue
         }
+        .onReceive(NotificationCenter.default.publisher(for: .folioLanguageDidChange)) { _ in
+            languageRevision &+= 1
+        }
     }
 
     // MARK: - Left Timeline Sidebar
@@ -315,7 +341,7 @@ public struct VersionHistoryView: View {
             // Top 52 pt header bar
             HStack {
                 HStack(spacing: 6) {
-                    Text("历史版本")
+                    Text(FolioL10n.text("历史版本", "Version History"))
                         .font(.system(size: 13, weight: .semibold))
                         .lineLimit(1)
                     Text("\(viewModel.snapshots.count)")
@@ -342,8 +368,8 @@ public struct VersionHistoryView: View {
                     verticalPadding: 4
                 ))
                 .disabled(viewModel.documentURL == nil)
-                .help(viewModel.documentURL == nil ? "请先保存文档" : "保存当前快照")
-                .accessibilityLabel("保存快照")
+                .help(viewModel.documentURL == nil ? FolioL10n.text("请先保存文档", "Save document first") : FolioL10n.text("保存当前快照", "Save Current Snapshot"))
+                .accessibilityLabel(FolioL10n.text("保存快照", "Save Snapshot"))
                 .focusEffectDisabled()
             }
             .frame(height: 52)
@@ -361,14 +387,14 @@ public struct VersionHistoryView: View {
             if viewModel.isShowingCreateNote {
                 VStack(spacing: 6) {
                     HStack(spacing: 6) {
-                        TextField("输入快照备注（可选）", text: $viewModel.snapshotNoteDraft)
+                        TextField(FolioL10n.text("输入快照备注（可选）", "Snapshot note (optional)"), text: $viewModel.snapshotNoteDraft)
                             .textFieldStyle(.roundedBorder)
                             .font(.system(size: 12))
                             .onSubmit {
                                 viewModel.createManualSnapshot()
                             }
 
-                        Button("保存") {
+                        Button(FolioL10n.text("保存", "Save")) {
                             viewModel.createManualSnapshot()
                         }
                         .buttonStyle(.borderedProminent)
@@ -406,7 +432,7 @@ public struct VersionHistoryView: View {
                     Image(systemName: "clock.arrow.circlepath")
                         .font(.system(size: 32))
                         .foregroundColor(.secondary.opacity(0.5))
-                    Text(viewModel.documentURL == nil ? "保存文档后将自动记录历史版本快照" : "暂无历史版本快照，点击右上角保存当前快照")
+                    Text(viewModel.documentURL == nil ? FolioL10n.text("保存文档后将自动记录历史版本快照", "Snapshots will be recorded after saving the document") : FolioL10n.text("暂无历史版本快照，点击右上角保存当前快照", "No version snapshots yet. Click + to save current snapshot"))
                         .font(.system(size: 12))
                         .foregroundColor(.secondary)
                         .multilineTextAlignment(.center)
@@ -487,12 +513,12 @@ public struct VersionHistoryView: View {
                         .truncationMode(.tail)
 
                     if viewModel.isComputingDiff {
-                        Text("正在计算差异...")
+                        Text(FolioL10n.text("正在计算差异...", "Computing diff..."))
                             .font(.system(size: 11))
                             .foregroundColor(.secondary)
                             .lineLimit(1)
                     } else if viewModel.diffResult.stats.isIdentical {
-                        Text("内容完全一致")
+                        Text(FolioL10n.text("内容完全一致", "Identical content"))
                             .font(.system(size: 11, weight: .medium))
                             .foregroundColor(.secondary)
                             .padding(.horizontal, 6)
@@ -507,7 +533,7 @@ public struct VersionHistoryView: View {
                             Text("-\(viewModel.diffResult.stats.removedLines)")
                                 .font(.system(size: 11, weight: .semibold))
                                 .foregroundColor(.red)
-                            Text("· \(viewModel.diffResult.stats.hunkCount) 处变更")
+                            Text(FolioL10n.isChinese ? "· \(viewModel.diffResult.stats.hunkCount) 处变更" : "· \(viewModel.diffResult.stats.hunkCount) changes")
                                 .font(.system(size: 11))
                                 .foregroundColor(.secondary)
                         }
@@ -515,7 +541,7 @@ public struct VersionHistoryView: View {
                     }
                 }
             } else {
-                Text("未选择快照")
+                Text(FolioL10n.text("未选择快照", "No snapshot selected"))
                     .font(.system(size: 12.5, weight: .medium))
                     .foregroundColor(.secondary)
                     .lineLimit(1)
@@ -536,7 +562,7 @@ public struct VersionHistoryView: View {
                     HStack(spacing: 5) {
                         Image(systemName: tab.symbolName)
                             .font(.system(size: 11.5, weight: .medium))
-                        Text(tab.rawValue)
+                        Text(tab.title)
                             .font(.system(size: 12.5, weight: .medium))
                             .lineLimit(1)
                     }
@@ -553,7 +579,7 @@ public struct VersionHistoryView: View {
                 }
                 .buttonStyle(.plain)
                 .focusEffectDisabled()
-                .accessibilityLabel(tab.rawValue)
+                .accessibilityLabel(tab.title)
             }
         }
         .padding(3)
@@ -580,7 +606,7 @@ public struct VersionHistoryView: View {
 
     private var rightHeaderActions: some View {
         HStack(spacing: 10) {
-            Button("恢复此版本") {
+            Button(FolioL10n.text("恢复此版本", "Restore This Version")) {
                 isShowingRestoreAlert = true
             }
             .buttonStyle(.borderedProminent)
@@ -592,16 +618,16 @@ public struct VersionHistoryView: View {
                 viewModel.isRestoring
             )
             .focusEffectDisabled()
-            .alert("恢复此历史版本？", isPresented: $isShowingRestoreAlert) {
-                Button("取消", role: .cancel) {}
-                Button("恢复此版本", role: .destructive) {
+            .alert(FolioL10n.text("恢复此历史版本？", "Restore this version?"), isPresented: $isShowingRestoreAlert) {
+                Button(FolioL10n.text("取消", "Cancel"), role: .cancel) {}
+                Button(FolioL10n.text("恢复此版本", "Restore This Version"), role: .destructive) {
                     viewModel.restoreSelectedSnapshot()
                 }
             } message: {
-                Text("回滚前会自动将当前内容保存为「回滚前备份」，且支持 ⌘Z 撤销。")
+                Text(FolioL10n.text("回滚前会自动将当前内容保存为「回滚前备份」，且支持 ⌘Z 撤销。", "A pre-restore backup will be created automatically, and you can undo with ⌘Z."))
             }
 
-            Button("完成") {
+            Button(FolioL10n.text("完成", "Done")) {
                 viewModel.onClose()
             }
             .buttonStyle(FolioInteractiveButtonStyle(horizontalPadding: 10, verticalPadding: 5))
@@ -622,7 +648,7 @@ public struct VersionHistoryView: View {
                     Circle()
                         .fill(Color.orange)
                         .frame(width: 8, height: 8)
-                    Text("快照版本 · \(viewModel.selectedSnapshot?.label ?? "未选择")")
+                    Text(FolioL10n.text("快照版本 · \(viewModel.selectedSnapshot?.label ?? "未选择")", "Snapshot · \(viewModel.selectedSnapshot?.label ?? "None")"))
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundColor(.secondary)
                         .lineLimit(1)
@@ -650,10 +676,10 @@ public struct VersionHistoryView: View {
                         Image(systemName: "doc.text.magnifyingglass")
                             .font(.system(size: 32))
                             .foregroundColor(.secondary.opacity(0.5))
-                        Text("未选择历史快照")
+                        Text(FolioL10n.text("未选择历史快照", "No Snapshot Selected"))
                             .font(.system(size: 13, weight: .medium))
                             .foregroundColor(.secondary)
-                        Text("在左侧选择任意快照即可并排对比渲染效果")
+                        Text(FolioL10n.text("在左侧选择任意快照即可并排对比渲染效果", "Select any snapshot on the left to compare visual rendering side by side"))
                             .font(.system(size: 11.5))
                             .foregroundColor(.secondary.opacity(0.8))
                             .multilineTextAlignment(.center)
@@ -674,7 +700,7 @@ public struct VersionHistoryView: View {
                     Circle()
                         .fill(Color.green)
                         .frame(width: 8, height: 8)
-                    Text("当前版本")
+                    Text(FolioL10n.text("当前版本", "Current Version"))
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundColor(.secondary)
                         .lineLimit(1)
@@ -687,7 +713,7 @@ public struct VersionHistoryView: View {
                         HStack(spacing: 4) {
                             Image(systemName: viewModel.isVisualScrollSyncEnabled ? "link" : "link.badge.plus")
                                 .font(.system(size: 11))
-                            Text("同步滚动")
+                            Text(FolioL10n.text("同步滚动", "Sync Scroll"))
                                 .font(.system(size: 11, weight: .medium))
                         }
                     }
@@ -697,7 +723,7 @@ public struct VersionHistoryView: View {
                         verticalPadding: 2.5
                     ))
                     .focusEffectDisabled()
-                    .help("切换左右渲染视图按比例同步滚动")
+                    .help(FolioL10n.text("切换左右渲染视图按比例同步滚动", "Toggle proportional scroll sync between views"))
                 }
                 .frame(height: 32)
                 .padding(.horizontal, 12)
@@ -748,7 +774,7 @@ private struct SnapshotRowView: View {
                     }
                     .buttonStyle(.plain)
                     .focusEffectDisabled()
-                    .help("删除此快照")
+                    .help(FolioL10n.text("删除此快照", "Delete this snapshot"))
                 }
             }
 
@@ -760,7 +786,7 @@ private struct SnapshotRowView: View {
 
                 Spacer()
 
-                Text("\(snapshot.lineCount) 行 · \(formatSnapshotBytes(snapshot.byteCount))")
+                Text(FolioL10n.text("\(snapshot.lineCount) 行 · \(formatSnapshotBytes(snapshot.byteCount))", "\(snapshot.lineCount) lines · \(formatSnapshotBytes(snapshot.byteCount))"))
                     .font(.system(size: 10.5))
                     .foregroundColor(.secondary.opacity(0.8))
                     .lineLimit(1)
@@ -832,7 +858,7 @@ private struct SourceDiffView: View {
                             Button {
                                 viewModel.sourceDiffScope = scope
                             } label: {
-                                Text(scope.rawValue)
+                                Text(scope.title)
                                     .font(.system(size: 11.5, weight: isSelected ? .medium : .regular))
                                     .foregroundColor(isSelected ? .primary : .secondary)
                                     .padding(.horizontal, 9)
@@ -853,7 +879,7 @@ private struct SourceDiffView: View {
 
                     if viewModel.sourceDiffScope == .hunksOnly && !viewModel.diffResult.hunks.isEmpty {
                         HStack(spacing: 6) {
-                            Text("第 \(viewModel.activeHunkIndex + 1)/\(viewModel.diffResult.hunks.count) 处")
+                            Text(FolioL10n.isChinese ? "第 \(viewModel.activeHunkIndex + 1)/\(viewModel.diffResult.hunks.count) 处" : "\(viewModel.activeHunkIndex + 1) of \(viewModel.diffResult.hunks.count)")
                                 .font(.system(size: 11.5))
                                 .foregroundColor(.secondary)
 
@@ -907,10 +933,10 @@ private struct SourceDiffView: View {
                         Image(systemName: "doc.text.magnifyingglass")
                             .font(.system(size: 32))
                             .foregroundColor(.secondary.opacity(0.5))
-                        Text("请先在左侧选择历史快照")
+                        Text(FolioL10n.text("请先在左侧选择历史快照", "Select a snapshot on the left"))
                             .font(.system(size: 13, weight: .medium))
                             .foregroundColor(.secondary)
-                        Text("在左侧选择任意快照即可查看详细代码差异")
+                        Text(FolioL10n.text("在左侧选择任意快照即可查看详细代码差异", "Select any snapshot on the left to inspect detailed code diff"))
                             .font(.system(size: 11.5))
                             .foregroundColor(.secondary.opacity(0.8))
                         Spacer()
@@ -920,7 +946,7 @@ private struct SourceDiffView: View {
                     VStack(spacing: 8) {
                         ProgressView()
                             .controlSize(.small)
-                        Text("正在计算差异...")
+                        Text(FolioL10n.text("正在计算差异...", "Computing diff..."))
                             .font(.system(size: 12))
                             .foregroundColor(.secondary)
                     }
@@ -930,10 +956,10 @@ private struct SourceDiffView: View {
                         Image(systemName: "checkmark.circle")
                             .font(.system(size: 32))
                             .foregroundColor(.green)
-                        Text("所选快照与当前内容完全一致")
+                        Text(FolioL10n.text("所选快照与当前内容完全一致", "Selected snapshot is identical to current content"))
                             .font(.system(size: 13, weight: .medium))
                             .foregroundColor(.secondary)
-                        Button("查看完整源码") {
+                        Button(FolioL10n.text("查看完整源码", "View Full Source")) {
                             viewModel.sourceDiffScope = .fullSource
                         }
                         .buttonStyle(.bordered)

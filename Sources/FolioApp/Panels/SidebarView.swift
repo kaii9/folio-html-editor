@@ -24,12 +24,14 @@ public struct SidebarView: View {
     @Namespace private var sidebarRowNS
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selectedFileURL: URL? = nil
+    @State private var languageRevision: Int = 0
 
     public init(viewModel: SidebarViewModel) {
         self.viewModel = viewModel
     }
 
     public var body: some View {
+        let _ = languageRevision
         VStack(spacing: 0) {
             headerView
 
@@ -46,6 +48,9 @@ public struct SidebarView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.bar)
+        .onReceive(NotificationCenter.default.publisher(for: .folioLanguageDidChange)) { _ in
+            languageRevision &+= 1
+        }
     }
 
     // MARK: - 42pt Header
@@ -60,13 +65,13 @@ public struct SidebarView: View {
                         viewModel.selectedTab = 1
                     }
                 } label: {
-                    Text("文稿")
+                    Text(FolioL10n.text("文稿", "Documents"))
                         .font(.system(size: 12.5, weight: viewModel.selectedTab == 1 ? .semibold : .regular))
                         .foregroundStyle(viewModel.selectedTab == 1 ? Color.primary : Color.secondary)
                 }
                 .buttonStyle(.plain)
-                .help("文稿文件列表")
-                .accessibilityLabel("文稿文件列表")
+                .help(FolioL10n.text("文稿文件列表", "Document Files"))
+                .accessibilityLabel(FolioL10n.text("文稿文件列表", "Document Files"))
 
                 Button {
                     let anim: Animation? = reduceMotion ? nil : .easeOut(duration: 0.14)
@@ -74,13 +79,13 @@ public struct SidebarView: View {
                         viewModel.selectedTab = 0
                     }
                 } label: {
-                    Text("大纲")
+                    Text(FolioL10n.text("大纲", "Outline"))
                         .font(.system(size: 12.5, weight: viewModel.selectedTab == 0 ? .semibold : .regular))
                         .foregroundStyle(viewModel.selectedTab == 0 ? Color.primary : Color.secondary)
                 }
                 .buttonStyle(.plain)
-                .help("文档结构大纲")
-                .accessibilityLabel("文档结构大纲")
+                .help(FolioL10n.text("文档结构大纲", "Document Outline"))
+                .accessibilityLabel(FolioL10n.text("文档结构大纲", "Document Outline"))
 
                 Button {
                     let anim: Animation? = reduceMotion ? nil : .easeOut(duration: 0.14)
@@ -89,7 +94,7 @@ public struct SidebarView: View {
                     }
                 } label: {
                     HStack(spacing: 4) {
-                        Text("批注")
+                        Text(FolioL10n.text("批注", "Annotations"))
                             .font(.system(size: 12.5, weight: viewModel.selectedTab == 2 ? .semibold : .regular))
                             .foregroundStyle(viewModel.selectedTab == 2 ? Color.primary : Color.secondary)
 
@@ -101,8 +106,8 @@ public struct SidebarView: View {
                     }
                 }
                 .buttonStyle(.plain)
-                .help("文档批注与高亮列表")
-                .accessibilityLabel("文档批注与高亮列表")
+                .help(FolioL10n.text("文档批注与高亮列表", "Document Annotations and Highlights"))
+                .accessibilityLabel(FolioL10n.text("文档批注与高亮列表", "Document Annotations and Highlights"))
             }
 
             Spacer(minLength: 0)
@@ -115,8 +120,8 @@ public struct SidebarView: View {
                     .foregroundStyle(.secondary)
             }
             .buttonStyle(FolioInteractiveButtonStyle(horizontalPadding: 5, verticalPadding: 4))
-            .help("打开文件夹 (⇧⌘O)")
-            .accessibilityLabel("打开文件夹")
+            .help(FolioL10n.text("打开文件夹 (⇧⌘O)", "Open Folder (⇧⌘O)"))
+            .accessibilityLabel(FolioL10n.text("打开文件夹", "Open Folder"))
         }
         .padding(.horizontal, 12)
         .frame(height: FolioMetrics.paneHeaderHeight)
@@ -137,10 +142,10 @@ public struct SidebarView: View {
                         .font(.system(size: 26))
                         .foregroundStyle(.secondary.opacity(0.55))
                         .padding(.top, 40)
-                    Text("暂无大纲")
+                    Text(FolioL10n.text("暂无大纲", "No Outline"))
                         .font(.system(size: 12.5, weight: .medium))
                         .foregroundStyle(.secondary)
-                    Text("添加 H1–H6 标题后自动生成")
+                    Text(FolioL10n.text("添加 H1–H6 标题后自动生成", "Automatically generated after adding H1–H6 headings"))
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary.opacity(0.8))
                         .multilineTextAlignment(.center)
@@ -202,7 +207,7 @@ public struct SidebarView: View {
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
 
-                    TextField("搜索文件...", text: $viewModel.fileSearchQuery)
+                    TextField(FolioL10n.text("搜索文件...", "Search files..."), text: $viewModel.fileSearchQuery)
                         .textFieldStyle(.plain)
                         .font(.system(size: 12))
 
@@ -229,13 +234,13 @@ public struct SidebarView: View {
                 let filtered = filteredFiles
                 if filtered.isEmpty {
                     VStack(spacing: 8) {
-                        Text("未找到匹配文件")
+                        Text(FolioL10n.text("未找到匹配文件", "No matching files"))
                             .font(.system(size: 12))
                             .foregroundStyle(.secondary)
                             .padding(.top, 28)
 
                         if !viewModel.fileSearchQuery.isEmpty {
-                            Button("清除搜索") {
+                            Button(FolioL10n.text("清除搜索", "Clear Search")) {
                                 viewModel.fileSearchQuery = ""
                             }
                             .font(.system(size: 11))
@@ -294,17 +299,17 @@ public struct SidebarView: View {
                         .foregroundStyle(.secondary.opacity(0.55))
                         .padding(.top, 40)
 
-                    Text("未打开文件夹")
+                    Text(FolioL10n.text("未打开文件夹", "No Folder Opened"))
                         .font(.system(size: 12.5, weight: .medium))
                         .foregroundStyle(.secondary)
 
-                    Text("打开文件夹浏览同级 HTML 文件")
+                    Text(FolioL10n.text("打开文件夹浏览同级 HTML 文件", "Open a folder to browse sibling HTML files"))
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary.opacity(0.8))
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 16)
 
-                    Button("打开文件夹…") {
+                    Button(FolioL10n.text("打开文件夹…", "Open Folder…")) {
                         viewModel.onOpenFolderPrompt?()
                     }
                     .buttonStyle(FolioInteractiveButtonStyle(horizontalPadding: 10, verticalPadding: 5))
@@ -326,10 +331,10 @@ public struct SidebarView: View {
                         .font(.system(size: 26))
                         .foregroundStyle(.secondary.opacity(0.55))
                         .padding(.top, 40)
-                    Text("暂无高亮与批注")
+                    Text(FolioL10n.text("暂无高亮与批注", "No Highlights or Annotations"))
                         .font(.system(size: 12.5, weight: .medium))
                         .foregroundStyle(.secondary)
-                    Text("阅读模式下选中文字即可荧光高亮或添加笔记")
+                    Text(FolioL10n.text("阅读模式下选中文字即可荧光高亮或添加笔记", "Select text in Read mode to highlight or add notes"))
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary.opacity(0.8))
                         .multilineTextAlignment(.center)
@@ -388,8 +393,8 @@ public struct SidebarView: View {
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .help("删除批注")
-                            .accessibilityLabel("删除批注")
+                            .help(FolioL10n.text("删除批注", "Delete Annotation"))
+                            .accessibilityLabel(FolioL10n.text("删除批注", "Delete Annotation"))
                         }
                         .padding(.horizontal, 8)
                         .padding(.vertical, 6)

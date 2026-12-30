@@ -19,6 +19,7 @@ public struct TopToolbarView: View {
     }
 
     public var body: some View {
+        let _ = state.languageRevision
         GeometryReader { geo in
             let sideMaxWidth = max(110, (geo.size.width - 260) / 2 - 12)
             ZStack {
@@ -49,7 +50,7 @@ public struct TopToolbarView: View {
         HStack(spacing: 6) {
             Image(systemName: "rectangle.stack.badge.plus")
                 .font(.system(size: 12, weight: .semibold))
-            Text("松开以合并为标签页")
+            Text(FolioL10n.text("松开以合并为标签页", "Release to merge into tab"))
                 .font(.system(size: 12.5, weight: .medium))
         }
         .padding(.horizontal, 14)
@@ -89,8 +90,8 @@ public struct TopToolbarView: View {
                     .font(.system(size: 13, weight: .medium))
             }
             .buttonStyle(FolioInteractiveButtonStyle(isSelected: state.isSidebarOpen))
-            .help("切换文稿侧栏 (⌘0)")
-            .accessibilityLabel("切换文稿侧栏")
+            .help(FolioL10n.text("切换文稿侧栏 (⌘0)", "Toggle Document Sidebar (⌘0)"))
+            .accessibilityLabel(FolioL10n.text("切换文稿侧栏", "Toggle Document Sidebar"))
 
             HStack(spacing: 6) {
                 Text(state.documentTitle)
@@ -106,8 +107,8 @@ public struct TopToolbarView: View {
                     Circle()
                         .fill(Color.secondary)
                         .frame(width: 6, height: 6)
-                        .help("有未保存的修改")
-                        .accessibilityLabel("有未保存的修改")
+                        .help(FolioL10n.text("有未保存的修改", "Unsaved changes"))
+                        .accessibilityLabel(FolioL10n.text("有未保存的修改", "Unsaved changes"))
                 }
 
                 Button {
@@ -118,8 +119,8 @@ public struct TopToolbarView: View {
                         .opacity(isTitleHovered ? 0.95 : 0.48)
                 }
                 .buttonStyle(.plain)
-                .help("重命名文件")
-                .accessibilityLabel("重命名文件")
+                .help(FolioL10n.text("重命名文件", "Rename File"))
+                .accessibilityLabel(FolioL10n.text("重命名文件", "Rename File"))
             }
             .onHover { hovering in
                 isTitleHovered = hovering
@@ -150,10 +151,10 @@ public struct TopToolbarView: View {
 
     private var renamePopoverContent: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("重命名文件")
+            Text(FolioL10n.text("重命名文件", "Rename File"))
                 .font(.system(size: 12.5, weight: .semibold))
 
-            TextField("输入新文件名", text: $renameDraft)
+            TextField(FolioL10n.text("输入新文件名", "Enter new file name"), text: $renameDraft)
                 .textFieldStyle(.roundedBorder)
                 .focused($isNameFieldFocused)
                 .onSubmit {
@@ -168,11 +169,11 @@ public struct TopToolbarView: View {
 
             HStack {
                 Spacer()
-                Button("取消") {
+                Button(FolioL10n.text("取消", "Cancel")) {
                     renameError = nil
                     isRenamePopoverPresented = false
                 }
-                Button("重命名") {
+                Button(FolioL10n.text("重命名", "Rename")) {
                     performRename()
                 }
                 .buttonStyle(.borderedProminent)
@@ -253,13 +254,13 @@ public struct TopToolbarView: View {
                         Image(systemName: "checkmark")
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(.green)
-                        Text("已复制")
+                        Text(FolioL10n.text("已复制", "Copied"))
                             .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(.green)
                     } else {
                         Image(systemName: "doc.on.doc")
                             .font(.system(size: 11, weight: .regular))
-                        Text("复制源码")
+                        Text(FolioL10n.text("复制源码", "Copy Source"))
                             .font(.system(size: 12, weight: .medium))
                     }
                 }
@@ -267,8 +268,8 @@ public struct TopToolbarView: View {
                 .contentTransition(.opacity)
             }
             .buttonStyle(FolioInteractiveButtonStyle(horizontalPadding: 4, verticalPadding: 5))
-            .help("复制整篇 HTML 源码")
-            .accessibilityLabel("复制源码")
+            .help(FolioL10n.text("复制整篇 HTML 源码", "Copy Entire HTML Source"))
+            .accessibilityLabel(FolioL10n.text("复制源码", "Copy Source"))
             .task(id: state.copyFeedbackToken) {
                 guard state.copyFeedbackToken != nil else { return }
                 try? await Task.sleep(nanoseconds: 1_200_000_000)
@@ -282,8 +283,8 @@ public struct TopToolbarView: View {
                     .font(.system(size: 13, weight: .medium))
             }
             .buttonStyle(FolioInteractiveButtonStyle())
-            .help("历史版本与对比 (⌃⌘H)")
-            .accessibilityLabel("历史版本与对比")
+            .help(FolioL10n.text("历史版本与对比 (⌃⌘H)", "Version History & Diff (⌃⌘H)"))
+            .accessibilityLabel(FolioL10n.text("历史版本与对比", "Version History & Diff"))
 
             Button {
                 if reduceMotion {
@@ -298,8 +299,8 @@ public struct TopToolbarView: View {
                     .font(.system(size: 13, weight: .medium))
             }
             .buttonStyle(FolioInteractiveButtonStyle(isSelected: state.isInspectorOpen))
-            .help("切换样式与 CSS 检查器 (⌥⌘I)")
-            .accessibilityLabel("切换检查器")
+            .help(FolioL10n.text("切换样式与 CSS 检查器 (⌥⌘I)", "Toggle Style & CSS Inspector (⌥⌘I)"))
+            .accessibilityLabel(FolioL10n.text("切换检查器", "Toggle Inspector"))
         }
         .padding(.trailing, 14)
         .frame(maxWidth: .infinity, alignment: .trailing)

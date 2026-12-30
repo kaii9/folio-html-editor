@@ -28,6 +28,7 @@ public struct FolioWorkspaceView: View {
     }
 
     public var body: some View {
+        let _ = state.languageRevision
         VStack(spacing: 0) {
             // 1. Top Liquid Glass Toolbar
             TopToolbarView(state: state)
@@ -114,13 +115,13 @@ public struct FolioWorkspaceView: View {
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.orange)
 
-            Text("检测到文件已被外部程序修改，是否重新加载？")
+            Text(FolioL10n.text("检测到文件已被外部程序修改，是否重新加载？", "The file has been modified externally. Reload it?"))
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(Color.primary.opacity(0.9))
 
             Spacer()
 
-            Button("重新加载") {
+            Button(FolioL10n.text("重新加载", "Reload")) {
                 state.showExternalChangeBanner = false
                 state.onReloadExternal?()
             }
@@ -136,7 +137,7 @@ public struct FolioWorkspaceView: View {
             .font(.system(size: 11.5, weight: .medium))
             .foregroundStyle(Color.orange)
 
-            Button("忽略") {
+            Button(FolioL10n.text("忽略", "Ignore")) {
                 state.showExternalChangeBanner = false
                 state.onIgnoreExternal?()
             }
@@ -172,8 +173,8 @@ public struct FolioWorkspaceView: View {
                             .frame(width: 16, height: 16)
                     }
                     .buttonStyle(FolioInteractiveButtonStyle(horizontalPadding: 2, verticalPadding: 2))
-                    .help(state.isReplaceVisible ? "折叠替换栏" : "展开替换栏 (⌥⌘F)")
-                    .accessibilityLabel("展开/折叠替换栏")
+                    .help(state.isReplaceVisible ? FolioL10n.text("折叠替换栏", "Collapse Replace Bar") : FolioL10n.text("展开替换栏 (⌥⌘F)", "Expand Replace Bar (⌥⌘F)"))
+                    .accessibilityLabel(FolioL10n.text("展开/折叠替换栏", "Expand/Collapse Replace Bar"))
                 }
 
                 HStack(spacing: 6) {
@@ -181,7 +182,7 @@ public struct FolioWorkspaceView: View {
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
 
-                    TextField("在文档中查找...", text: $state.findQuery)
+                    TextField(FolioL10n.text("在文档中查找...", "Find in document..."), text: $state.findQuery)
                         .textFieldStyle(.plain)
                         .font(.system(size: 12))
                         .focused($isFindFieldFocused)
@@ -190,7 +191,7 @@ public struct FolioWorkspaceView: View {
                         }
 
                     if !state.findQuery.isEmpty {
-                        Text(state.findTotalMatches > 0 ? "\(state.findCurrentMatch)/\(state.findTotalMatches)" : "无匹配")
+                        Text(state.findTotalMatches > 0 ? "\(state.findCurrentMatch)/\(state.findTotalMatches)" : FolioL10n.text("无匹配", "No matches"))
                             .font(.system(size: 11, design: .monospaced))
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
@@ -216,8 +217,8 @@ public struct FolioWorkspaceView: View {
                             .frame(width: 20, height: 20)
                     }
                     .buttonStyle(FolioInteractiveButtonStyle(horizontalPadding: 2, verticalPadding: 2))
-                    .help("上一处匹配 (⇧⌘G / ⇧Enter)")
-                    .accessibilityLabel("上一处匹配")
+                    .help(FolioL10n.text("上一处匹配 (⇧⌘G / ⇧Enter)", "Previous Match (⇧⌘G / ⇧Enter)"))
+                    .accessibilityLabel(FolioL10n.text("上一处匹配", "Previous Match"))
 
                     Button {
                         state.onFindNext?()
@@ -227,8 +228,8 @@ public struct FolioWorkspaceView: View {
                             .frame(width: 20, height: 20)
                     }
                     .buttonStyle(FolioInteractiveButtonStyle(horizontalPadding: 2, verticalPadding: 2))
-                    .help("下一处匹配 (⌘G / Enter)")
-                    .accessibilityLabel("下一处匹配")
+                    .help(FolioL10n.text("下一处匹配 (⌘G / Enter)", "Next Match (⌘G / Enter)"))
+                    .accessibilityLabel(FolioL10n.text("下一处匹配", "Next Match"))
                 }
 
                 Button {
@@ -242,8 +243,8 @@ public struct FolioWorkspaceView: View {
                         .frame(width: 18, height: 18)
                 }
                 .buttonStyle(FolioInteractiveButtonStyle(horizontalPadding: 2, verticalPadding: 2))
-                .help("关闭查找 (Esc)")
-                .accessibilityLabel("关闭查找")
+                .help(FolioL10n.text("关闭查找 (Esc)", "Close Find (Esc)"))
+                .accessibilityLabel(FolioL10n.text("关闭查找", "Close Find"))
             }
             .padding(.horizontal, 14)
             .frame(height: 36)
@@ -263,7 +264,7 @@ public struct FolioWorkspaceView: View {
                             .font(.system(size: 11))
                             .foregroundStyle(.secondary)
 
-                        TextField("替换为...", text: $state.replaceQuery)
+                        TextField(FolioL10n.text("替换为...", "Replace with..."), text: $state.replaceQuery)
                             .textFieldStyle(.plain)
                             .font(.system(size: 12))
                             .onSubmit {
@@ -282,7 +283,7 @@ public struct FolioWorkspaceView: View {
                     )
 
                     HStack(spacing: 6) {
-                        Button("替换") {
+                        Button(FolioL10n.text("替换", "Replace")) {
                             state.onReplaceCurrent?()
                         }
                         .buttonStyle(FolioInteractiveButtonStyle(
@@ -291,9 +292,9 @@ public struct FolioWorkspaceView: View {
                             verticalPadding: 3
                         ))
                         .font(.system(size: 11.5, weight: .medium))
-                        .help("替换当前匹配")
+                        .help(FolioL10n.text("替换当前匹配", "Replace current match"))
 
-                        Button("全部") {
+                        Button(FolioL10n.text("全部", "All")) {
                             state.onReplaceAll?()
                         }
                         .buttonStyle(FolioInteractiveButtonStyle(
@@ -302,7 +303,7 @@ public struct FolioWorkspaceView: View {
                             verticalPadding: 3
                         ))
                         .font(.system(size: 11.5, weight: .medium))
-                        .help("全部替换")
+                        .help(FolioL10n.text("全部替换", "Replace all"))
                     }
 
                     Spacer()
@@ -395,7 +396,7 @@ public struct FolioWorkspaceView: View {
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Color.accentColor)
 
-                Text("松开以打开 HTML 文件")
+                Text(FolioL10n.text("松开以打开 HTML 文件", "Release to open HTML file"))
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Color.primary)
             }

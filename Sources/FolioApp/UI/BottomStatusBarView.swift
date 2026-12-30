@@ -9,6 +9,7 @@ public struct BottomStatusBarView: View {
     }
 
     public var body: some View {
+        let _ = state.languageRevision
         HStack(spacing: 12) {
             leftSection
             Spacer(minLength: 8)
@@ -31,12 +32,12 @@ public struct BottomStatusBarView: View {
                 Image(systemName: "circle.fill")
                     .font(.system(size: 6))
                     .foregroundStyle(.secondary)
-                    .accessibilityLabel("未保存")
+                    .accessibilityLabel(FolioL10n.text("未保存", "Unsaved"))
             } else {
                 Image(systemName: "doc.text")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
-                    .accessibilityLabel("已保存")
+                    .accessibilityLabel(FolioL10n.text("已保存", "Saved"))
             }
 
             Text(state.statusText)
@@ -62,11 +63,11 @@ public struct BottomStatusBarView: View {
 
     private var countText: String {
         if state.wordCount > 0 && state.charCount > 0 {
-            return "\(state.wordCount) 字"
+            return FolioL10n.text("\(state.wordCount) 字", state.wordCount == 1 ? "1 word" : "\(state.wordCount) words")
         } else if state.charCount > 0 {
-            return "\(state.charCount) 字符"
+            return FolioL10n.text("\(state.charCount) 字符", state.charCount == 1 ? "1 char" : "\(state.charCount) chars")
         } else {
-            return "\(state.wordCount) 字"
+            return FolioL10n.text("\(state.wordCount) 字", state.wordCount == 1 ? "1 word" : "\(state.wordCount) words")
         }
     }
 

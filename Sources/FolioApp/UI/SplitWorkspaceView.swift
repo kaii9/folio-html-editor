@@ -46,6 +46,7 @@ public struct SplitWorkspaceView: View {
     }
 
     public var body: some View {
+        let _ = state.languageRevision
         GeometryReader { geo in
             let totalWidth = geo.size.width
             let showSource = (state.layoutMode == .source || state.layoutMode == .split)
@@ -168,14 +169,14 @@ public struct SplitWorkspaceView: View {
                 Button {
                     state.onFormatSource?()
                 } label: {
-                    Text("格式化")
+                    Text(FolioL10n.text("格式化", "Format"))
                         .font(.system(size: 11.5, weight: .medium))
                 }
                 .buttonStyle(FolioInteractiveButtonStyle(horizontalPadding: 8, verticalPadding: 4))
-                .help("格式化 HTML (对齐缩进)")
-                .accessibilityLabel("格式化 HTML")
+                .help(FolioL10n.text("格式化 HTML (对齐缩进)", "Format HTML (Indent & Align)"))
+                .accessibilityLabel(FolioL10n.text("格式化 HTML", "Format HTML"))
 
-                Text("源码")
+                Text(FolioL10n.text("源码", "Source"))
                     .font(.system(size: 12, weight: .regular))
                     .foregroundStyle(.secondary)
             }
@@ -198,7 +199,7 @@ public struct SplitWorkspaceView: View {
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(state.isVisualEditing ? Color.accentColor : Color.secondary)
 
-                Text(state.isVisualEditing ? "编辑中" : "只读预览")
+                Text(state.isVisualEditing ? FolioL10n.text("编辑中", "Editing") : FolioL10n.text("只读预览", "Read-only Preview"))
                     .font(.system(size: 12.5, weight: .medium))
                     .foregroundStyle(state.isVisualEditing ? Color.accentColor : Color.primary)
 
@@ -219,7 +220,7 @@ public struct SplitWorkspaceView: View {
                     HStack(spacing: 5) {
                         Image(systemName: state.isVisualEditing ? "checkmark.circle.fill" : "square.and.pencil")
                             .font(.system(size: 11.5, weight: .semibold))
-                        Text(state.isVisualEditing ? "完成编辑" : "编辑正文")
+                        Text(state.isVisualEditing ? FolioL10n.text("完成编辑", "Done") : FolioL10n.text("编辑正文", "Edit Body"))
                             .font(.system(size: 12, weight: .semibold))
                         Text("⌘E")
                             .font(.system(size: 10.5, weight: .medium, design: .rounded))
@@ -241,8 +242,8 @@ public struct SplitWorkspaceView: View {
                     )
                 }
                 .buttonStyle(.plain)
-                .help(state.isVisualEditing ? "退出可视化编辑回到只读阅读 (⌘E)" : "进入可视化编辑修改正文 (⌘E)")
-                .accessibilityLabel(state.isVisualEditing ? "完成编辑" : "编辑正文")
+                .help(state.isVisualEditing ? FolioL10n.text("退出可视化编辑回到只读阅读 (⌘E)", "Exit visual editing and return to read-only (⌘E)") : FolioL10n.text("进入可视化编辑修改正文 (⌘E)", "Enter visual editing to modify body (⌘E)"))
+                .accessibilityLabel(state.isVisualEditing ? FolioL10n.text("完成编辑", "Done Editing") : FolioL10n.text("编辑正文", "Edit Body"))
 
                 FolioHairline(.vertical)
                     .frame(height: 14)
@@ -272,8 +273,8 @@ public struct SplitWorkspaceView: View {
                         }
                     )
                 }
-                .help("安全模式：\(state.securityPolicy.title)（点击切换或查看扫描报告）")
-                .accessibilityLabel("安全模式")
+                .help(FolioL10n.text("安全模式：\(state.securityPolicy.title)（点击切换或查看扫描报告）", "Security Mode: \(state.securityPolicy.title) (Click to switch or view report)"))
+                .accessibilityLabel(FolioL10n.text("安全模式", "Security Mode"))
 
                 FolioHairline(.vertical)
                     .frame(height: 14)
@@ -300,8 +301,8 @@ public struct SplitWorkspaceView: View {
                 .menuStyle(.borderlessButton)
                 .menuIndicator(.hidden)
                 .frame(width: 26, height: 22)
-                .help("阅读护眼主题：\(state.readingAppearance.title)（纯视图，不修改源码）")
-                .accessibilityLabel("阅读护眼主题")
+                .help(FolioL10n.text("阅读护眼主题：\(state.readingAppearance.title)（纯视图，不修改源码）", "Reading Theme: \(state.readingAppearance.title) (View only, does not modify source)"))
+                .accessibilityLabel(FolioL10n.text("阅读护眼主题", "Reading Theme"))
 
                 FolioHairline(.vertical)
                     .frame(height: 14)
@@ -316,8 +317,8 @@ public struct SplitWorkspaceView: View {
                             .frame(width: 20, height: 20)
                     }
                     .buttonStyle(FolioInteractiveButtonStyle(horizontalPadding: 2, verticalPadding: 2))
-                    .help("缩小 (⌘-)")
-                    .accessibilityLabel("缩小")
+                    .help(FolioL10n.text("缩小 (⌘-)", "Zoom Out (⌘-)"))
+                    .accessibilityLabel(FolioL10n.text("缩小", "Zoom Out"))
 
                     Button {
                         state.onZoomReset?()
@@ -330,8 +331,8 @@ public struct SplitWorkspaceView: View {
                             .padding(.horizontal, 4)
                     }
                     .buttonStyle(FolioInteractiveButtonStyle(horizontalPadding: 4, verticalPadding: 2))
-                    .help("恢复 100%")
-                    .accessibilityLabel("恢复 100% 缩放")
+                    .help(FolioL10n.text("恢复 100%", "Reset to 100%"))
+                    .accessibilityLabel(FolioL10n.text("恢复 100% 缩放", "Reset Zoom to 100%"))
 
                     Button {
                         state.onZoomIn?()
@@ -341,8 +342,8 @@ public struct SplitWorkspaceView: View {
                             .frame(width: 20, height: 20)
                     }
                     .buttonStyle(FolioInteractiveButtonStyle(horizontalPadding: 2, verticalPadding: 2))
-                    .help("放大 (⌘+)")
-                    .accessibilityLabel("放大")
+                    .help(FolioL10n.text("放大 (⌘+)", "Zoom In (⌘+)"))
+                    .accessibilityLabel(FolioL10n.text("放大", "Zoom In"))
                 }
             }
         }

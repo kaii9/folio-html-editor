@@ -38,6 +38,7 @@ public final class AppPreferences: Sendable {
     }
 
     private enum Keys {
+        static let appLanguage = "Folio_AppLanguage"
         static let imageInsertMode = "Folio_ImageInsertMode"
         static let defaultViewMode = "Folio_DefaultViewMode"
         static let sourceFontSize = "Folio_SourceFontSize"
@@ -45,6 +46,18 @@ public final class AppPreferences: Sendable {
         static let autoBackup = "Folio_AutoBackup"
         static let windowOpenMode = "Folio_WindowOpenMode"
         static let autoScanUnknownHTML = "Folio_AutoScanUnknownHTML"
+    }
+
+    public var appLanguage: AppLanguage {
+        get {
+            guard let raw = UserDefaults.standard.string(forKey: Keys.appLanguage) else {
+                return .system
+            }
+            return AppLanguage(rawValue: raw) ?? .system
+        }
+        set {
+            UserDefaults.standard.set(newValue.rawValue, forKey: Keys.appLanguage)
+        }
     }
 
     public var imageInsertMode: ImageInsertMode {
@@ -124,5 +137,6 @@ public final class AppPreferences: Sendable {
 
 public extension Notification.Name {
     static let folioPreferencesDidChange = Notification.Name("FolioPreferencesDidChange")
+    static let folioLanguageDidChange = Notification.Name("FolioLanguageDidChange")
 }
 

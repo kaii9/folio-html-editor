@@ -23,17 +23,17 @@ public enum DocumentSecurityPolicy: String, CaseIterable, Codable, Equatable, Se
 
     public var title: String {
         switch self {
-        case .isolated: return "安全隔离"
-        case .scriptsOnly: return "仅放行本地脚本"
-        case .trusted: return "信任此文件"
+        case .isolated: return FolioL10n.text("安全隔离", "Isolated")
+        case .scriptsOnly: return FolioL10n.text("仅放行本地脚本", "Scripts Only")
+        case .trusted: return FolioL10n.text("信任此文件", "Trust Document")
         }
     }
 
     public var detailDescription: String {
         switch self {
-        case .isolated: return "禁用页面脚本与外部联网，仅渲染本地安全内容"
-        case .scriptsOnly: return "允许本地交互脚本（目录/图表），继续禁止所有外网请求"
-        case .trusted: return "放行页面脚本与外链图片/字体/视频，原生桥仍受隔离保护"
+        case .isolated: return FolioL10n.text("禁用页面脚本与外部联网，仅渲染本地安全内容", "Disable page scripts and external networking, only rendering safe local content")
+        case .scriptsOnly: return FolioL10n.text("允许本地交互脚本（目录/图表），继续禁止所有外网请求", "Allow local interactive scripts (TOC/charts) while blocking all external network requests")
+        case .trusted: return FolioL10n.text("放行页面脚本与外链图片/字体/视频，原生桥仍受隔离保护", "Allow page scripts and external images/fonts/media; native bridge remains isolated")
         }
     }
 
@@ -85,9 +85,9 @@ public enum SecurityRiskSeverity: Int, Codable, Equatable, Comparable, Sendable 
 
     public var displayTitle: String {
         switch self {
-        case .low: return "低风险"
-        case .medium: return "中风险"
-        case .high: return "高风险"
+        case .low: return FolioL10n.text("低风险", "Low Risk")
+        case .medium: return FolioL10n.text("中风险", "Medium Risk")
+        case .high: return FolioL10n.text("高风险", "High Risk")
         }
     }
 }
@@ -116,29 +116,29 @@ public enum SecurityFindingKind: String, CaseIterable, Codable, Equatable, Senda
 
     public var defaultTitle: String {
         switch self {
-        case .bridgeAccessAttempt: return "原生应用桥探测"
-        case .externalScript: return "外部远程脚本"
-        case .networkExfiltrationAPI: return "外发网络请求 API"
-        case .autoRedirectOrPopup: return "自动重定向或弹窗"
-        case .externalFormSubmission: return "外部表单提交"
-        case .externalIframeOrObject: return "外部嵌入框架或对象"
-        case .dynamicCodeExecution: return "动态代码执行"
-        case .externalResource: return "外部静态网络资源"
-        case .inlineScriptOrHandler: return "页面内嵌脚本或事件"
+        case .bridgeAccessAttempt: return FolioL10n.text("原生应用桥探测", "Native Bridge Access Attempt")
+        case .externalScript: return FolioL10n.text("外部远程脚本", "External Script")
+        case .networkExfiltrationAPI: return FolioL10n.text("外发网络请求 API", "Network Request API")
+        case .autoRedirectOrPopup: return FolioL10n.text("自动重定向或弹窗", "Automatic Redirect or Popup")
+        case .externalFormSubmission: return FolioL10n.text("外部表单提交", "External Form Submission")
+        case .externalIframeOrObject: return FolioL10n.text("外部嵌入框架或对象", "External Embedded Frame or Object")
+        case .dynamicCodeExecution: return FolioL10n.text("动态代码执行", "Dynamic Code Execution")
+        case .externalResource: return FolioL10n.text("外部静态网络资源", "External Static Resource")
+        case .inlineScriptOrHandler: return FolioL10n.text("页面内嵌脚本或事件", "Inline Script or Event Handler")
         }
     }
 
     public var defaultDetail: String {
         switch self {
-        case .bridgeAccessAttempt: return "页面脚本尝试访问原生宿主环境接口"
-        case .externalScript: return "页面引用了外部网络脚本文件"
-        case .networkExfiltrationAPI: return "脚本包含主动网络通信或数据外发调用"
-        case .autoRedirectOrPopup: return "页面包含自动跳转、弹窗打开或定时刷新指令"
-        case .externalFormSubmission: return "表单 action 指向外部远程服务器"
-        case .externalIframeOrObject: return "页面嵌入了外部 iframe 或媒体对象"
-        case .dynamicCodeExecution: return "脚本使用了 eval 或动态代码构造器"
-        case .externalResource: return "页面引用了外部图片、样式表、字体或多媒体资源"
-        case .inlineScriptOrHandler: return "页面包含本地脚本块或 HTML 内联事件监听器"
+        case .bridgeAccessAttempt: return FolioL10n.text("页面脚本尝试访问原生宿主环境接口", "Page script attempted to access native host environment interfaces")
+        case .externalScript: return FolioL10n.text("页面引用了外部网络脚本文件", "Page references external remote script files")
+        case .networkExfiltrationAPI: return FolioL10n.text("脚本包含主动网络通信或数据外发调用", "Script contains active network communication or data exfiltration calls")
+        case .autoRedirectOrPopup: return FolioL10n.text("页面包含自动跳转、弹窗打开或定时刷新指令", "Page contains automatic redirection, popup, or refresh directives")
+        case .externalFormSubmission: return FolioL10n.text("表单 action 指向外部远程服务器", "Form action points to an external remote server")
+        case .externalIframeOrObject: return FolioL10n.text("页面嵌入了外部 iframe 或媒体对象", "Page embeds external iframes or media objects")
+        case .dynamicCodeExecution: return FolioL10n.text("脚本使用了 eval 或动态代码构造器", "Script uses eval or dynamic code constructors")
+        case .externalResource: return FolioL10n.text("页面引用了外部图片、样式表、字体或多媒体资源", "Page references external images, stylesheets, fonts, or multimedia")
+        case .inlineScriptOrHandler: return FolioL10n.text("页面包含本地脚本块或 HTML 内联事件监听器", "Page contains local script blocks or inline HTML event listeners")
         }
     }
 }
@@ -173,12 +173,12 @@ public struct HTMLSecurityReport: Codable, Equatable, Sendable {
 
     public var summaryTitle: String {
         guard let highest = highestSeverity else {
-            return "未发现安全风险"
+            return FolioL10n.text("未发现安全风险", "No security risks detected")
         }
         switch highest {
-        case .high: return "检测到高风险活动内容"
-        case .medium: return "检测到外部联网或嵌入内容"
-        case .low: return "检测到页面内嵌脚本"
+        case .high: return FolioL10n.text("检测到高风险活动内容", "High-risk active content detected")
+        case .medium: return FolioL10n.text("检测到外部联网或嵌入内容", "External network or embedded content detected")
+        case .low: return FolioL10n.text("检测到页面内嵌脚本", "Inline script detected")
         }
     }
 

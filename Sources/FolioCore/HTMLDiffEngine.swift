@@ -56,9 +56,11 @@ public struct HTMLDiffStats: Equatable, Sendable {
 
     public var summaryText: String {
         if isIdentical {
-            return "内容完全一致"
+            return FolioL10n.text("内容完全一致", "No changes")
         }
-        return "+\(addedLines) -\(removedLines)（\(hunkCount) 处变更）"
+        return FolioL10n.isChinese
+            ? "+\(addedLines) -\(removedLines)（\(hunkCount) 处变更）"
+            : "+\(addedLines) -\(removedLines) (\(hunkCount) \(hunkCount == 1 ? "change" : "changes"))"
     }
 
     public init(addedLines: Int, removedLines: Int, unchangedLines: Int, hunkCount: Int) {

@@ -13,71 +13,73 @@ import Testing
     }
 
     @Test func testSaveLoadListAndDeduplication() {
-        let (store, tempDir) = makeIsolatedStore()
-        defer { try? FileManager.default.removeItem(at: tempDir) }
+        FolioL10n.withLanguage(.simplifiedChinese) {
+            let (store, tempDir) = makeIsolatedStore()
+            defer { try? FileManager.default.removeItem(at: tempDir) }
 
-        let fileURL = URL(fileURLWithPath: "/tmp/folio_tests/document.html")
-        let html1 = "<html><body><h1>Version 1</h1></body></html>"
+            let fileURL = URL(fileURLWithPath: "/tmp/folio_tests/document.html")
+            let html1 = "<html><body><h1>Version 1</h1></body></html>"
 
-        // 1. Initial snapshot creation
-        let outcome1 = store.saveSnapshot(html: html1, for: fileURL, kind: .initial)
-        #expect(outcome1 != nil)
-        guard case let .created(snap1) = outcome1 else {
-            Issue.record("Expected .created outcome for initial snapshot")
-            return
+            // 1. Initial snapshot creation
+            let outcome1 = store.saveSnapshot(html: html1, for: fileURL, kind: .initial)
+            #expect(outcome1 != nil)
+            guard case let .created(snap1) = outcome1 else {
+                Issue.record("Expected .created outcome for initial snapshot")
+                return
+            }
+            #expect(snap1.kind == .initial)
+            #expect(snap1.label == "初始基准")
+            #expect(snap1.charCount == html1.count)
+            #expect(snap1.byteCount == Data(html1.utf8).count)
+            #expect(snap1.lineCount == 1)
+            #expect(store.listSnapshots(for: fileURL).count == 1)
+
+            let loaded1 = store.loadSnapshotContent(id: snap1.id, for: fileURL)
+            #expect(loaded1 == html1)
+
+            // 2. Deduplication with autoSave on identical content
+            let outcome2 = store.saveSnapshot(html: html1, for: fileURL, kind: .autoSave)
+            #expect(outcome2 == .deduplicated(snap1))
+            #expect(store.listSnapshots(for: fileURL).count == 1)
+
+            // 3. Saving modified content returns .created
+            let html2 = "<html><body><h1>Version 2</h1>\n<p>Added line</p></body></html>"
+            let outcome3 = store.saveSnapshot(html: html2, for: fileURL, kind: .autoSave)
+            guard case let .created(snap2) = outcome3 else {
+                Issue.record("Expected .created outcome for modified content")
+                return
+            }
+            #expect(snap2.kind == .autoSave)
+            #expect(snap2.label == "自动保存")
+            #expect(snap2.lineCount == 2)
+            #expect(store.listSnapshots(for: fileURL).count == 2)
+
+            let loaded2 = store.loadSnapshotContent(id: snap2.id, for: fileURL)
+            #expect(loaded2 == html2)
+
+            // 4. .manual without custom label deduplicates on identical content
+            let outcome4a = store.saveSnapshot(html: html2, for: fileURL, kind: .manual, customLabel: nil)
+            #expect(outcome4a == .deduplicated(snap2))
+            #expect(store.listSnapshots(for: fileURL).count == 2)
+
+            let outcome4b = store.saveSnapshot(html: html2, for: fileURL, kind: .manual, customLabel: "   ")
+            #expect(outcome4b == .deduplicated(snap2))
+            #expect(store.listSnapshots(for: fileURL).count == 2)
+
+            // 5. .manual with non-empty custom label creates a new snapshot even if content is identical
+            let outcome5 = store.saveSnapshot(html: html2, for: fileURL, kind: .manual, customLabel: "里程碑 v1.0")
+            guard case let .created(snap3) = outcome5 else {
+                Issue.record("Expected .created outcome for manual snapshot with custom label")
+                return
+            }
+            #expect(snap3.kind == .manual)
+            #expect(snap3.label == "里程碑 v1.0")
+            #expect(snap3.contentSHA256 == snap2.contentSHA256)
+            #expect(store.listSnapshots(for: fileURL).count == 3)
+
+            let loaded3 = store.loadSnapshotContent(id: snap3.id, for: fileURL)
+            #expect(loaded3 == html2)
         }
-        #expect(snap1.kind == .initial)
-        #expect(snap1.label == "初始基准")
-        #expect(snap1.charCount == html1.count)
-        #expect(snap1.byteCount == Data(html1.utf8).count)
-        #expect(snap1.lineCount == 1)
-        #expect(store.listSnapshots(for: fileURL).count == 1)
-
-        let loaded1 = store.loadSnapshotContent(id: snap1.id, for: fileURL)
-        #expect(loaded1 == html1)
-
-        // 2. Deduplication with autoSave on identical content
-        let outcome2 = store.saveSnapshot(html: html1, for: fileURL, kind: .autoSave)
-        #expect(outcome2 == .deduplicated(snap1))
-        #expect(store.listSnapshots(for: fileURL).count == 1)
-
-        // 3. Saving modified content returns .created
-        let html2 = "<html><body><h1>Version 2</h1>\n<p>Added line</p></body></html>"
-        let outcome3 = store.saveSnapshot(html: html2, for: fileURL, kind: .autoSave)
-        guard case let .created(snap2) = outcome3 else {
-            Issue.record("Expected .created outcome for modified content")
-            return
-        }
-        #expect(snap2.kind == .autoSave)
-        #expect(snap2.label == "自动保存")
-        #expect(snap2.lineCount == 2)
-        #expect(store.listSnapshots(for: fileURL).count == 2)
-
-        let loaded2 = store.loadSnapshotContent(id: snap2.id, for: fileURL)
-        #expect(loaded2 == html2)
-
-        // 4. .manual without custom label deduplicates on identical content
-        let outcome4a = store.saveSnapshot(html: html2, for: fileURL, kind: .manual, customLabel: nil)
-        #expect(outcome4a == .deduplicated(snap2))
-        #expect(store.listSnapshots(for: fileURL).count == 2)
-
-        let outcome4b = store.saveSnapshot(html: html2, for: fileURL, kind: .manual, customLabel: "   ")
-        #expect(outcome4b == .deduplicated(snap2))
-        #expect(store.listSnapshots(for: fileURL).count == 2)
-
-        // 5. .manual with non-empty custom label creates a new snapshot even if content is identical
-        let outcome5 = store.saveSnapshot(html: html2, for: fileURL, kind: .manual, customLabel: "里程碑 v1.0")
-        guard case let .created(snap3) = outcome5 else {
-            Issue.record("Expected .created outcome for manual snapshot with custom label")
-            return
-        }
-        #expect(snap3.kind == .manual)
-        #expect(snap3.label == "里程碑 v1.0")
-        #expect(snap3.contentSHA256 == snap2.contentSHA256)
-        #expect(store.listSnapshots(for: fileURL).count == 3)
-
-        let loaded3 = store.loadSnapshotContent(id: snap3.id, for: fileURL)
-        #expect(loaded3 == html2)
     }
 
     @Test func testPruningPreservesInitialWhenPossibleAndDeletesDiskFiles() throws {

@@ -5,96 +5,100 @@ import Testing
 @Suite struct HTMLDiffEngineTests {
 
     @Test func testIdenticalAndEmptyDocuments() {
-        // 1. Both empty strings
-        let emptyResult = HTMLDiffEngine.diff(old: "", new: "")
-        #expect(emptyResult.allLines.isEmpty)
-        #expect(emptyResult.hunks.isEmpty)
-        #expect(emptyResult.stats.isIdentical == true)
-        #expect(emptyResult.stats.summaryText == "内容完全一致")
-        #expect(emptyResult.stats.addedLines == 0)
-        #expect(emptyResult.stats.removedLines == 0)
-        #expect(emptyResult.stats.unchangedLines == 0)
-        #expect(emptyResult.stats.hunkCount == 0)
+        FolioL10n.withLanguage(.simplifiedChinese) {
+            // 1. Both empty strings
+            let emptyResult = HTMLDiffEngine.diff(old: "", new: "")
+            #expect(emptyResult.allLines.isEmpty)
+            #expect(emptyResult.hunks.isEmpty)
+            #expect(emptyResult.stats.isIdentical == true)
+            #expect(emptyResult.stats.summaryText == "内容完全一致")
+            #expect(emptyResult.stats.addedLines == 0)
+            #expect(emptyResult.stats.removedLines == 0)
+            #expect(emptyResult.stats.unchangedLines == 0)
+            #expect(emptyResult.stats.hunkCount == 0)
 
-        // 2. Identical multi-line documents
-        let content = "<html>\n<head><title>Test</title></head>\n<body>\n<p>Hello World</p>\n</body>\n</html>"
-        let identicalResult = HTMLDiffEngine.diff(old: content, new: content)
-        #expect(identicalResult.stats.isIdentical == true)
-        #expect(identicalResult.stats.summaryText == "内容完全一致")
-        #expect(identicalResult.hunks.isEmpty)
-        #expect(identicalResult.stats.addedLines == 0)
-        #expect(identicalResult.stats.removedLines == 0)
-        #expect(identicalResult.stats.unchangedLines == 6)
-        #expect(identicalResult.stats.hunkCount == 0)
-        #expect(identicalResult.allLines.count == 6)
+            // 2. Identical multi-line documents
+            let content = "<html>\n<head><title>Test</title></head>\n<body>\n<p>Hello World</p>\n</body>\n</html>"
+            let identicalResult = HTMLDiffEngine.diff(old: content, new: content)
+            #expect(identicalResult.stats.isIdentical == true)
+            #expect(identicalResult.stats.summaryText == "内容完全一致")
+            #expect(identicalResult.hunks.isEmpty)
+            #expect(identicalResult.stats.addedLines == 0)
+            #expect(identicalResult.stats.removedLines == 0)
+            #expect(identicalResult.stats.unchangedLines == 6)
+            #expect(identicalResult.stats.hunkCount == 0)
+            #expect(identicalResult.allLines.count == 6)
 
-        for (idx, line) in identicalResult.allLines.enumerated() {
-            #expect(line.id == idx)
-            #expect(line.kind == .unchanged)
-            #expect(line.oldLineNumber == idx + 1)
-            #expect(line.newLineNumber == idx + 1)
+            for (idx, line) in identicalResult.allLines.enumerated() {
+                #expect(line.id == idx)
+                #expect(line.kind == .unchanged)
+                #expect(line.oldLineNumber == idx + 1)
+                #expect(line.newLineNumber == idx + 1)
+            }
         }
     }
 
     @Test func testAddedRemovedAndModifiedLinesMaintainExactLineNumbersAndReconstruction() {
-        let oldDoc = [
-            "line 1: header",
-            "line 2: remove me",
-            "line 3: keep me",
-            "line 4: modify old",
-            "line 5: footer"
-        ].joined(separator: "\n")
+        FolioL10n.withLanguage(.simplifiedChinese) {
+            let oldDoc = [
+                "line 1: header",
+                "line 2: remove me",
+                "line 3: keep me",
+                "line 4: modify old",
+                "line 5: footer"
+            ].joined(separator: "\n")
 
-        let newDoc = [
-            "line 0: prepended",
-            "line 1: header",
-            "line 3: keep me",
-            "line 4: modify new",
-            "line 5: footer",
-            "line 6: appended"
-        ].joined(separator: "\n")
+            let newDoc = [
+                "line 0: prepended",
+                "line 1: header",
+                "line 3: keep me",
+                "line 4: modify new",
+                "line 5: footer",
+                "line 6: appended"
+            ].joined(separator: "\n")
 
-        let result = HTMLDiffEngine.diff(old: oldDoc, new: newDoc, contextLines: 1)
+            let result = HTMLDiffEngine.diff(old: oldDoc, new: newDoc, contextLines: 1)
 
-        // 1. IDs must be strictly 0-based consecutive
-        let ids = result.allLines.map(\.id)
-        #expect(ids == Array(0..<result.allLines.count))
+            // 1. IDs must be strictly 0-based consecutive
+            let ids = result.allLines.map(\.id)
+            #expect(ids == Array(0..<result.allLines.count))
 
-        // 2. Line kind invariants
-        for line in result.allLines {
-            switch line.kind {
-            case .unchanged:
-                #expect(line.oldLineNumber != nil)
-                #expect(line.newLineNumber != nil)
-            case .removed:
-                #expect(line.oldLineNumber != nil)
-                #expect(line.newLineNumber == nil)
-            case .added:
-                #expect(line.oldLineNumber == nil)
-                #expect(line.newLineNumber != nil)
+            // 2. Line kind invariants
+            for line in result.allLines {
+                switch line.kind {
+                case .unchanged:
+                    #expect(line.oldLineNumber != nil)
+                    #expect(line.newLineNumber != nil)
+                case .removed:
+                    #expect(line.oldLineNumber != nil)
+                    #expect(line.newLineNumber == nil)
+                case .added:
+                    #expect(line.oldLineNumber == nil)
+                    #expect(line.newLineNumber != nil)
+                }
             }
+
+            // 3. Line numbers must be strictly consecutive 1-based sequences
+            let oldLineNumbers = result.allLines.compactMap(\.oldLineNumber)
+            #expect(oldLineNumbers == Array(1...5))
+
+            let newLineNumbers = result.allLines.compactMap(\.newLineNumber)
+            #expect(newLineNumbers == Array(1...6))
+
+            // 4. Exact text reconstruction invariant
+            let reconstructedOld = result.allLines.filter { $0.oldLineNumber != nil }.map(\.text)
+            #expect(reconstructedOld == HTMLDiffEngine.splitLines(oldDoc))
+
+            let reconstructedNew = result.allLines.filter { $0.newLineNumber != nil }.map(\.text)
+            #expect(reconstructedNew == HTMLDiffEngine.splitLines(newDoc))
+
+            // 5. Stats validation
+            #expect(!result.stats.isIdentical)
+            #expect(result.stats.addedLines == 3) // prepended, modify new, appended
+            #expect(result.stats.removedLines == 2) // remove me, modify old
+            #expect(result.stats.hunkCount == result.hunks.count)
+            #expect(result.stats.summaryText == "+\(result.stats.addedLines) -\(result.stats.removedLines)（\(result.stats.hunkCount) 处变更）")
         }
-
-        // 3. Line numbers must be strictly consecutive 1-based sequences
-        let oldLineNumbers = result.allLines.compactMap(\.oldLineNumber)
-        #expect(oldLineNumbers == Array(1...5))
-
-        let newLineNumbers = result.allLines.compactMap(\.newLineNumber)
-        #expect(newLineNumbers == Array(1...6))
-
-        // 4. Exact text reconstruction invariant
-        let reconstructedOld = result.allLines.filter { $0.oldLineNumber != nil }.map(\.text)
-        #expect(reconstructedOld == HTMLDiffEngine.splitLines(oldDoc))
-
-        let reconstructedNew = result.allLines.filter { $0.newLineNumber != nil }.map(\.text)
-        #expect(reconstructedNew == HTMLDiffEngine.splitLines(newDoc))
-
-        // 5. Stats validation
-        #expect(!result.stats.isIdentical)
-        #expect(result.stats.addedLines == 3) // prepended, modify new, appended
-        #expect(result.stats.removedLines == 2) // remove me, modify old
-        #expect(result.stats.hunkCount == result.hunks.count)
-        #expect(result.stats.summaryText == "+\(result.stats.addedLines) -\(result.stats.removedLines)（\(result.stats.hunkCount) 处变更）")
     }
 
     @Test func testHunkGroupingMergesNearbyChangesAndSplitsDistantChanges() {
@@ -147,10 +151,12 @@ import Testing
         #expect(splitCR == ["header", "body", "footer"])
 
         // Comparing CRLF and LF with equivalent content yields identical diff
-        let lfText = "header\n\nbody\nfooter\n"
-        let crlfDiff = HTMLDiffEngine.diff(old: crlfText, new: lfText)
-        #expect(crlfDiff.stats.isIdentical)
-        #expect(crlfDiff.stats.summaryText == "内容完全一致")
+        FolioL10n.withLanguage(.simplifiedChinese) {
+            let lfText = "header\n\nbody\nfooter\n"
+            let crlfDiff = HTMLDiffEngine.diff(old: crlfText, new: lfText)
+            #expect(crlfDiff.stats.isIdentical)
+            #expect(crlfDiff.stats.summaryText == "内容完全一致")
+        }
 
         // 2. Large document performance (3,500 lines) with middle changes
         let largeOld = (1...3500).map { "Content line number \($0) with standard prose" }

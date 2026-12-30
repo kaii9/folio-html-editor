@@ -9,10 +9,10 @@ public enum VersionSnapshotKind: String, Codable, Equatable, Sendable {
 
     public var displayTitle: String {
         switch self {
-        case .initial: return "初始基准"
-        case .autoSave: return "自动保存"
-        case .manual: return "手动快照"
-        case .preRestore: return "回滚前备份"
+        case .initial: return FolioL10n.text("初始基准", "Baseline")
+        case .autoSave: return FolioL10n.text("自动保存", "Auto-Save")
+        case .manual: return FolioL10n.text("手动快照", "Manual Snapshot")
+        case .preRestore: return FolioL10n.text("回滚前备份", "Pre-Restore Backup")
         }
     }
 }

@@ -38,22 +38,30 @@ import Testing
     }
 
     @Test func testWorkspaceLayoutModeMetadata() {
-        #expect(WorkspaceLayoutMode.allCases == [.source, .split, .read])
-        for mode in WorkspaceLayoutMode.allCases {
-            #expect(!mode.id.isEmpty)
-            #expect(!mode.title.isEmpty)
-            #expect(!mode.symbolName.isEmpty)
-            #expect(!mode.shortcutHint.isEmpty)
+        FolioL10n.withLanguage(.simplifiedChinese) {
+            #expect(WorkspaceLayoutMode.allCases == [.source, .split, .read])
+            for mode in WorkspaceLayoutMode.allCases {
+                #expect(!mode.id.isEmpty)
+                #expect(!mode.title.isEmpty)
+                #expect(!mode.symbolName.isEmpty)
+                #expect(!mode.shortcutHint.isEmpty)
+            }
+            #expect(WorkspaceLayoutMode.source.title == "源码")
+            #expect(WorkspaceLayoutMode.split.title == "分屏")
+            #expect(WorkspaceLayoutMode.read.title == "阅读")
+            #expect(WorkspaceLayoutMode.source.symbolName == "chevron.left.forwardslash.chevron.right")
+            #expect(WorkspaceLayoutMode.split.symbolName == "rectangle.split.2x1")
+            #expect(WorkspaceLayoutMode.read.symbolName == "book")
+            #expect(WorkspaceLayoutMode.source.shortcutHint == "⌘1")
+            #expect(WorkspaceLayoutMode.split.shortcutHint == "⌘2")
+            #expect(WorkspaceLayoutMode.read.shortcutHint == "⌘3")
         }
-        #expect(WorkspaceLayoutMode.source.title == "源码")
-        #expect(WorkspaceLayoutMode.split.title == "分屏")
-        #expect(WorkspaceLayoutMode.read.title == "阅读")
-        #expect(WorkspaceLayoutMode.source.symbolName == "chevron.left.forwardslash.chevron.right")
-        #expect(WorkspaceLayoutMode.split.symbolName == "rectangle.split.2x1")
-        #expect(WorkspaceLayoutMode.read.symbolName == "book")
-        #expect(WorkspaceLayoutMode.source.shortcutHint == "⌘1")
-        #expect(WorkspaceLayoutMode.split.shortcutHint == "⌘2")
-        #expect(WorkspaceLayoutMode.read.shortcutHint == "⌘3")
+
+        FolioL10n.withLanguage(.english) {
+            #expect(WorkspaceLayoutMode.source.title == "Source")
+            #expect(WorkspaceLayoutMode.split.title == "Split")
+            #expect(WorkspaceLayoutMode.read.title == "Read")
+        }
     }
 
     @Test func testPaneWidthPlanKeepsSourceWidthStableAcrossReadAndSplit() {

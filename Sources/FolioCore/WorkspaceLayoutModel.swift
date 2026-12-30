@@ -10,11 +10,11 @@ public enum WorkspaceLayoutMode: String, CaseIterable, Codable, Sendable, Identi
     public var title: String {
         switch self {
         case .source:
-            return "源码"
+            return FolioL10n.text("源码", "Source")
         case .split:
-            return "分屏"
+            return FolioL10n.text("分屏", "Split")
         case .read:
-            return "阅读"
+            return FolioL10n.text("阅读", "Read")
         }
     }
 

@@ -8,10 +8,14 @@ public enum FileRenameError: LocalizedError, Equatable, Sendable {
 
     public var errorDescription: String? {
         switch self {
-        case .emptyName: return "文件名不能为空"
-        case .invalidCharacters: return "文件名不能包含 /、\\、: 或换行符"
-        case .sameName: return "新文件名与当前名称相同"
-        case .alreadyExists(let name): return "同目录下已存在同名文件：\(name)"
+        case .emptyName:
+            return FolioL10n.text("文件名不能为空", "Filename cannot be empty")
+        case .invalidCharacters:
+            return FolioL10n.text("文件名不能包含 /、\\、: 或换行符", "Filename cannot contain /, \\, : or newlines")
+        case .sameName:
+            return FolioL10n.text("新文件名与当前名称相同", "New filename is the same as current name")
+        case .alreadyExists(let name):
+            return FolioL10n.text("同目录下已存在同名文件：\(name)", "A file with the same name already exists in this folder: \(name)")
         }
     }
 }

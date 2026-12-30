@@ -1,12 +1,38 @@
 [English](README.md) | [简体中文](README.zh-CN.md)
 
+<div align="center">
+
 # Folio
 
 **原生 macOS HTML 阅读与无损编辑工具**
+<br />
+<sub>Read HTML like a browser, edit content like Word, inspect/style like a design tool, and edit code like a native IDE.</sub>
 
-> 像浏览器一样流畅阅读 HTML，像 Word 一样就地修改内容，像设计软件一样微调样式，像原生代码编辑器一样编辑源码，且完整保留原始代码与交互逻辑。
+<br /><br />
 
-`macOS 14+ (Apple Silicon & Intel)` · `Swift 6` · `AppKit + SwiftUI + WebKit` · `零第三方依赖` · `128 个单元测试`
+[![macOS 14+](https://img.shields.io/badge/macOS-14.0%2B-000000?logo=apple&logoColor=white)](#)
+[![Swift 6](https://img.shields.io/badge/Swift-6.0-F05138?logo=swift&logoColor=white)](#)
+[![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero-success)](Package.swift)
+[![128 Tests](https://img.shields.io/badge/Tests-128%20passed-brightgreen)](Tests)
+[![MIT License](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
+
+<br />
+
+[**下载 v1.0.0**](https://github.com/kaii9/folio-html-editor/releases/tag/v1.0.0) &nbsp;•&nbsp;
+[核心特性](#核心特性) &nbsp;•&nbsp;
+[界面预览](#界面预览) &nbsp;•&nbsp;
+[快捷键速查](#快捷键速查表) &nbsp;•&nbsp;
+[下载与安装](#下载与安装)
+
+<br /><br />
+
+<img src="docs/screenshots/split-mode.png" alt="Folio 分屏模式界面" width="920" />
+
+<br />
+
+*分屏协同模式：左侧大纲与批注笔记、中间语法高亮 HTML 源码、右侧实时排版预览，支持双向毫秒级元素穿透定位。*
+
+</div>
 
 ---
 
@@ -19,6 +45,45 @@ HTML 是数字世界中最通用、生命力最持久的文档格式。然而，
 - **就地可视化无损编辑**：双击正文任意位置即可直接编辑文字、微调标题、修改表格、调整排版与处理图片，同时完整保留原有的 `<head>`、样式表与交互脚本。
 - **原生高性能代码编辑器**：随时一键切换或分屏查看纯净 HTML 源码，具备语法高亮、$O(\log N)$ 二分查找行号标尺，以及毫秒级预览/源码双向精准定位。
 - **严格 DOM 隔离与安全沙箱**：所有编辑浮层挂载于独立 Shadow DOM；原生通信桥运行在专属私有 `WKContentWorld`；陌生外链脚本与外发联网追踪默认隔离拦截。
+
+---
+
+## 界面预览
+
+<table align="center">
+  <tr>
+    <td width="50%" align="center">
+      <a href="docs/screenshots/split-mode.png"><img src="docs/screenshots/split-mode.png" alt="分屏模式" width="100%" /></a>
+      <br />
+      <b>分屏协同模式 (Split Mode)</b>
+      <br />
+      <sub>源码与实时渲染双栏联动，配备行号标尺与语法高亮，支持 ⌘+点击 毫秒级双向元素穿透定位。</sub>
+    </td>
+    <td width="50%" align="center">
+      <a href="docs/screenshots/read-mode.png"><img src="docs/screenshots/read-mode.png" alt="阅读模式" width="100%" /></a>
+      <br />
+      <b>纯净阅读模式 (Read Mode)</b>
+      <br />
+      <sub>纯净沉浸式阅读排版，实时同步滚动进度的树状层级大纲，支持多色正文高亮与侧边栏批注。</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <a href="docs/screenshots/edit-mode.png"><img src="docs/screenshots/edit-mode.png" alt="可视化编辑模式" width="100%" /></a>
+      <br />
+      <b>可视化编辑模式 (Visual Edit Mode)</b>
+      <br />
+      <sub>双击正文就地编辑，划词悬浮排版工具栏与「/」斜杠插入菜单，全隔离 Shadow DOM 零污染画布。</sub>
+    </td>
+    <td width="50%" align="center">
+      <a href="docs/screenshots/security-sandbox.png"><img src="docs/screenshots/security-sandbox.png" alt="安全沙箱隔离" width="100%" /></a>
+      <br />
+      <b>安全沙箱隔离 (Security Sandbox)</b>
+      <br />
+      <sub>陌生 HTML 静态风险审查与优先隔离加载，拦截外链脚本与外发联网追踪，提供明细列表与三档可记忆安全策略。</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
@@ -129,14 +194,31 @@ HTML 是数字世界中最通用、生命力最持久的文档格式。然而，
 
 ---
 
-## 安装与构建
+## 下载与安装
 
-### 系统要求
+### 方式一：直接下载发布包 (GitHub Release)
+
+前往 [GitHub Releases v1.0.0](https://github.com/kaii9/folio-html-editor/releases/tag/v1.0.0) 下载预编译的 macOS 原生应用程序包（Apple Silicon `arm64`）：
+
+- **DMG 安装镜像**：[Folio-v1.0.0-macOS-arm64.dmg](https://github.com/kaii9/folio-html-editor/releases/download/v1.0.0/Folio-v1.0.0-macOS-arm64.dmg) — 双击打开后拖入 `/Applications` 应用程序文件夹。
+- **ZIP 压缩包**：[Folio-v1.0.0-macOS-arm64.zip](https://github.com/kaii9/folio-html-editor/releases/download/v1.0.0/Folio-v1.0.0-macOS-arm64.zip) — 解压后将 `Folio.app` 移动至 `/Applications`。
+
+> **首次启动提示（Ad-hoc 本地签名）**：由于应用采用本地 ad-hoc 签名分发，macOS Gatekeeper 首次启动时可能会提示「无法验证开发者」。若遇此提示，在终端执行一次以下命令即可正常开启：
+> ```bash
+> xattr -cr /Applications/Folio.app
+> ```
+
+---
+
+<a id="build-from-source"></a>
+### 方式二：从源码编译安装
+
+#### 系统要求
 - **操作系统**：macOS 14.0+ (Sonoma / Sequoia)
-- **支持架构**：Apple Silicon (arm64) 与 Intel (x86_64)
+- **支持架构**：Apple Silicon (`arm64`) 与 Intel (`x86_64`)
 - **开发工具链**：Swift 6.0+（安装 Command Line Tools 即可，**无需安装庞大的完整 Xcode.app**）
 
-### 构建命令
+#### 构建命令
 
 ```bash
 # 1. 运行完整单元测试套件（128 个测试）

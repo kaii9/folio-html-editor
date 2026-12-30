@@ -1,12 +1,38 @@
 [English](README.md) | [简体中文](README.zh-CN.md)
 
+<div align="center">
+
 # Folio
 
 **Native macOS HTML Reader & Lossless Visual/Source Editor**
+<br />
+<sub>像浏览器一样流畅阅读，像 Word 一样就地无损修改，像原生 IDE 一样高效编辑代码。</sub>
 
-> Read HTML like a browser, edit content like Word, inspect/style like a design tool, and edit code like a native IDE — without corrupting your original HTML.
+<br /><br />
 
-`macOS 14+ (Apple Silicon & Intel)` · `Swift 6` · `AppKit + SwiftUI + WebKit` · `Zero Third-Party Dependencies` · `128 Unit Tests`
+[![macOS 14+](https://img.shields.io/badge/macOS-14.0%2B-000000?logo=apple&logoColor=white)](#)
+[![Swift 6](https://img.shields.io/badge/Swift-6.0-F05138?logo=swift&logoColor=white)](#)
+[![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero-success)](Package.swift)
+[![128 Tests](https://img.shields.io/badge/Tests-128%20passed-brightgreen)](Tests)
+[![MIT License](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
+
+<br />
+
+[**Download v1.0.0**](https://github.com/kaii9/folio-html-editor/releases/tag/v1.0.0) &nbsp;•&nbsp;
+[Features](#core-features) &nbsp;•&nbsp;
+[Screenshots](#screenshots) &nbsp;•&nbsp;
+[Keyboard Shortcuts](#keyboard-shortcuts) &nbsp;•&nbsp;
+[Build from Source](#option-2-build-from-source)
+
+<br /><br />
+
+<img src="docs/screenshots/split-mode.png" alt="Folio Split Mode Interface" width="920" />
+
+<br />
+
+*Synchronized split view: document outline & annotations on the left, syntax-highlighted source in the center, and live rendered preview on the right with bidirectional element locator.*
+
+</div>
 
 ---
 
@@ -19,6 +45,45 @@ HTML is the most universal and durable document format on the web. However, trad
 - **In-Place Visual Editing**: Double-click any element to edit text and headings, adjust tables, rearrange blocks, and format images—while keeping all underlying scripts and styles intact.
 - **Native High-Performance Code Editor**: Seamlessly switch or split-screen to inspect clean source code with syntax highlighting, an $O(\log N)$ line ruler, and instant bidirectional element locator.
 - **Strict DOM Isolation & Sandbox Security**: Overlays run in an independent Shadow DOM; bridge communications are isolated in a private `WKContentWorld`; untrusted scripts and outbound tracking are quarantined by default.
+
+---
+
+## Screenshots
+
+<table align="center">
+  <tr>
+    <td width="50%" align="center">
+      <a href="docs/screenshots/split-mode.png"><img src="docs/screenshots/split-mode.png" alt="Split Mode" width="100%" /></a>
+      <br />
+      <b>Split Mode</b>
+      <br />
+      <sub>Synchronized dual-pane layout with line ruler, syntax highlighting, rendered preview, and bidirectional ⌘-click element locating.</sub>
+    </td>
+    <td width="50%" align="center">
+      <a href="docs/screenshots/read-mode.png"><img src="docs/screenshots/read-mode.png" alt="Read Mode" width="100%" /></a>
+      <br />
+      <b>Read Mode</b>
+      <br />
+      <sub>Distraction-free typography, hierarchy outline navigation with scroll tracking, and in-place marginalia highlights.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <a href="docs/screenshots/edit-mode.png"><img src="docs/screenshots/edit-mode.png" alt="Visual Edit Mode" width="100%" /></a>
+      <br />
+      <b>Visual Edit Mode</b>
+      <br />
+      <sub>In-place click-to-edit workspace, floating typography formatting bar, "/" slash insertion palette, and zero-pollution Shadow DOM canvas.</sub>
+    </td>
+    <td width="50%" align="center">
+      <a href="docs/screenshots/security-sandbox.png"><img src="docs/screenshots/security-sandbox.png" alt="Security Sandbox" width="100%" /></a>
+      <br />
+      <b>Quarantine-First Security Sandbox</b>
+      <br />
+      <sub>Quarantine-first security inspection for untrusted HTML, outbound network and script blocking, and 3-tier memorized policies.</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
@@ -129,14 +194,31 @@ HTML is the most universal and durable document format on the web. However, trad
 
 ---
 
-## Installation & Build
+## Download & Installation
 
-### Requirements
+### Option 1: Direct Download (GitHub Release)
+
+Download pre-built binary packages for macOS (Apple Silicon `arm64`) from [GitHub Releases v1.0.0](https://github.com/kaii9/folio-html-editor/releases/tag/v1.0.0):
+
+- **DMG Installer**: [Folio-v1.0.0-macOS-arm64.dmg](https://github.com/kaii9/folio-html-editor/releases/download/v1.0.0/Folio-v1.0.0-macOS-arm64.dmg) — Open and drag `Folio.app` into `/Applications`.
+- **ZIP Archive**: [Folio-v1.0.0-macOS-arm64.zip](https://github.com/kaii9/folio-html-editor/releases/download/v1.0.0/Folio-v1.0.0-macOS-arm64.zip) — Decompress and move `Folio.app` to `/Applications`.
+
+> **Note on First Launch (Ad-Hoc Signature)**: Folio is signed locally using an ad-hoc certificate. On first launch, macOS Gatekeeper may present an "unidentified developer" notice. If prompted, run the following command once in Terminal:
+> ```bash
+> xattr -cr /Applications/Folio.app
+> ```
+
+---
+
+<a id="build-from-source"></a>
+### Option 2: Build from Source
+
+#### Requirements
 - **macOS**: 14.0+ (Sonoma or Sequoia)
-- **Architecture**: Apple Silicon (arm64) & Intel (x86_64)
+- **Architecture**: Apple Silicon (`arm64`) & Intel (`x86_64`)
 - **Toolchain**: Swift 6.0+ (Xcode Command Line Tools installed; **full Xcode.app is not required**)
 
-### Build Commands
+#### Build Commands
 
 ```bash
 # 1. Run unit test suite (128 tests)

@@ -172,7 +172,11 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
             sourceVC: src,
             webVC: web
         )
-        window?.contentViewController = NSHostingController(rootView: workspaceView)
+        let hostingController = NSHostingController(rootView: workspaceView)
+        hostingController.sizingOptions = []
+        window?.contentViewController = hostingController
+        window?.setContentSize(NSSize(width: FolioMetrics.defaultWindowWidth, height: FolioMetrics.defaultWindowHeight))
+        window?.center()
 
         // Read default view mode preference
         let defaultMode = AppPreferences.shared.defaultViewMode

@@ -41,10 +41,25 @@ public enum AppLanguage: String, CaseIterable, Codable, Equatable, Sendable, Ide
             return "简体中文"
         }
     }
+
+    /// 写入 UserDefaults "AppleLanguages" 的覆盖值；.system 返回 nil（代表移除覆盖，恢复跟随系统）
+    public var appleLanguagesOverride: [String]? {
+        switch self {
+        case .system:
+            return nil
+        case .english:
+            return ["en"]
+        case .simplifiedChinese:
+            return ["zh-Hans"]
+        }
+    }
 }
 
 public enum FolioL10n {
     @TaskLocal public static var scopedLanguage: AppLanguage? = nil
+
+    /// 进程启动时 macOS AppKit 实际使用的系统语言（用于判断是否需要重启以刷新系统注入菜单）
+    public static let launchSystemLanguage: AppLanguage = AppLanguage.resolveSystemLanguage()
 
     private static let lock = NSLock()
     private static var _overrideLanguage: AppLanguage? = nil

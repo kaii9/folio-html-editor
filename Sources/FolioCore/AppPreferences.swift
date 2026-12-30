@@ -60,6 +60,15 @@ public final class AppPreferences: Sendable {
         }
     }
 
+    /// 同步 macOS 进程级语言覆盖键 "AppleLanguages"（仅应在用户显式修改应用内语言时调用）
+    public func syncAppleLanguages(for language: AppLanguage, defaults: UserDefaults = .standard) {
+        if let override = language.appleLanguagesOverride {
+            defaults.set(override, forKey: "AppleLanguages")
+        } else {
+            defaults.removeObject(forKey: "AppleLanguages")
+        }
+    }
+
     public var imageInsertMode: ImageInsertMode {
         get {
             let val = UserDefaults.standard.string(forKey: Keys.imageInsertMode) ?? ImageInsertMode.base64.rawValue

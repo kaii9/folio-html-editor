@@ -124,4 +124,27 @@ import Testing
         AppPreferences.shared.appLanguage = .system
         #expect(AppPreferences.shared.appLanguage == .system)
     }
+
+    @Test func testAppleLanguagesOverrideAndSync() throws {
+        #expect(AppLanguage.english.appleLanguagesOverride == ["en"])
+        #expect(AppLanguage.simplifiedChinese.appleLanguagesOverride == ["zh-Hans"])
+        #expect(AppLanguage.system.appleLanguagesOverride == nil)
+
+        let suiteName = "com.folio.tests.appleLanguages.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer {
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        AppPreferences.shared.syncAppleLanguages(for: .english, defaults: defaults)
+        #expect(defaults.stringArray(forKey: "AppleLanguages") == ["en"])
+        #expect((defaults.persistentDomain(forName: suiteName)?["AppleLanguages"] as? [String]) == ["en"])
+
+        AppPreferences.shared.syncAppleLanguages(for: .simplifiedChinese, defaults: defaults)
+        #expect(defaults.stringArray(forKey: "AppleLanguages") == ["zh-Hans"])
+        #expect((defaults.persistentDomain(forName: suiteName)?["AppleLanguages"] as? [String]) == ["zh-Hans"])
+
+        AppPreferences.shared.syncAppleLanguages(for: .system, defaults: defaults)
+        #expect(defaults.persistentDomain(forName: suiteName)?["AppleLanguages"] == nil)
+    }
 }

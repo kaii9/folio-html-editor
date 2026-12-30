@@ -1,8 +1,10 @@
 import SwiftUI
+import AppKit
 import FolioCore
 
 public struct SettingsView: View {
     @State private var appLanguage: AppLanguage = AppPreferences.shared.appLanguage
+    @State private var didChangeLanguageThisSession: Bool = false
     @State private var languageRevision: Int = 0
     @State private var windowOpenMode: AppPreferences.WindowOpenMode = AppPreferences.shared.windowOpenMode
     @State private var imageInsertMode: AppPreferences.ImageInsertMode = AppPreferences.shared.imageInsertMode
@@ -15,18 +17,48 @@ public struct SettingsView: View {
 
     public init() {}
 
+    private var needsRelaunchForSystemMenus: Bool {
+        didChangeLanguageThisSession || appLanguage.resolved() != FolioL10n.launchSystemLanguage
+    }
+
+    private var languageSelectionBinding: Binding<AppLanguage> {
+        Binding(
+            get: { appLanguage },
+            set: { newLanguage in
+                guard appLanguage != newLanguage else { return }
+                appLanguage = newLanguage
+                AppPreferences.shared.appLanguage = newLanguage
+                AppPreferences.shared.syncAppleLanguages(for: newLanguage)
+                didChangeLanguageThisSession = true
+                NotificationCenter.default.post(name: .folioLanguageDidChange, object: nil)
+            }
+        )
+    }
+
     public var body: some View {
         let _ = languageRevision
         Form {
             Section(FolioL10n.text("通用与视图", "General & View")) {
-                Picker(FolioL10n.text("界面语言", "Language"), selection: $appLanguage) {
+                Picker(FolioL10n.text("界面语言", "Language"), selection: languageSelectionBinding) {
                     ForEach(AppLanguage.allCases) { lang in
                         Text(lang.displayName).tag(lang)
                     }
                 }
-                .onChange(of: appLanguage) { _, newLanguage in
-                    AppPreferences.shared.appLanguage = newLanguage
-                    NotificationCenter.default.post(name: .folioLanguageDidChange, object: nil)
+
+                if needsRelaunchForSystemMenus {
+                    HStack(alignment: .center, spacing: 8) {
+                        Text(FolioL10n.text(
+                            "重启 Folio 后，系统菜单（文件 / 窗口）与打开/保存弹窗将同步切换。",
+                            "Relaunch Folio to apply to system menus (File / Window) and Open/Save dialogs."
+                        ))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        Spacer(minLength: 8)
+                        Button(FolioL10n.text("立即重启", "Relaunch Now")) {
+                            relaunchApplication()
+                        }
+                        .controlSize(.small)
+                    }
                 }
 
                 Picker(FolioL10n.text("多文档窗口模式", "Multi-Document Window Mode"), selection: $windowOpenMode) {
@@ -114,6 +146,19 @@ public struct SettingsView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .folioLanguageDidChange)) { _ in
             languageRevision &+= 1
+        }
+    }
+
+    private func relaunchApplication() {
+        let bundleURL = Bundle.main.bundleURL
+        guard bundleURL.pathExtension == "app" else { return }
+        let config = NSWorkspace.OpenConfiguration()
+        config.createsNewApplicationInstance = true
+        NSWorkspace.shared.openApplication(at: bundleURL, configuration: config) { _, error in
+            guard error == nil else { return }
+            DispatchQueue.main.async {
+                NSApp.terminate(nil)
+            }
         }
     }
 }

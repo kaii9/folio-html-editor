@@ -150,10 +150,16 @@ public struct SettingsView: View {
     }
 
     private func relaunchApplication() {
+        let targetLanguage = appLanguage
+        AppPreferences.shared.appLanguage = targetLanguage
+        AppPreferences.shared.syncAppleLanguages(for: targetLanguage)
+        _ = CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
+
         let bundleURL = Bundle.main.bundleURL
         guard bundleURL.pathExtension == "app" else { return }
         let config = NSWorkspace.OpenConfiguration()
         config.createsNewApplicationInstance = true
+        config.arguments = targetLanguage.relaunchArguments
         NSWorkspace.shared.openApplication(at: bundleURL, configuration: config) { _, error in
             guard error == nil else { return }
             DispatchQueue.main.async {

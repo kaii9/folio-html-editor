@@ -53,6 +53,19 @@ public enum AppLanguage: String, CaseIterable, Codable, Equatable, Sendable, Ide
             return ["zh-Hans"]
         }
     }
+
+    /// 点击「立即重启」时传递给 NSWorkspace.OpenConfiguration.arguments 的启动参数，
+    /// 确保新进程即使在 cfprefsd 延迟/拒绝落盘时也能立刻以目标语言启动（含系统 File/Window 菜单）。
+    public var relaunchArguments: [String] {
+        switch self {
+        case .system:
+            return []
+        case .english:
+            return ["-AppleLanguages", "(en)", "-Folio_AppLanguage", "en"]
+        case .simplifiedChinese:
+            return ["-AppleLanguages", "(zh-Hans)", "-Folio_AppLanguage", "zh-Hans"]
+        }
+    }
 }
 
 public enum FolioL10n {

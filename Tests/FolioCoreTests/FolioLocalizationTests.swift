@@ -147,4 +147,10 @@ import Testing
         AppPreferences.shared.syncAppleLanguages(for: .system, defaults: defaults)
         #expect(defaults.persistentDomain(forName: suiteName)?["AppleLanguages"] == nil)
     }
+
+    @Test func testRelaunchArguments() {
+        #expect(AppLanguage.system.relaunchArguments == [])
+        #expect(AppLanguage.english.relaunchArguments == ["-AppleLanguages", "(en)", "-Folio_AppLanguage", "en"])
+        #expect(AppLanguage.simplifiedChinese.relaunchArguments == ["-AppleLanguages", "(zh-Hans)", "-Folio_AppLanguage", "zh-Hans"])
+    }
 }

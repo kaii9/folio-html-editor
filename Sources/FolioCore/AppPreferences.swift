@@ -57,6 +57,7 @@ public final class AppPreferences: Sendable {
         }
         set {
             UserDefaults.standard.set(newValue.rawValue, forKey: Keys.appLanguage)
+            _ = CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
         }
     }
 
@@ -66,6 +67,9 @@ public final class AppPreferences: Sendable {
             defaults.set(override, forKey: "AppleLanguages")
         } else {
             defaults.removeObject(forKey: "AppleLanguages")
+        }
+        if defaults === UserDefaults.standard {
+            _ = CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
         }
     }
 

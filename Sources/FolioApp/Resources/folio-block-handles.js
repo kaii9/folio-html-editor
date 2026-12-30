@@ -6,6 +6,10 @@
 
   window.__folioInternal = window.__folioInternal || {};
 
+  function t(zh, en) {
+    return window.__folioL10n ? window.__folioL10n.t(zh, en) : en;
+  }
+
   let handleEl = null;
   let blockMenuEl = null;
   let dragIndicatorEl = null;
@@ -21,8 +25,8 @@
     handleEl.className = "folio-block-handle";
     handleEl.style.display = "none";
     handleEl.innerHTML = `
-      <button class="folio-handle-btn folio-plus-btn" title="在下方插入块 (+)">${ICONS.plus}</button>
-      <button class="folio-handle-btn folio-drag-btn" title="拖拽排序 / 点击管理块">${ICONS.drag}</button>
+      <button class="folio-handle-btn folio-plus-btn" title="${t("在下方插入块 (+)", "Insert block below (+)")}">${ICONS.plus}</button>
+      <button class="folio-handle-btn folio-drag-btn" title="${t("拖拽排序 / 点击管理块", "Drag to move / Click for options")}">${ICONS.drag}</button>
     `;
 
     handleEl.addEventListener("mouseenter", () => {
@@ -107,17 +111,17 @@
         <button class="folio-quick-btn" data-tag="BLOCKQUOTE">❝</button>
       </div>
       <div class="folio-block-menu-item" data-action="moveUp">
-        <span>上移块</span><span class="folio-block-shortcut">⌥↑</span>
+        <span>${t("上移块", "Move Up")}</span><span class="folio-block-shortcut">⌥↑</span>
       </div>
       <div class="folio-block-menu-item" data-action="moveDown">
-        <span>下移块</span><span class="folio-block-shortcut">⌥↓</span>
+        <span>${t("下移块", "Move Down")}</span><span class="folio-block-shortcut">⌥↓</span>
       </div>
       <div class="folio-block-menu-item" data-action="duplicate">
-        <span>复制块</span><span class="folio-block-shortcut">⌘D</span>
+        <span>${t("复制块", "Duplicate")}</span><span class="folio-block-shortcut">⌘D</span>
       </div>
       <div class="folio-divider" style="width: 100%; height: 1px; margin: 4px 0;"></div>
       <div class="folio-block-menu-item danger" data-action="delete">
-        <span>删除块</span><span class="folio-block-shortcut">⇧⌘⌫</span>
+        <span>${t("删除块", "Delete")}</span><span class="folio-block-shortcut">⇧⌘⌫</span>
       </div>
     `;
 
@@ -157,6 +161,29 @@
       hideBlockMenu();
       updateHandlePosition();
     }, { passive: true });
+  }
+
+  function updateL10n() {
+    if (handleEl) {
+      const plusBtn = handleEl.querySelector(".folio-plus-btn");
+      if (plusBtn) plusBtn.title = t("在下方插入块 (+)", "Insert block below (+)");
+      const dragBtn = handleEl.querySelector(".folio-drag-btn");
+      if (dragBtn) dragBtn.title = t("拖拽排序 / 点击管理块", "Drag to move / Click for options");
+    }
+    if (blockMenuEl) {
+      const moveUpSpan = blockMenuEl.querySelector('[data-action="moveUp"] span:first-child');
+      if (moveUpSpan) moveUpSpan.textContent = t("上移块", "Move Up");
+      const moveDownSpan = blockMenuEl.querySelector('[data-action="moveDown"] span:first-child');
+      if (moveDownSpan) moveDownSpan.textContent = t("下移块", "Move Down");
+      const dupSpan = blockMenuEl.querySelector('[data-action="duplicate"] span:first-child');
+      if (dupSpan) dupSpan.textContent = t("复制块", "Duplicate");
+      const delSpan = blockMenuEl.querySelector('[data-action="delete"] span:first-child');
+      if (delSpan) delSpan.textContent = t("删除块", "Delete");
+    }
+  }
+
+  if (window.__folioL10n && typeof window.__folioL10n.onChange === "function") {
+    window.__folioL10n.onChange(updateL10n);
   }
 
   function handleDocumentMouseMove(e) {

@@ -6,6 +6,10 @@
 
   window.__folioInternal = window.__folioInternal || {};
 
+  function t(zh, en) {
+    return window.__folioL10n ? window.__folioL10n.t(zh, en) : en;
+  }
+
   let tableToolbarEl = null;
   let activeTable = null;
   let activeCell = null;
@@ -18,15 +22,15 @@
     tableToolbarEl.style.display = "none";
 
     tableToolbarEl.innerHTML = `
-      <button class="folio-table-btn" data-action="addRowAbove" title="在上方插入行">${ICONS.addRowAbove} 上行</button>
-      <button class="folio-table-btn" data-action="addRowBelow" title="在下方插入行">${ICONS.addRowBelow} 下行</button>
-      <button class="folio-table-btn" data-action="deleteRow" title="删除当前行">${ICONS.deleteRow} 删行</button>
+      <button class="folio-table-btn" data-action="addRowAbove" title="${t("在上方插入行", "Insert Row Above")}">${ICONS.addRowAbove} ${t("上行", "Row Above")}</button>
+      <button class="folio-table-btn" data-action="addRowBelow" title="${t("在下方插入行", "Insert Row Below")}">${ICONS.addRowBelow} ${t("下行", "Row Below")}</button>
+      <button class="folio-table-btn" data-action="deleteRow" title="${t("删除当前行", "Delete Current Row")}">${ICONS.deleteRow} ${t("删行", "Delete Row")}</button>
       <div class="folio-divider"></div>
-      <button class="folio-table-btn" data-action="addColLeft" title="在左侧插入列">${ICONS.addColLeft} 左列</button>
-      <button class="folio-table-btn" data-action="addColRight" title="在右侧插入列">${ICONS.addColRight} 右列</button>
-      <button class="folio-table-btn" data-action="deleteCol" title="删除当前列">${ICONS.deleteCol} 删列</button>
+      <button class="folio-table-btn" data-action="addColLeft" title="${t("在左侧插入列", "Insert Column Left")}">${ICONS.addColLeft} ${t("左列", "Col Left")}</button>
+      <button class="folio-table-btn" data-action="addColRight" title="${t("在右侧插入列", "Insert Column Right")}">${ICONS.addColRight} ${t("右列", "Col Right")}</button>
+      <button class="folio-table-btn" data-action="deleteCol" title="${t("删除当前列", "Delete Current Column")}">${ICONS.deleteCol} ${t("删列", "Delete Col")}</button>
       <div class="folio-divider"></div>
-      <button class="folio-table-btn" data-action="toggleHeader" title="切换第一行为表头">${ICONS.toggleHeader} 表头</button>
+      <button class="folio-table-btn" data-action="toggleHeader" title="${t("切换第一行为表头", "Toggle Header Row")}">${ICONS.toggleHeader} ${t("表头", "Header")}</button>
     `;
 
     tableToolbarEl.addEventListener("mousedown", (e) => {
@@ -231,6 +235,50 @@
       wordCount: utils.calculateWordCount(document.body.innerText),
       isCheckpoint: true
     });
+  }
+
+  function updateL10n() {
+    if (!tableToolbarEl) return;
+    const ICONS = window.__folioInternal.ICONS || {};
+    const addRowAboveBtn = tableToolbarEl.querySelector('[data-action="addRowAbove"]');
+    if (addRowAboveBtn) {
+      addRowAboveBtn.title = t("在上方插入行", "Insert Row Above");
+      addRowAboveBtn.innerHTML = `${ICONS.addRowAbove} ${t("上行", "Row Above")}`;
+    }
+    const addRowBelowBtn = tableToolbarEl.querySelector('[data-action="addRowBelow"]');
+    if (addRowBelowBtn) {
+      addRowBelowBtn.title = t("在下方插入行", "Insert Row Below");
+      addRowBelowBtn.innerHTML = `${ICONS.addRowBelow} ${t("下行", "Row Below")}`;
+    }
+    const deleteRowBtn = tableToolbarEl.querySelector('[data-action="deleteRow"]');
+    if (deleteRowBtn) {
+      deleteRowBtn.title = t("删除当前行", "Delete Current Row");
+      deleteRowBtn.innerHTML = `${ICONS.deleteRow} ${t("删行", "Delete Row")}`;
+    }
+    const addColLeftBtn = tableToolbarEl.querySelector('[data-action="addColLeft"]');
+    if (addColLeftBtn) {
+      addColLeftBtn.title = t("在左侧插入列", "Insert Column Left");
+      addColLeftBtn.innerHTML = `${ICONS.addColLeft} ${t("左列", "Col Left")}`;
+    }
+    const addColRightBtn = tableToolbarEl.querySelector('[data-action="addColRight"]');
+    if (addColRightBtn) {
+      addColRightBtn.title = t("在右侧插入列", "Insert Column Right");
+      addColRightBtn.innerHTML = `${ICONS.addColRight} ${t("右列", "Col Right")}`;
+    }
+    const deleteColBtn = tableToolbarEl.querySelector('[data-action="deleteCol"]');
+    if (deleteColBtn) {
+      deleteColBtn.title = t("删除当前列", "Delete Current Column");
+      deleteColBtn.innerHTML = `${ICONS.deleteCol} ${t("删列", "Delete Col")}`;
+    }
+    const toggleHeaderBtn = tableToolbarEl.querySelector('[data-action="toggleHeader"]');
+    if (toggleHeaderBtn) {
+      toggleHeaderBtn.title = t("切换第一行为表头", "Toggle Header Row");
+      toggleHeaderBtn.innerHTML = `${ICONS.toggleHeader} ${t("表头", "Header")}`;
+    }
+  }
+
+  if (window.__folioL10n && typeof window.__folioL10n.onChange === "function") {
+    window.__folioL10n.onChange(updateL10n);
   }
 
   window.__folioInternal.tableEditor = {

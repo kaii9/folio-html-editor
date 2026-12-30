@@ -6,25 +6,29 @@
 
   window.__folioInternal = window.__folioInternal || {};
 
+  function t(zh, en) {
+    return window.__folioL10n ? window.__folioL10n.t(zh, en) : en;
+  }
+
   const TEXT_COLORS = [
-    { label: "默认", color: "" },
-    { label: "石墨", color: "#52525b" },
-    { label: "绯红", color: "#dc2626" },
-    { label: "暖橙", color: "#ea580c" },
-    { label: "琥珀", color: "#ca8a04" },
-    { label: "翠绿", color: "#16a34a" },
-    { label: "蔚蓝", color: "#2563eb" },
-    { label: "靛紫", color: "#9333ea" }
+    { zh: "默认", en: "Default", color: "" },
+    { zh: "石墨", en: "Graphite", color: "#52525b" },
+    { zh: "绯红", en: "Crimson", color: "#dc2626" },
+    { zh: "暖橙", en: "Orange", color: "#ea580c" },
+    { zh: "琥珀", en: "Amber", color: "#ca8a04" },
+    { zh: "翠绿", en: "Green", color: "#16a34a" },
+    { zh: "蔚蓝", en: "Blue", color: "#2563eb" },
+    { zh: "靛紫", en: "Purple", color: "#9333ea" }
   ];
 
   const HIGHLIGHT_COLORS = [
-    { label: "无高亮", color: "" },
-    { label: "暖黄", color: "rgba(250, 204, 21, 0.35)" },
-    { label: "青绿", color: "rgba(74, 222, 128, 0.28)" },
-    { label: "晴蓝", color: "rgba(96, 165, 250, 0.28)" },
-    { label: "粉红", color: "rgba(244, 114, 182, 0.28)" },
-    { label: "浅紫", color: "rgba(192, 132, 252, 0.28)" },
-    { label: "浅灰", color: "rgba(148, 163, 184, 0.28)" }
+    { zh: "无高亮", en: "No Highlight", color: "" },
+    { zh: "暖黄", en: "Warm Yellow", color: "rgba(250, 204, 21, 0.35)" },
+    { zh: "青绿", en: "Mint Green", color: "rgba(74, 222, 128, 0.28)" },
+    { zh: "晴蓝", en: "Sky Blue", color: "rgba(96, 165, 250, 0.28)" },
+    { zh: "粉红", en: "Rose Pink", color: "rgba(244, 114, 182, 0.28)" },
+    { zh: "浅紫", en: "Lavender", color: "rgba(192, 132, 252, 0.28)" },
+    { zh: "浅灰", en: "Light Gray", color: "rgba(148, 163, 184, 0.28)" }
   ];
 
   let toolbarEl = null;
@@ -42,17 +46,17 @@
     toolbarEl.style.display = "none";
 
     toolbarEl.innerHTML = `
-      <button class="folio-btn" data-action="bold" title="加粗 (⌘B)">${ICONS.bold}</button>
-      <button class="folio-btn" data-action="italic" title="斜体 (⌘I)">${ICONS.italic}</button>
-      <button class="folio-btn" data-action="underline" title="下划线 (⌘U)">${ICONS.underline}</button>
-      <button class="folio-btn" data-action="strikeThrough" title="删除线 (⇧⌘X)">${ICONS.strikethrough}</button>
-      <button class="folio-btn" data-action="code" title="行内代码 (⌘\`)">${ICONS.code}</button>
+      <button class="folio-btn" data-action="bold" title="${t("加粗 (⌘B)", "Bold (⌘B)")}">${ICONS.bold}</button>
+      <button class="folio-btn" data-action="italic" title="${t("斜体 (⌘I)", "Italic (⌘I)")}">${ICONS.italic}</button>
+      <button class="folio-btn" data-action="underline" title="${t("下划线 (⌘U)", "Underline (⌘U)")}">${ICONS.underline}</button>
+      <button class="folio-btn" data-action="strikeThrough" title="${t("删除线 (⇧⌘X)", "Strikethrough (⇧⌘X)")}">${ICONS.strikethrough}</button>
+      <button class="folio-btn" data-action="code" title="${t("行内代码 (⌘`)", "Inline Code (⌘`)")}">${ICONS.code}</button>
       <div class="folio-divider"></div>
-      <button class="folio-btn" data-action="highlight" title="荧光高亮">${ICONS.highlight}</button>
-      <button class="folio-btn" data-action="color" title="文字颜色">${ICONS.color}</button>
+      <button class="folio-btn" data-action="highlight" title="${t("荧光高亮", "Highlight")}">${ICONS.highlight}</button>
+      <button class="folio-btn" data-action="color" title="${t("文字颜色", "Text Color")}">${ICONS.color}</button>
       <div class="folio-divider"></div>
-      <button class="folio-btn" data-action="link" title="超链接 (⌘K)">${ICONS.link}</button>
-      <button class="folio-btn" data-action="removeFormat" title="清除格式 (⌘\\)">${ICONS.clear}</button>
+      <button class="folio-btn" data-action="link" title="${t("超链接 (⌘K)", "Link (⌘K)")}">${ICONS.link}</button>
+      <button class="folio-btn" data-action="removeFormat" title="${t("清除格式 (⌘\\)", "Clear Formatting (⌘\\)")}">${ICONS.clear}</button>
     `;
 
     // Prevent focus loss on button mousedown
@@ -95,10 +99,10 @@
     linkPopoverEl.className = "folio-link-popover folio-animated-pop";
     linkPopoverEl.style.display = "none";
     linkPopoverEl.innerHTML = `
-      <input type="text" class="folio-link-input" placeholder="粘贴或输入链接，回车确认">
-      <button class="folio-btn" data-link-action="confirm" title="确认">${ICONS.check}</button>
-      <button class="folio-btn" data-link-action="preview" title="新窗口打开">${ICONS.externalLink}</button>
-      <button class="folio-btn folio-btn-danger" data-link-action="remove" title="移除链接">${ICONS.trash}</button>
+      <input type="text" class="folio-link-input" placeholder="${t("粘贴或输入链接，回车确认", "Paste or enter link, press Enter to confirm")}">
+      <button class="folio-btn" data-link-action="confirm" title="${t("确认", "Confirm")}">${ICONS.check}</button>
+      <button class="folio-btn" data-link-action="preview" title="${t("新窗口打开", "Open in New Window")}">${ICONS.externalLink}</button>
+      <button class="folio-btn folio-btn-danger" data-link-action="remove" title="${t("移除链接", "Remove Link")}">${ICONS.trash}</button>
     `;
 
     linkPopoverEl.addEventListener("mousedown", (e) => {
@@ -274,7 +278,7 @@
     items.forEach((item) => {
       const dot = document.createElement("div");
       dot.className = "folio-color-swatch";
-      dot.title = item.label;
+      dot.title = t(item.zh, item.en);
       if (item.color) {
         dot.style.backgroundColor = item.color;
       } else {
@@ -382,6 +386,43 @@
 
     const utils = window.__folioInternal.utils;
     utils.postToSwift({ type: "contentChanged", bodyHTML: utils.getCleanBodyHTML(), wordCount: utils.calculateWordCount(document.body.innerText), isCheckpoint: true });
+  }
+
+  function updateL10n() {
+    if (toolbarEl) {
+      const boldBtn = toolbarEl.querySelector('[data-action="bold"]');
+      if (boldBtn) boldBtn.title = t("加粗 (⌘B)", "Bold (⌘B)");
+      const italicBtn = toolbarEl.querySelector('[data-action="italic"]');
+      if (italicBtn) italicBtn.title = t("斜体 (⌘I)", "Italic (⌘I)");
+      const underlineBtn = toolbarEl.querySelector('[data-action="underline"]');
+      if (underlineBtn) underlineBtn.title = t("下划线 (⌘U)", "Underline (⌘U)");
+      const strikeBtn = toolbarEl.querySelector('[data-action="strikeThrough"]');
+      if (strikeBtn) strikeBtn.title = t("删除线 (⇧⌘X)", "Strikethrough (⇧⌘X)");
+      const codeBtn = toolbarEl.querySelector('[data-action="code"]');
+      if (codeBtn) codeBtn.title = t("行内代码 (⌘`)", "Inline Code (⌘`)");
+      const highlightBtn = toolbarEl.querySelector('[data-action="highlight"]');
+      if (highlightBtn) highlightBtn.title = t("荧光高亮", "Highlight");
+      const colorBtn = toolbarEl.querySelector('[data-action="color"]');
+      if (colorBtn) colorBtn.title = t("文字颜色", "Text Color");
+      const linkBtn = toolbarEl.querySelector('[data-action="link"]');
+      if (linkBtn) linkBtn.title = t("超链接 (⌘K)", "Link (⌘K)");
+      const removeFormatBtn = toolbarEl.querySelector('[data-action="removeFormat"]');
+      if (removeFormatBtn) removeFormatBtn.title = t("清除格式 (⌘\\)", "Clear Formatting (⌘\\)");
+    }
+    if (linkPopoverEl) {
+      const linkInput = linkPopoverEl.querySelector(".folio-link-input");
+      if (linkInput) linkInput.placeholder = t("粘贴或输入链接，回车确认", "Paste or enter link, press Enter to confirm");
+      const confirmBtn = linkPopoverEl.querySelector('[data-link-action="confirm"]');
+      if (confirmBtn) confirmBtn.title = t("确认", "Confirm");
+      const previewBtn = linkPopoverEl.querySelector('[data-link-action="preview"]');
+      if (previewBtn) previewBtn.title = t("新窗口打开", "Open in New Window");
+      const removeBtn = linkPopoverEl.querySelector('[data-link-action="remove"]');
+      if (removeBtn) removeBtn.title = t("移除链接", "Remove Link");
+    }
+  }
+
+  if (window.__folioL10n && typeof window.__folioL10n.onChange === "function") {
+    window.__folioL10n.onChange(updateL10n);
   }
 
   window.__folioInternal.selectionBar = {

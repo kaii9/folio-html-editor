@@ -6,60 +6,189 @@
 
   window.__folioInternal = window.__folioInternal || {};
 
+  function t(zh, en) {
+    return window.__folioL10n ? window.__folioL10n.t(zh, en) : en;
+  }
+
   const COMMANDS = [
     // 基础块
-    { id: "h1", group: "基础块", title: "一级标题", desc: "h1 / title", icon: "h1", html: "<h1>一级标题</h1>" },
-    { id: "h2", group: "基础块", title: "二级标题", desc: "h2 / section", icon: "h2", html: "<h2>二级标题</h2>" },
-    { id: "h3", group: "基础块", title: "三级标题", desc: "h3 / sub", icon: "h3", html: "<h3>三级标题</h3>" },
-    { id: "p", group: "基础块", title: "正文段落", desc: "p / text", icon: "p", html: "<p>输入正文内容...</p>" },
-    { id: "quote", group: "基础块", title: "引用文字", desc: "quote / bq", icon: "quote", html: "<blockquote>在此记录引述文字或关键备忘...</blockquote>" },
-    { id: "hr", group: "基础块", title: "水平分割线", desc: "hr / line", icon: "hr", html: "<hr>" },
+    {
+      id: "h1",
+      groupZh: "基础块",
+      groupEn: "Basic",
+      titleZh: "一级标题",
+      titleEn: "Heading 1",
+      desc: "h1 / title",
+      icon: "h1",
+      get html() {
+        return `<h1>${t("一级标题", "Heading 1")}</h1>`;
+      }
+    },
+    {
+      id: "h2",
+      groupZh: "基础块",
+      groupEn: "Basic",
+      titleZh: "二级标题",
+      titleEn: "Heading 2",
+      desc: "h2 / section",
+      icon: "h2",
+      get html() {
+        return `<h2>${t("二级标题", "Heading 2")}</h2>`;
+      }
+    },
+    {
+      id: "h3",
+      groupZh: "基础块",
+      groupEn: "Basic",
+      titleZh: "三级标题",
+      titleEn: "Heading 3",
+      desc: "h3 / sub",
+      icon: "h3",
+      get html() {
+        return `<h3>${t("三级标题", "Heading 3")}</h3>`;
+      }
+    },
+    {
+      id: "p",
+      groupZh: "基础块",
+      groupEn: "Basic",
+      titleZh: "正文段落",
+      titleEn: "Text Paragraph",
+      desc: "p / text",
+      icon: "p",
+      get html() {
+        return `<p>${t("输入正文内容...", "Type text content...")}</p>`;
+      }
+    },
+    {
+      id: "quote",
+      groupZh: "基础块",
+      groupEn: "Basic",
+      titleZh: "引用文字",
+      titleEn: "Quote",
+      desc: "quote / bq",
+      icon: "quote",
+      get html() {
+        return `<blockquote>${t("在此记录引述文字或关键备忘...", "Quote or key takeaway here...")}</blockquote>`;
+      }
+    },
+    {
+      id: "hr",
+      groupZh: "基础块",
+      groupEn: "Basic",
+      titleZh: "水平分割线",
+      titleEn: "Divider",
+      desc: "hr / line",
+      icon: "hr",
+      html: "<hr>"
+    },
 
     // 列表
-    { id: "todo", group: "列表", title: "待办清单", desc: "todo / task", icon: "todo", html: '<ul class="task-list"><li><input type="checkbox"> 新增待办事项</li></ul>' },
-    { id: "ul", group: "列表", title: "无序列表", desc: "ul / list", icon: "ul", html: "<ul><li>列表项 1</li><li>列表项 2</li></ul>" },
-    { id: "ol", group: "列表", title: "有序列表", desc: "ol / number", icon: "ol", html: "<ol><li>第一步</li><li>第二步</li></ol>" },
+    {
+      id: "todo",
+      groupZh: "列表",
+      groupEn: "Lists",
+      titleZh: "待办清单",
+      titleEn: "To-do List",
+      desc: "todo / task",
+      icon: "todo",
+      get html() {
+        return `<ul class="task-list"><li><input type="checkbox"> ${t("新增待办事项", "New to-do item")}</li></ul>`;
+      }
+    },
+    {
+      id: "ul",
+      groupZh: "列表",
+      groupEn: "Lists",
+      titleZh: "无序列表",
+      titleEn: "Bulleted List",
+      desc: "ul / list",
+      icon: "ul",
+      get html() {
+        return `<ul><li>${t("列表项 1", "List item 1")}</li><li>${t("列表项 2", "List item 2")}</li></ul>`;
+      }
+    },
+    {
+      id: "ol",
+      groupZh: "列表",
+      groupEn: "Lists",
+      titleZh: "有序列表",
+      titleEn: "Numbered List",
+      desc: "ol / number",
+      icon: "ol",
+      get html() {
+        return `<ol><li>${t("第一步", "Step 1")}</li><li>${t("第二步", "Step 2")}</li></ol>`;
+      }
+    },
 
     // 总结组件 (含 Section 4.3 6 内联轻量兜底样式)
     {
       id: "callout",
-      group: "总结组件",
-      title: "提示框 Info",
+      groupZh: "总结组件",
+      groupEn: "Components",
+      titleZh: "提示框 Info",
+      titleEn: "Info Callout",
       desc: "callout / tip",
       icon: "callout",
-      html: '<div class="callout" style="border-left: 3px solid #2563eb; background: rgba(37,99,235,0.08); padding: 12px 14px; border-radius: 6px; margin: 12px 0;"><strong>📌 核心提示</strong>：在此输入总结要点。</div>'
+      get html() {
+        return `<div class="callout" style="border-left: 3px solid #2563eb; background: rgba(37,99,235,0.08); padding: 12px 14px; border-radius: 6px; margin: 12px 0;"><strong>📌 ${t("核心提示", "Key Takeaway")}</strong>：${t("在此输入总结要点。", "Enter key points here.")}</div>`;
+      }
     },
     {
       id: "warn",
-      group: "总结组件",
-      title: "警示框 Warning",
+      groupZh: "总结组件",
+      groupEn: "Components",
+      titleZh: "警示框 Warning",
+      titleEn: "Warning Callout",
       desc: "warn / alert",
       icon: "warn",
-      html: '<div class="callout callout-warn" style="border-left: 3px solid #f59e0b; background: rgba(245,158,11,0.08); padding: 12px 14px; border-radius: 6px; margin: 12px 0;"><strong>⚠️ 避坑警示</strong>：请注意相关边界条件。</div>'
+      get html() {
+        return `<div class="callout callout-warn" style="border-left: 3px solid #f59e0b; background: rgba(245,158,11,0.08); padding: 12px 14px; border-radius: 6px; margin: 12px 0;"><strong>⚠️ ${t("避坑警示", "Warning")}</strong>：${t("请注意相关边界条件。", "Pay attention to edge cases.")}</div>`;
+      }
     },
     {
       id: "code",
-      group: "总结组件",
-      title: "代码块",
+      groupZh: "总结组件",
+      groupEn: "Components",
+      titleZh: "代码块",
+      titleEn: "Code Block",
       desc: "code / pre",
       icon: "code",
-      html: '<pre style="background: rgba(128,128,128,0.08); padding: 12px; border-radius: 6px; overflow-x: auto;"><code>// 在此粘贴或编写代码\n</code></pre>'
+      get html() {
+        return `<pre style="background: rgba(128,128,128,0.08); padding: 12px; border-radius: 6px; overflow-x: auto;"><code>// ${t("在此粘贴或编写代码", "Paste or write code here")}\n</code></pre>`;
+      }
     },
     {
       id: "table",
-      group: "总结组件",
-      title: "表格 (3×3)",
+      groupZh: "总结组件",
+      groupEn: "Components",
+      titleZh: "表格 (3×3)",
+      titleEn: "Table (3×3)",
       desc: "table / grid",
       icon: "table",
-      html: '<table style="width: 100%; border-collapse: collapse; margin: 12px 0;"><thead><tr><th style="border: 1px solid rgba(128,128,128,0.25); padding: 8px;">表头 1</th><th style="border: 1px solid rgba(128,128,128,0.25); padding: 8px;">表头 2</th><th style="border: 1px solid rgba(128,128,128,0.25); padding: 8px;">表头 3</th></tr></thead><tbody><tr><td style="border: 1px solid rgba(128,128,128,0.25); padding: 8px;">内容 A</td><td style="border: 1px solid rgba(128,128,128,0.25); padding: 8px;">内容 B</td><td style="border: 1px solid rgba(128,128,128,0.25); padding: 8px;">内容 C</td></tr></tbody></table>'
+      get html() {
+        const h1 = t("表头 1", "Header 1");
+        const h2 = t("表头 2", "Header 2");
+        const h3 = t("表头 3", "Header 3");
+        const cA = t("内容 A", "Cell A");
+        const cB = t("内容 B", "Cell B");
+        const cC = t("内容 C", "Cell C");
+        return `<table style="width: 100%; border-collapse: collapse; margin: 12px 0;"><thead><tr><th style="border: 1px solid rgba(128,128,128,0.25); padding: 8px;">${h1}</th><th style="border: 1px solid rgba(128,128,128,0.25); padding: 8px;">${h2}</th><th style="border: 1px solid rgba(128,128,128,0.25); padding: 8px;">${h3}</th></tr></thead><tbody><tr><td style="border: 1px solid rgba(128,128,128,0.25); padding: 8px;">${cA}</td><td style="border: 1px solid rgba(128,128,128,0.25); padding: 8px;">${cB}</td><td style="border: 1px solid rgba(128,128,128,0.25); padding: 8px;">${cC}</td></tr></tbody></table>`;
+      }
     },
     {
       id: "details",
-      group: "总结组件",
-      title: "折叠块 Details",
+      groupZh: "总结组件",
+      groupEn: "Components",
+      titleZh: "折叠块 Details",
+      titleEn: "Collapsible Details",
       desc: "details / toggle",
       icon: "details",
-      html: '<details style="border: 1px solid rgba(128,128,128,0.2); border-radius: 6px; padding: 10px 12px; margin: 10px 0;"><summary style="font-weight: 600; cursor: pointer;">点击展开查看更多细节</summary><p style="margin-top: 8px;">在此放置折叠的正文内容...</p></details>'
+      get html() {
+        const summary = t("点击展开查看更多细节", "Click to expand details");
+        const content = t("在此放置折叠的正文内容...", "Foldable content goes here...");
+        return `<details style="border: 1px solid rgba(128,128,128,0.2); border-radius: 6px; padding: 10px 12px; margin: 10px 0;"><summary style="font-weight: 600; cursor: pointer;">${summary}</summary><p style="margin-top: 8px;">${content}</p></details>`;
+      }
     }
   ];
 
@@ -229,13 +358,18 @@
     const filtered = COMMANDS.filter((cmd) => {
       if (!filterText) return true;
       const query = filterText.toLowerCase();
-      return cmd.title.toLowerCase().includes(query) ||
+      const currentTitle = t(cmd.titleZh, cmd.titleEn).toLowerCase();
+      const currentGroup = t(cmd.groupZh, cmd.groupEn).toLowerCase();
+      return currentTitle.includes(query) ||
+             currentGroup.includes(query) ||
+             cmd.titleZh.toLowerCase().includes(query) ||
+             cmd.titleEn.toLowerCase().includes(query) ||
              cmd.desc.toLowerCase().includes(query) ||
              cmd.id.toLowerCase().includes(query);
     });
 
     if (filtered.length === 0) {
-      slashMenuEl.innerHTML = '<div style="padding: 12px; text-align: center; color: var(--folio-fg-muted); font-size: 12px;">无匹配命令</div>';
+      slashMenuEl.innerHTML = `<div style="padding: 12px; text-align: center; color: var(--folio-fg-muted); font-size: 12px;">${t("无匹配命令", "No matching commands")}</div>`;
       return;
     }
 
@@ -245,18 +379,20 @@
     let lastGroup = "";
 
     filtered.forEach((cmd, idx) => {
-      if (cmd.group !== lastGroup) {
-        lastGroup = cmd.group;
-        html += `<div class="folio-menu-group-header">${cmd.group}</div>`;
+      const groupName = t(cmd.groupZh, cmd.groupEn);
+      if (groupName !== lastGroup) {
+        lastGroup = groupName;
+        html += `<div class="folio-menu-group-header">${groupName}</div>`;
       }
 
       const isSelected = idx === activeIndex ? " selected" : "";
       const iconSVG = ICONS[cmd.icon] || ICONS.p;
+      const titleName = t(cmd.titleZh, cmd.titleEn);
 
       html += `
         <div class="folio-menu-item${isSelected}" data-id="${cmd.id}" data-index="${idx}">
           <div class="folio-menu-icon">${iconSVG}</div>
-          <div class="folio-menu-title">${cmd.title}</div>
+          <div class="folio-menu-title">${titleName}</div>
           <div class="folio-menu-desc">${cmd.desc}</div>
         </div>
       `;
@@ -329,6 +465,14 @@
   function hideSlashMenu() {
     if (slashMenuEl) slashMenuEl.style.display = "none";
     filterText = "";
+  }
+
+  if (window.__folioL10n && typeof window.__folioL10n.onChange === "function") {
+    window.__folioL10n.onChange(() => {
+      if (slashMenuEl && slashMenuEl.style.display !== "none") {
+        renderMenu();
+      }
+    });
   }
 
   window.__folioInternal.slashMenu = {

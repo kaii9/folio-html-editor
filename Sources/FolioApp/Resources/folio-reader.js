@@ -6,11 +6,15 @@
 
   window.__folioInternal = window.__folioInternal || {};
 
+  function t(zh, en) {
+    return window.__folioL10n ? window.__folioL10n.t(zh, en) : en;
+  }
+
   const HIGHLIGHT_COLORS = [
-    { label: "暖黄", color: "rgba(250, 204, 21, 0.35)" },
-    { label: "青绿", color: "rgba(74, 222, 128, 0.28)" },
-    { label: "晴蓝", color: "rgba(96, 165, 250, 0.28)" },
-    { label: "粉红", color: "rgba(244, 114, 182, 0.28)" }
+    { zh: "暖黄", en: "Warm Yellow", color: "rgba(250, 204, 21, 0.35)" },
+    { zh: "青绿", en: "Mint Green", color: "rgba(74, 222, 128, 0.28)" },
+    { zh: "晴蓝", en: "Sky Blue", color: "rgba(96, 165, 250, 0.28)" },
+    { zh: "粉红", en: "Rose Pink", color: "rgba(244, 114, 182, 0.28)" }
   ];
 
   let shadowRoot = null;
@@ -18,10 +22,13 @@
   let clearBtn = null;
   let clearDivider = null;
   let noteBtn = null;
+  let copyBtn = null;
   let notePopoverEl = null;
   let noteInputEl = null;
+  let noteConfirmBtn = null;
   let noteTooltipEl = null;
   let selDebounceTimer = null;
+  const colorDots = [];
 
   let savedTargetMark = null;
   let savedRange = null;
@@ -55,7 +62,8 @@
       const dot = document.createElement("button");
       dot.className = "folio-color-dot";
       dot.style.backgroundColor = item.color;
-      dot.title = `高亮（${item.label}）`;
+      dot.title = t(`高亮（${item.zh}）`, `Highlight (${item.en})`);
+      colorDots.push({ dot: dot, item: item });
 
       dot.addEventListener("mousedown", (e) => {
         e.preventDefault();
@@ -117,7 +125,7 @@
     // 2. Clear highlight button
     clearBtn = document.createElement("button");
     clearBtn.className = "folio-btn folio-btn-danger";
-    clearBtn.title = "移除高亮";
+    clearBtn.title = t("移除高亮", "Remove Highlight");
     clearBtn.style.display = "none";
     clearBtn.innerHTML = ICONS.clear || '<span style="font-size: 12px;">✕</span>';
 
@@ -174,7 +182,7 @@
     // 3. Annotation / Note button (after dots and clearBtn, before copyBtn)
     noteBtn = document.createElement("button");
     noteBtn.className = "folio-btn";
-    noteBtn.title = "批注";
+    noteBtn.title = t("批注", "Annotate");
     noteBtn.innerHTML = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5h11a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-6l-3.5 2.5v-2.5h-1.5a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1z"/></svg>';
 
     noteBtn.addEventListener("mousedown", (e) => {
@@ -194,9 +202,9 @@
     barEl.appendChild(mainDivider);
 
     // 4. Copy button
-    const copyBtn = document.createElement("button");
+    copyBtn = document.createElement("button");
     copyBtn.className = "folio-btn";
-    copyBtn.title = "复制";
+    copyBtn.title = t("复制", "Copy");
     copyBtn.innerHTML = ICONS.copy || '<span style="font-size: 11px;">CP</span>';
 
     copyBtn.addEventListener("mousedown", (e) => {
@@ -244,7 +252,7 @@
 
     noteInputEl = document.createElement("input");
     noteInputEl.type = "text";
-    noteInputEl.placeholder = "添加批注笔记...";
+    noteInputEl.placeholder = t("添加批注笔记...", "Add note...");
     noteInputEl.style.cssText = `
       width: 170px;
       height: 24px;
@@ -271,7 +279,7 @@
       }
     });
 
-    const noteConfirmBtn = document.createElement("button");
+    noteConfirmBtn = document.createElement("button");
     noteConfirmBtn.className = "folio-btn";
     noteConfirmBtn.style.cssText = `
       height: 24px;
@@ -288,8 +296,8 @@
       justify-content: center;
       white-space: nowrap;
     `;
-    noteConfirmBtn.textContent = "保存";
-    noteConfirmBtn.title = "保存笔记 (Enter)";
+    noteConfirmBtn.textContent = t("保存", "Save");
+    noteConfirmBtn.title = t("保存笔记 (Enter)", "Save Note (Enter)");
 
     noteConfirmBtn.addEventListener("mousedown", (e) => {
       e.preventDefault();
@@ -394,6 +402,24 @@
         closeNotePopover();
       }
     });
+  }
+
+  function updateL10n() {
+    colorDots.forEach(({ dot, item }) => {
+      dot.title = t(`高亮（${item.zh}）`, `Highlight (${item.en})`);
+    });
+    if (clearBtn) clearBtn.title = t("移除高亮", "Remove Highlight");
+    if (noteBtn) noteBtn.title = t("批注", "Annotate");
+    if (copyBtn) copyBtn.title = t("复制", "Copy");
+    if (noteInputEl) noteInputEl.placeholder = t("添加批注笔记...", "Add note...");
+    if (noteConfirmBtn) {
+      noteConfirmBtn.textContent = t("保存", "Save");
+      noteConfirmBtn.title = t("保存笔记 (Enter)", "Save Note (Enter)");
+    }
+  }
+
+  if (window.__folioL10n && typeof window.__folioL10n.onChange === "function") {
+    window.__folioL10n.onChange(updateL10n);
   }
 
   function openNotePopover() {

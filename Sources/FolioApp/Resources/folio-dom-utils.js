@@ -6,6 +6,36 @@
 
   window.__folioInternal = window.__folioInternal || {};
 
+  const languageListeners = [];
+
+  window.__folioL10n = {
+    get lang() {
+      return window.__FOLIO_LANG__ || "en";
+    },
+    set lang(value) {
+      window.__FOLIO_LANG__ = value || "en";
+    },
+    get isChinese() {
+      return String(window.__FOLIO_LANG__ || "en").toLowerCase().startsWith("zh");
+    },
+    t: function(zh, en) {
+      return this.isChinese ? zh : en;
+    },
+    onChange: function(fn) {
+      if (typeof fn === "function") {
+        languageListeners.push(fn);
+      }
+    },
+    notifyChange: function(lang) {
+      if (lang) {
+        window.__FOLIO_LANG__ = lang;
+      }
+      for (let i = 0; i < languageListeners.length; i++) {
+        try { languageListeners[i](this.lang); } catch (_) {}
+      }
+    }
+  };
+
   const SEMANTIC_BLOCKS = new Set([
     "H1", "H2", "H3", "H4", "H5", "H6",
     "P", "UL", "OL", "BLOCKQUOTE", "PRE",

@@ -7,6 +7,10 @@
 
   window.__folioInternal = window.__folioInternal || {};
 
+  function t(zh, en) {
+    return window.__folioL10n ? window.__folioL10n.t(zh, en) : en;
+  }
+
   let isInitialized = false;
   let shadowRoot = null;
   let backdropEl = null;
@@ -341,28 +345,28 @@
         <div class="folio-lightbox-header-left">
           <div class="folio-lightbox-capsule">
             ${ICONS.image}
-            <span>图像</span>
+            <span>${t("图像", "Image")}</span>
           </div>
           <div class="folio-lightbox-capsule folio-lightbox-pager" style="display: none;">
-            <button class="folio-lightbox-pager-btn" data-action="prev" title="上一张 (←)">‹</button>
+            <button class="folio-lightbox-pager-btn" data-action="prev" title="${t("上一张 (←)", "Previous (←)")}">‹</button>
             <span class="folio-lightbox-pager-text">1 / 1</span>
-            <button class="folio-lightbox-pager-btn" data-action="next" title="下一张 (→)">›</button>
+            <button class="folio-lightbox-pager-btn" data-action="next" title="${t("下一张 (→)", "Next (→)")}">›</button>
           </div>
         </div>
         <div class="folio-lightbox-header-right">
           <div class="folio-lightbox-capsule">
-            <button class="folio-lightbox-btn" data-action="zoom-out" title="缩小 (−)">−</button>
-            <button class="folio-lightbox-btn folio-lightbox-btn-mode" data-action="zoom-toggle" title="适应窗口 / 100%">适应窗口</button>
-            <button class="folio-lightbox-btn" data-action="zoom-in" title="放大 (+)">+</button>
+            <button class="folio-lightbox-btn" data-action="zoom-out" title="${t("缩小 (−)", "Zoom Out (−)")}">−</button>
+            <button class="folio-lightbox-btn folio-lightbox-btn-mode" data-action="zoom-toggle" title="${t("适应窗口 / 100%", "Fit Window / 100%")}">${t("适应窗口", "Fit")}</button>
+            <button class="folio-lightbox-btn" data-action="zoom-in" title="${t("放大 (+)", "Zoom In (+)")}">+</button>
           </div>
-          <button class="folio-lightbox-capsule folio-lightbox-action-btn" data-action="open-external" title="在外部或系统浏览器中打开">
+          <button class="folio-lightbox-capsule folio-lightbox-action-btn" data-action="open-external" title="${t("在外部或系统浏览器中打开", "Open in External Browser")}">
             ${ICONS.externalLink}
-            <span>打开</span>
+            <span>${t("打开", "Open")}</span>
           </button>
-          <button class="folio-lightbox-circle-btn" data-action="download" title="保存图片...">
+          <button class="folio-lightbox-circle-btn" data-action="download" title="${t("保存图片...", "Save Image...")}">
             ${ICONS.download}
           </button>
-          <button class="folio-lightbox-circle-btn" data-action="close" title="关闭 (Esc)">
+          <button class="folio-lightbox-circle-btn" data-action="close" title="${t("关闭 (Esc)", "Close (Esc)")}">
             ${ICONS.close}
           </button>
         </div>
@@ -785,13 +789,49 @@
   function updateZoomButton() {
     if (!zoomModeBtn) return;
     if (isFitMode) {
-      zoomModeBtn.textContent = "适应窗口";
+      zoomModeBtn.textContent = t("适应窗口", "Fit");
     } else {
       const baseWidth = (imgEl && imgEl.offsetWidth) ? imgEl.offsetWidth : 1;
       const nw = (imgEl && imgEl.naturalWidth) ? imgEl.naturalWidth : baseWidth;
       const pct = Math.max(1, Math.round((baseWidth * currentScale / nw) * 100));
       zoomModeBtn.textContent = `${pct}%`;
     }
+  }
+
+  function updateL10n() {
+    if (!backdropEl) return;
+    const imgBadge = backdropEl.querySelector(".folio-lightbox-header-left .folio-lightbox-capsule span");
+    if (imgBadge && !imgBadge.classList.contains("folio-lightbox-pager-text")) {
+      imgBadge.textContent = t("图像", "Image");
+    }
+    const prevBtn = backdropEl.querySelector('[data-action="prev"]');
+    if (prevBtn) prevBtn.title = t("上一张 (←)", "Previous (←)");
+    const nextBtn = backdropEl.querySelector('[data-action="next"]');
+    if (nextBtn) nextBtn.title = t("下一张 (→)", "Next (→)");
+    const zoomOutBtn = backdropEl.querySelector('[data-action="zoom-out"]');
+    if (zoomOutBtn) zoomOutBtn.title = t("缩小 (−)", "Zoom Out (−)");
+    if (zoomModeBtn) {
+      zoomModeBtn.title = t("适应窗口 / 100%", "Fit Window / 100%");
+      if (isFitMode) {
+        zoomModeBtn.textContent = t("适应窗口", "Fit");
+      }
+    }
+    const zoomInBtn = backdropEl.querySelector('[data-action="zoom-in"]');
+    if (zoomInBtn) zoomInBtn.title = t("放大 (+)", "Zoom In (+)");
+    const openExtBtn = backdropEl.querySelector('[data-action="open-external"]');
+    if (openExtBtn) {
+      openExtBtn.title = t("在外部或系统浏览器中打开", "Open in External Browser");
+      const span = openExtBtn.querySelector("span");
+      if (span) span.textContent = t("打开", "Open");
+    }
+    const downloadBtn = backdropEl.querySelector('[data-action="download"]');
+    if (downloadBtn) downloadBtn.title = t("保存图片...", "Save Image...");
+    const closeBtn = backdropEl.querySelector('[data-action="close"]');
+    if (closeBtn) closeBtn.title = t("关闭 (Esc)", "Close (Esc)");
+  }
+
+  if (window.__folioL10n && typeof window.__folioL10n.onChange === "function") {
+    window.__folioL10n.onChange(updateL10n);
   }
 
   function openExternal() {

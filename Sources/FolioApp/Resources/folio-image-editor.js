@@ -6,6 +6,10 @@
 
   window.__folioInternal = window.__folioInternal || {};
 
+  function t(zh, en) {
+    return window.__folioL10n ? window.__folioL10n.t(zh, en) : en;
+  }
+
   let toolbarEl = null;
   let altPopoverEl = null;
   let outlineEl = null;
@@ -148,18 +152,18 @@
     toolbarEl.className = "folio-image-toolbar folio-animated-pop";
     toolbarEl.style.display = "none";
     toolbarEl.innerHTML = `
-      <button class="folio-image-btn" data-img-action="preview" title="应用内放大预览">放大</button>
+      <button class="folio-image-btn" data-img-action="preview" title="${t("应用内放大预览", "Preview Zoom")}">${t("放大", "Zoom")}</button>
       <div class="folio-divider"></div>
-      <button class="folio-image-btn" data-img-action="replace" title="替换图片">${imgIcon}替换</button>
+      <button class="folio-image-btn" data-img-action="replace" title="${t("替换图片", "Replace Image")}">${imgIcon}${t("替换", "Replace")}</button>
       <div class="folio-divider"></div>
-      <button class="folio-image-btn" data-img-action="w50" title="宽度 50%">50%</button>
-      <button class="folio-image-btn" data-img-action="w75" title="宽度 75%">75%</button>
-      <button class="folio-image-btn" data-img-action="w100" title="宽度 100%">100%</button>
+      <button class="folio-image-btn" data-img-action="w50" title="${t("宽度 50%", "Width 50%")}">50%</button>
+      <button class="folio-image-btn" data-img-action="w75" title="${t("宽度 75%", "Width 75%")}">75%</button>
+      <button class="folio-image-btn" data-img-action="w100" title="${t("宽度 100%", "Width 100%")}">100%</button>
       <div class="folio-divider"></div>
-      <button class="folio-image-btn" data-img-action="alt" title="编辑说明文字 (Alt)">Alt</button>
-      <button class="folio-image-btn" data-img-action="exportPNG" title="导出透明 PNG">导出 PNG</button>
+      <button class="folio-image-btn" data-img-action="alt" title="${t("编辑说明文字 (Alt)", "Edit Alt Text")}">Alt</button>
+      <button class="folio-image-btn" data-img-action="exportPNG" title="${t("导出透明 PNG", "Export Transparent PNG")}">${t("导出 PNG", "Export PNG")}</button>
       <div class="folio-divider"></div>
-      <button class="folio-image-btn folio-btn-danger" data-img-action="delete" title="删除图片">${trashIcon}删除</button>
+      <button class="folio-image-btn folio-btn-danger" data-img-action="delete" title="${t("删除图片", "Delete Image")}">${trashIcon}${t("删除", "Delete")}</button>
     `;
 
     toolbarEl.addEventListener("mousedown", (e) => {
@@ -174,8 +178,8 @@
     altPopoverEl.className = "folio-image-alt-popover folio-animated-pop";
     altPopoverEl.style.display = "none";
     altPopoverEl.innerHTML = `
-      <input type="text" class="folio-image-alt-input" placeholder="输入图片描述 (Alt)，回车确认">
-      <button class="folio-image-btn folio-image-alt-confirm" title="确认">${checkIcon}</button>
+      <input type="text" class="folio-image-alt-input" placeholder="${t("输入图片描述 (Alt)，回车确认", "Enter image alt text, press Enter to confirm")}">
+      <button class="folio-image-btn folio-image-alt-confirm" title="${t("确认", "Confirm")}">${checkIcon}</button>
     `;
 
     altPopoverEl.addEventListener("mousedown", (e) => {
@@ -214,6 +218,54 @@
     window.addEventListener("scroll", handleScroll, { passive: true });
     document.addEventListener("keydown", handleKeyDown);
     window.addEventListener("resize", handleResize, { passive: true });
+  }
+
+  function updateL10n() {
+    const ICONS = window.__folioInternal.ICONS || {};
+    const imgIcon = ICONS.image ? ICONS.image + " " : "";
+    const trashIcon = ICONS.trash ? ICONS.trash + " " : "";
+    const checkIcon = ICONS.check || "✓";
+
+    if (toolbarEl) {
+      const previewBtn = toolbarEl.querySelector('[data-img-action="preview"]');
+      if (previewBtn) {
+        previewBtn.title = t("应用内放大预览", "Preview Zoom");
+        previewBtn.textContent = t("放大", "Zoom");
+      }
+      const replaceBtn = toolbarEl.querySelector('[data-img-action="replace"]');
+      if (replaceBtn) {
+        replaceBtn.title = t("替换图片", "Replace Image");
+        replaceBtn.innerHTML = `${imgIcon}${t("替换", "Replace")}`;
+      }
+      const w50Btn = toolbarEl.querySelector('[data-img-action="w50"]');
+      if (w50Btn) w50Btn.title = t("宽度 50%", "Width 50%");
+      const w75Btn = toolbarEl.querySelector('[data-img-action="w75"]');
+      if (w75Btn) w75Btn.title = t("宽度 75%", "Width 75%");
+      const w100Btn = toolbarEl.querySelector('[data-img-action="w100"]');
+      if (w100Btn) w100Btn.title = t("宽度 100%", "Width 100%");
+      const altBtn = toolbarEl.querySelector('[data-img-action="alt"]');
+      if (altBtn) altBtn.title = t("编辑说明文字 (Alt)", "Edit Alt Text");
+      const exportBtn = toolbarEl.querySelector('[data-img-action="exportPNG"]');
+      if (exportBtn) {
+        exportBtn.title = t("导出透明 PNG", "Export Transparent PNG");
+        exportBtn.textContent = t("导出 PNG", "Export PNG");
+      }
+      const delBtn = toolbarEl.querySelector('[data-img-action="delete"]');
+      if (delBtn) {
+        delBtn.title = t("删除图片", "Delete Image");
+        delBtn.innerHTML = `${trashIcon}${t("删除", "Delete")}`;
+      }
+    }
+    if (altPopoverEl) {
+      const altInput = altPopoverEl.querySelector(".folio-image-alt-input");
+      if (altInput) altInput.placeholder = t("输入图片描述 (Alt)，回车确认", "Enter image alt text, press Enter to confirm");
+      const confirmBtn = altPopoverEl.querySelector(".folio-image-alt-confirm");
+      if (confirmBtn) confirmBtn.title = t("确认", "Confirm");
+    }
+  }
+
+  if (window.__folioL10n && typeof window.__folioL10n.onChange === "function") {
+    window.__folioL10n.onChange(updateL10n);
   }
 
   function handleToolbarClick(e) {

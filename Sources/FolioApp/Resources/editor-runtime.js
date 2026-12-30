@@ -11,6 +11,10 @@
   const internal = window.__folioInternal || {};
   const utils = internal.utils;
 
+  function t(zh, en) {
+    return window.__folioL10n ? window.__folioL10n.t(zh, en) : en;
+  }
+
   let shadowRoot = null;
   let activeEditableRoot = null;
 
@@ -572,7 +576,7 @@
     inspectBoxEl.style.opacity = "1";
 
     const tag = node.tagName ? node.tagName.toLowerCase() : "element";
-    let label = "⌘ 定位 <" + tag;
+    let label = t("⌘ 定位 <", "⌘ Inspect <") + tag;
     if (node.id) {
       label += "#" + node.id;
     } else if (node.classList && node.classList.length > 0) {
@@ -894,6 +898,21 @@
   let activeProgressToast = null;
   let progressToastTimer = null;
 
+  if (window.__folioL10n && typeof window.__folioL10n.onChange === "function") {
+    window.__folioL10n.onChange(() => {
+      if (activeProgressToast) {
+        const text = activeProgressToast.querySelector("span");
+        const topBtn = activeProgressToast.querySelector(".folio-toast-btn");
+        if (text && text.dataset.percent) {
+          text.textContent = t("已恢复上次阅读进度 ", "Restored reading progress ") + text.dataset.percent + "%";
+        }
+        if (topBtn) {
+          topBtn.textContent = t("回到顶部", "Back to Top");
+        }
+      }
+    });
+  }
+
   function showRestoredProgressToast(percent) {
     if (!shadowRoot) return;
     if (activeProgressToast) {
@@ -909,12 +928,14 @@
     toast.className = "folio-progress-toast";
 
     const text = document.createElement("span");
-    text.textContent = "已恢复上次阅读进度 " + Math.round(percent) + "%";
+    const roundedPercent = Math.round(percent);
+    text.dataset.percent = String(roundedPercent);
+    text.textContent = t("已恢复上次阅读进度 ", "Restored reading progress ") + roundedPercent + "%";
     toast.appendChild(text);
 
     const topBtn = document.createElement("button");
     topBtn.className = "folio-toast-btn";
-    topBtn.textContent = "回到顶部";
+    topBtn.textContent = t("回到顶部", "Back to Top");
     topBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1030,6 +1051,13 @@
         setTimeout(() => {
           showRestoredProgressToast(percent);
         }, 80);
+      }
+    },
+    setLanguage: function(lang) {
+      if (window.__folioL10n && typeof window.__folioL10n.notifyChange === "function") {
+        window.__folioL10n.notifyChange(lang);
+      } else {
+        window.__FOLIO_LANG__ = lang || "en";
       }
     },
     setReadingAppearance: function(mode) {
@@ -1163,11 +1191,11 @@
     insertBlock: function(kind, payload) {
       let htmlToInsert = "";
       if (kind === "image" && payload) {
-        htmlToInsert = `<img src="${payload}" alt="图片" style="max-width: 100%; border-radius: 6px;">`;
+        htmlToInsert = `<img src="${payload}" alt="${t("图片", "Image")}" style="max-width: 100%; border-radius: 6px;">`;
       } else if (internal.slashMenu && internal.slashMenu.getHTMLForKind(kind)) {
         htmlToInsert = internal.slashMenu.getHTMLForKind(kind);
       } else {
-        htmlToInsert = payload || `<p>新内容...</p>`;
+        htmlToInsert = payload || `<p>${t("新内容...", "New content...")}</p>`;
       }
 
       document.execCommand("insertHTML", false, htmlToInsert);

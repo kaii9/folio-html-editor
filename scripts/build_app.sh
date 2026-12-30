@@ -71,6 +71,11 @@ cat <<'EOF' > "$CONTENTS/Info.plist"
 <dict>
     <key>CFBundleDevelopmentRegion</key>
     <string>zh_CN</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string>
+        <string>zh-Hans</string>
+    </array>
     <key>CFBundleExecutable</key>
     <string>Folio</string>
     <key>CFBundleIconFile</key>

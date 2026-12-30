@@ -11,9 +11,36 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
     public func applicationDidFinishLaunching(_ notification: Notification) {
         setupMainMenu()
 
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleLanguageDidChange(_:)),
+            name: .folioLanguageDidChange,
+            object: nil
+        )
+
         // If launched with no documents, create a default blank document
         if NSDocumentController.shared.documents.isEmpty {
             NSDocumentController.shared.newDocument(nil)
+        }
+    }
+
+    deinit {
+        NotificationCenter.default.removeObserver(self)
+    }
+
+    @objc private func handleLanguageDidChange(_ notification: Notification) {
+        if !Thread.isMainThread {
+            DispatchQueue.main.async { [weak self] in
+                self?.handleLanguageDidChange(notification)
+            }
+            return
+        }
+        setupMainMenu()
+        if settingsWindow != nil {
+            settingsWindow?.title = FolioL10n.text("Folio 偏好设置", "Folio Settings")
+        }
+        if templatePickerWindow != nil {
+            templatePickerWindow?.title = FolioL10n.text("新建总结文档", "New Summary Document")
         }
     }
 
@@ -29,173 +56,173 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
         // 1. App Menu (Folio)
         let appMenuItem = NSMenuItem()
         let appMenu = NSMenu(title: "Folio")
-        appMenu.addItem(withTitle: "关于 Folio", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        appMenu.addItem(withTitle: FolioL10n.text("关于 Folio", "About Folio"), action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "偏好设置...", action: #selector(showSettingsWindow(_:)), keyEquivalent: ",")
+        appMenu.addItem(withTitle: FolioL10n.text("偏好设置...", "Settings..."), action: #selector(showSettingsWindow(_:)), keyEquivalent: ",")
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "隐藏 Folio", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
-        let hideOthersItem = appMenu.addItem(withTitle: "隐藏其他", action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
+        appMenu.addItem(withTitle: FolioL10n.text("隐藏 Folio", "Hide Folio"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        let hideOthersItem = appMenu.addItem(withTitle: FolioL10n.text("隐藏其他", "Hide Others"), action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
         hideOthersItem.keyEquivalentModifierMask = [.command, .option]
-        appMenu.addItem(withTitle: "显示全部", action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: "")
+        appMenu.addItem(withTitle: FolioL10n.text("显示全部", "Show All"), action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: "")
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "退出 Folio", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: FolioL10n.text("退出 Folio", "Quit Folio"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appMenuItem.submenu = appMenu
         mainMenu.addItem(appMenuItem)
 
         // 2. File Menu (文件)
         let fileMenuItem = NSMenuItem()
-        let fileMenu = NSMenu(title: "文件")
-        fileMenu.addItem(withTitle: "新建空白文档", action: #selector(NSDocumentController.newDocument(_:)), keyEquivalent: "n")
-        fileMenu.addItem(withTitle: "从模板新建...", action: #selector(newDocumentFromTemplate(_:)), keyEquivalent: "N")
-        fileMenu.addItem(withTitle: "打开...", action: #selector(NSDocumentController.openDocument(_:)), keyEquivalent: "o")
+        let fileMenu = NSMenu(title: FolioL10n.text("文件", "File"))
+        fileMenu.addItem(withTitle: FolioL10n.text("新建空白文档", "New Blank Document"), action: #selector(NSDocumentController.newDocument(_:)), keyEquivalent: "n")
+        fileMenu.addItem(withTitle: FolioL10n.text("从模板新建...", "New from Template..."), action: #selector(newDocumentFromTemplate(_:)), keyEquivalent: "N")
+        fileMenu.addItem(withTitle: FolioL10n.text("打开...", "Open..."), action: #selector(NSDocumentController.openDocument(_:)), keyEquivalent: "o")
 
-        let openFolderItem = fileMenu.addItem(withTitle: "打开文件夹...", action: #selector(openFolderAction(_:)), keyEquivalent: "O")
+        let openFolderItem = fileMenu.addItem(withTitle: FolioL10n.text("打开文件夹...", "Open Folder..."), action: #selector(openFolderAction(_:)), keyEquivalent: "O")
         openFolderItem.keyEquivalentModifierMask = [.command, .shift]
 
         // Open Recent Submenu
-        let openRecentItem = NSMenuItem(title: "打开最近", action: nil, keyEquivalent: "")
-        let openRecentMenu = NSMenu(title: "打开最近")
+        let openRecentItem = NSMenuItem(title: FolioL10n.text("打开最近", "Open Recent"), action: nil, keyEquivalent: "")
+        let openRecentMenu = NSMenu(title: FolioL10n.text("打开最近", "Open Recent"))
         openRecentMenu.delegate = self
         self.openRecentMenu = openRecentMenu
         openRecentItem.submenu = openRecentMenu
         fileMenu.addItem(openRecentItem)
 
         fileMenu.addItem(.separator())
-        fileMenu.addItem(withTitle: "关闭", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
-        fileMenu.addItem(withTitle: "保存", action: #selector(NSDocument.save(_:)), keyEquivalent: "s")
-        let saveAsItem = fileMenu.addItem(withTitle: "另存为...", action: #selector(NSDocument.saveAs(_:)), keyEquivalent: "S")
+        fileMenu.addItem(withTitle: FolioL10n.text("关闭", "Close"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        fileMenu.addItem(withTitle: FolioL10n.text("保存", "Save"), action: #selector(NSDocument.save(_:)), keyEquivalent: "s")
+        let saveAsItem = fileMenu.addItem(withTitle: FolioL10n.text("另存为...", "Save As..."), action: #selector(NSDocument.saveAs(_:)), keyEquivalent: "S")
         saveAsItem.keyEquivalentModifierMask = [.command, .shift]
 
         fileMenu.addItem(.separator())
-        let createSnapshotItem = fileMenu.addItem(withTitle: "创建版本快照", action: #selector(createVersionSnapshotAction(_:)), keyEquivalent: "s")
+        let createSnapshotItem = fileMenu.addItem(withTitle: FolioL10n.text("创建版本快照", "Create Version Snapshot"), action: #selector(createVersionSnapshotAction(_:)), keyEquivalent: "s")
         createSnapshotItem.keyEquivalentModifierMask = [.control, .command]
-        let showHistoryItem = fileMenu.addItem(withTitle: "历史版本与对比...", action: #selector(showVersionHistoryAction(_:)), keyEquivalent: "h")
+        let showHistoryItem = fileMenu.addItem(withTitle: FolioL10n.text("历史版本与对比...", "Version History & Diff..."), action: #selector(showVersionHistoryAction(_:)), keyEquivalent: "h")
         showHistoryItem.keyEquivalentModifierMask = [.control, .command]
 
         fileMenu.addItem(.separator())
-        fileMenu.addItem(withTitle: "导出为 PDF...", action: #selector(exportPDFAction(_:)), keyEquivalent: "")
-        fileMenu.addItem(withTitle: "导出为高清长图 PNG...", action: #selector(exportFullPagePNGAction(_:)), keyEquivalent: "")
-        fileMenu.addItem(withTitle: "打包为单文件 HTML...", action: #selector(bundleSingleFileAction(_:)), keyEquivalent: "")
-        fileMenu.addItem(withTitle: "打印...", action: #selector(printDocumentAction(_:)), keyEquivalent: "p")
+        fileMenu.addItem(withTitle: FolioL10n.text("导出为 PDF...", "Export as PDF..."), action: #selector(exportPDFAction(_:)), keyEquivalent: "")
+        fileMenu.addItem(withTitle: FolioL10n.text("导出为高清长图 PNG...", "Export as Full-Page PNG..."), action: #selector(exportFullPagePNGAction(_:)), keyEquivalent: "")
+        fileMenu.addItem(withTitle: FolioL10n.text("打包为单文件 HTML...", "Bundle as Single-File HTML..."), action: #selector(bundleSingleFileAction(_:)), keyEquivalent: "")
+        fileMenu.addItem(withTitle: FolioL10n.text("打印...", "Print..."), action: #selector(printDocumentAction(_:)), keyEquivalent: "p")
 
         fileMenuItem.submenu = fileMenu
         mainMenu.addItem(fileMenuItem)
 
         // 3. Edit Menu (编辑)
         let editMenuItem = NSMenuItem()
-        let editMenu = NSMenu(title: "编辑")
-        editMenu.addItem(withTitle: "撤销", action: #selector(undoAction(_:)), keyEquivalent: "z")
-        let redoItem = editMenu.addItem(withTitle: "重做", action: #selector(redoAction(_:)), keyEquivalent: "Z")
+        let editMenu = NSMenu(title: FolioL10n.text("编辑", "Edit"))
+        editMenu.addItem(withTitle: FolioL10n.text("撤销", "Undo"), action: #selector(undoAction(_:)), keyEquivalent: "z")
+        let redoItem = editMenu.addItem(withTitle: FolioL10n.text("重做", "Redo"), action: #selector(redoAction(_:)), keyEquivalent: "Z")
         redoItem.keyEquivalentModifierMask = [.command, .shift]
         editMenu.addItem(.separator())
-        editMenu.addItem(withTitle: "剪切", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        editMenu.addItem(withTitle: "复制", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        editMenu.addItem(withTitle: "粘贴", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        let pastePlainTextItem = editMenu.addItem(withTitle: "粘贴并匹配样式", action: #selector(pastePlainTextAction(_:)), keyEquivalent: "v")
+        editMenu.addItem(withTitle: FolioL10n.text("剪切", "Cut"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        editMenu.addItem(withTitle: FolioL10n.text("复制", "Copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: FolioL10n.text("粘贴", "Paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        let pastePlainTextItem = editMenu.addItem(withTitle: FolioL10n.text("粘贴并匹配样式", "Paste and Match Style"), action: #selector(pastePlainTextAction(_:)), keyEquivalent: "v")
         pastePlainTextItem.keyEquivalentModifierMask = [.command, .option, .shift]
-        editMenu.addItem(withTitle: "全选", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editMenu.addItem(withTitle: FolioL10n.text("全选", "Select All"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         editMenu.addItem(.separator())
-        editMenu.addItem(withTitle: "查找...", action: #selector(findAction(_:)), keyEquivalent: "f")
-        let findAndReplaceItem = editMenu.addItem(withTitle: "查找和替换...", action: #selector(findAndReplaceAction(_:)), keyEquivalent: "f")
+        editMenu.addItem(withTitle: FolioL10n.text("查找...", "Find..."), action: #selector(findAction(_:)), keyEquivalent: "f")
+        let findAndReplaceItem = editMenu.addItem(withTitle: FolioL10n.text("查找和替换...", "Find and Replace..."), action: #selector(findAndReplaceAction(_:)), keyEquivalent: "f")
         findAndReplaceItem.keyEquivalentModifierMask = [.command, .option]
-        let findNextItem = editMenu.addItem(withTitle: "查找下一个", action: #selector(findNextAction(_:)), keyEquivalent: "g")
+        let findNextItem = editMenu.addItem(withTitle: FolioL10n.text("查找下一个", "Find Next"), action: #selector(findNextAction(_:)), keyEquivalent: "g")
         _ = findNextItem
-        let findPrevItem = editMenu.addItem(withTitle: "查找上一个", action: #selector(findPreviousAction(_:)), keyEquivalent: "G")
+        let findPrevItem = editMenu.addItem(withTitle: FolioL10n.text("查找上一个", "Find Previous"), action: #selector(findPreviousAction(_:)), keyEquivalent: "G")
         findPrevItem.keyEquivalentModifierMask = [.command, .shift]
         editMenu.addItem(.separator())
-        editMenu.addItem(withTitle: "切换注释", action: #selector(toggleCommentAction(_:)), keyEquivalent: "/")
+        editMenu.addItem(withTitle: FolioL10n.text("切换注释", "Toggle Comment"), action: #selector(toggleCommentAction(_:)), keyEquivalent: "/")
         editMenuItem.submenu = editMenu
         mainMenu.addItem(editMenuItem)
 
         // 4. Format Menu (格式)
         let formatMenuItem = NSMenuItem()
-        let formatMenu = NSMenu(title: "格式")
-        formatMenu.addItem(withTitle: "粗体", action: #selector(formatBoldAction(_:)), keyEquivalent: "b")
-        formatMenu.addItem(withTitle: "斜体", action: #selector(formatItalicAction(_:)), keyEquivalent: "i")
-        formatMenu.addItem(withTitle: "下划线", action: #selector(formatUnderlineAction(_:)), keyEquivalent: "u")
-        let strikeItem = formatMenu.addItem(withTitle: "删除线", action: #selector(formatStrikethroughAction(_:)), keyEquivalent: "X")
+        let formatMenu = NSMenu(title: FolioL10n.text("格式", "Format"))
+        formatMenu.addItem(withTitle: FolioL10n.text("粗体", "Bold"), action: #selector(formatBoldAction(_:)), keyEquivalent: "b")
+        formatMenu.addItem(withTitle: FolioL10n.text("斜体", "Italic"), action: #selector(formatItalicAction(_:)), keyEquivalent: "i")
+        formatMenu.addItem(withTitle: FolioL10n.text("下划线", "Underline"), action: #selector(formatUnderlineAction(_:)), keyEquivalent: "u")
+        let strikeItem = formatMenu.addItem(withTitle: FolioL10n.text("删除线", "Strikethrough"), action: #selector(formatStrikethroughAction(_:)), keyEquivalent: "X")
         strikeItem.keyEquivalentModifierMask = [.command, .shift]
-        let codeItem = formatMenu.addItem(withTitle: "行内代码", action: #selector(formatCodeAction(_:)), keyEquivalent: "`")
+        let codeItem = formatMenu.addItem(withTitle: FolioL10n.text("行内代码", "Inline Code"), action: #selector(formatCodeAction(_:)), keyEquivalent: "`")
         codeItem.keyEquivalentModifierMask = [.control]
-        let highlightItem = formatMenu.addItem(withTitle: "高亮标记", action: #selector(formatHighlightAction(_:)), keyEquivalent: "H")
+        let highlightItem = formatMenu.addItem(withTitle: FolioL10n.text("高亮标记", "Highlight"), action: #selector(formatHighlightAction(_:)), keyEquivalent: "H")
         highlightItem.keyEquivalentModifierMask = [.command, .shift]
-        formatMenu.addItem(withTitle: "插入链接...", action: #selector(formatLinkAction(_:)), keyEquivalent: "k")
+        formatMenu.addItem(withTitle: FolioL10n.text("插入链接...", "Insert Link..."), action: #selector(formatLinkAction(_:)), keyEquivalent: "k")
         formatMenu.addItem(.separator())
-        formatMenu.addItem(withTitle: "清除格式", action: #selector(formatClearAction(_:)), keyEquivalent: "\\")
+        formatMenu.addItem(withTitle: FolioL10n.text("清除格式", "Clear Formatting"), action: #selector(formatClearAction(_:)), keyEquivalent: "\\")
         formatMenuItem.submenu = formatMenu
         mainMenu.addItem(formatMenuItem)
 
         // 5. Insert Menu (插入)
         let insertMenuItem = NSMenuItem()
-        let insertMenu = NSMenu(title: "插入")
-        insertMenu.addItem(withTitle: "一级标题 (H1)", action: #selector(insertH1Action(_:)), keyEquivalent: "")
-        insertMenu.addItem(withTitle: "二级标题 (H2)", action: #selector(insertH2Action(_:)), keyEquivalent: "")
-        insertMenu.addItem(withTitle: "三级标题 (H3)", action: #selector(insertH3Action(_:)), keyEquivalent: "")
-        insertMenu.addItem(withTitle: "段落", action: #selector(insertParagraphAction(_:)), keyEquivalent: "")
+        let insertMenu = NSMenu(title: FolioL10n.text("插入", "Insert"))
+        insertMenu.addItem(withTitle: FolioL10n.text("一级标题 (H1)", "Heading 1 (H1)"), action: #selector(insertH1Action(_:)), keyEquivalent: "")
+        insertMenu.addItem(withTitle: FolioL10n.text("二级标题 (H2)", "Heading 2 (H2)"), action: #selector(insertH2Action(_:)), keyEquivalent: "")
+        insertMenu.addItem(withTitle: FolioL10n.text("三级标题 (H3)", "Heading 3 (H3)"), action: #selector(insertH3Action(_:)), keyEquivalent: "")
+        insertMenu.addItem(withTitle: FolioL10n.text("段落", "Paragraph"), action: #selector(insertParagraphAction(_:)), keyEquivalent: "")
         insertMenu.addItem(.separator())
-        insertMenu.addItem(withTitle: "无序列表", action: #selector(insertBulletListAction(_:)), keyEquivalent: "")
-        insertMenu.addItem(withTitle: "有序列表", action: #selector(insertNumberedListAction(_:)), keyEquivalent: "")
-        insertMenu.addItem(withTitle: "待办清单", action: #selector(insertTodoListAction(_:)), keyEquivalent: "")
+        insertMenu.addItem(withTitle: FolioL10n.text("无序列表", "Bulleted List"), action: #selector(insertBulletListAction(_:)), keyEquivalent: "")
+        insertMenu.addItem(withTitle: FolioL10n.text("有序列表", "Numbered List"), action: #selector(insertNumberedListAction(_:)), keyEquivalent: "")
+        insertMenu.addItem(withTitle: FolioL10n.text("待办清单", "To-Do List"), action: #selector(insertTodoListAction(_:)), keyEquivalent: "")
         insertMenu.addItem(.separator())
-        insertMenu.addItem(withTitle: "提示框 Callout", action: #selector(insertCalloutAction(_:)), keyEquivalent: "")
-        insertMenu.addItem(withTitle: "代码块", action: #selector(insertCodeBlockAction(_:)), keyEquivalent: "")
-        insertMenu.addItem(withTitle: "表格 (3×3)", action: #selector(insertTableAction(_:)), keyEquivalent: "")
-        insertMenu.addItem(withTitle: "折叠块 Details", action: #selector(insertDetailsAction(_:)), keyEquivalent: "")
-        insertMenu.addItem(withTitle: "分割线 HR", action: #selector(insertHorizontalRuleAction(_:)), keyEquivalent: "")
-        insertMenu.addItem(withTitle: "图片...", action: #selector(insertImageAction(_:)), keyEquivalent: "")
+        insertMenu.addItem(withTitle: FolioL10n.text("提示框 Callout", "Callout Box"), action: #selector(insertCalloutAction(_:)), keyEquivalent: "")
+        insertMenu.addItem(withTitle: FolioL10n.text("代码块", "Code Block"), action: #selector(insertCodeBlockAction(_:)), keyEquivalent: "")
+        insertMenu.addItem(withTitle: FolioL10n.text("表格 (3×3)", "Table (3×3)"), action: #selector(insertTableAction(_:)), keyEquivalent: "")
+        insertMenu.addItem(withTitle: FolioL10n.text("折叠块 Details", "Details Block"), action: #selector(insertDetailsAction(_:)), keyEquivalent: "")
+        insertMenu.addItem(withTitle: FolioL10n.text("分割线 HR", "Horizontal Rule"), action: #selector(insertHorizontalRuleAction(_:)), keyEquivalent: "")
+        insertMenu.addItem(withTitle: FolioL10n.text("图片...", "Image..."), action: #selector(insertImageAction(_:)), keyEquivalent: "")
         insertMenuItem.submenu = insertMenu
         mainMenu.addItem(insertMenuItem)
 
         // 6. View Menu (视图)
         let viewMenuItem = NSMenuItem()
-        let viewMenu = NSMenu(title: "视图")
-        viewMenu.addItem(withTitle: "源码模式", action: #selector(switchToSourceModeAction(_:)), keyEquivalent: "1")
-        viewMenu.addItem(withTitle: "分屏模式", action: #selector(switchToSplitModeAction(_:)), keyEquivalent: "2")
-        viewMenu.addItem(withTitle: "阅读模式", action: #selector(switchToReadModeAction(_:)), keyEquivalent: "3")
-        viewMenu.addItem(withTitle: "切换可视化编辑", action: #selector(toggleVisualEditingAction(_:)), keyEquivalent: "e")
-        let previewItem = viewMenu.addItem(withTitle: "切换阅读 / 编辑 (兼容)", action: #selector(togglePreviewModeAction(_:)), keyEquivalent: "P")
+        let viewMenu = NSMenu(title: FolioL10n.text("视图", "View"))
+        viewMenu.addItem(withTitle: FolioL10n.text("源码模式", "Source Mode"), action: #selector(switchToSourceModeAction(_:)), keyEquivalent: "1")
+        viewMenu.addItem(withTitle: FolioL10n.text("分屏模式", "Split Mode"), action: #selector(switchToSplitModeAction(_:)), keyEquivalent: "2")
+        viewMenu.addItem(withTitle: FolioL10n.text("阅读模式", "Read Mode"), action: #selector(switchToReadModeAction(_:)), keyEquivalent: "3")
+        viewMenu.addItem(withTitle: FolioL10n.text("切换可视化编辑", "Toggle Visual Editing"), action: #selector(toggleVisualEditingAction(_:)), keyEquivalent: "e")
+        let previewItem = viewMenu.addItem(withTitle: FolioL10n.text("切换阅读 / 编辑 (兼容)", "Toggle Read / Edit (Legacy)"), action: #selector(togglePreviewModeAction(_:)), keyEquivalent: "P")
         previewItem.keyEquivalentModifierMask = [.command, .shift]
         viewMenu.addItem(.separator())
-        viewMenu.addItem(withTitle: "返回上一位置", action: #selector(navigateBackAction(_:)), keyEquivalent: "[")
-        viewMenu.addItem(withTitle: "前进下一位置", action: #selector(navigateForwardAction(_:)), keyEquivalent: "]")
+        viewMenu.addItem(withTitle: FolioL10n.text("返回上一位置", "Navigate Back"), action: #selector(navigateBackAction(_:)), keyEquivalent: "[")
+        viewMenu.addItem(withTitle: FolioL10n.text("前进下一位置", "Navigate Forward"), action: #selector(navigateForwardAction(_:)), keyEquivalent: "]")
         viewMenu.addItem(.separator())
-        viewMenu.addItem(withTitle: "切换侧边栏", action: #selector(toggleSidebarAction(_:)), keyEquivalent: "0")
-        let inspectorItem = viewMenu.addItem(withTitle: "切换检查器", action: #selector(toggleInspectorAction(_:)), keyEquivalent: "i")
+        viewMenu.addItem(withTitle: FolioL10n.text("切换侧边栏", "Toggle Sidebar"), action: #selector(toggleSidebarAction(_:)), keyEquivalent: "0")
+        let inspectorItem = viewMenu.addItem(withTitle: FolioL10n.text("切换检查器", "Toggle Inspector"), action: #selector(toggleInspectorAction(_:)), keyEquivalent: "i")
         inspectorItem.keyEquivalentModifierMask = [.command, .option]
         viewMenu.addItem(.separator())
-        viewMenu.addItem(withTitle: "放大", action: #selector(zoomInAction(_:)), keyEquivalent: "=")
-        viewMenu.addItem(withTitle: "缩小", action: #selector(zoomOutAction(_:)), keyEquivalent: "-")
-        let resetZoomItem = viewMenu.addItem(withTitle: "实际大小", action: #selector(zoomResetAction(_:)), keyEquivalent: "0")
+        viewMenu.addItem(withTitle: FolioL10n.text("放大", "Zoom In"), action: #selector(zoomInAction(_:)), keyEquivalent: "=")
+        viewMenu.addItem(withTitle: FolioL10n.text("缩小", "Zoom Out"), action: #selector(zoomOutAction(_:)), keyEquivalent: "-")
+        let resetZoomItem = viewMenu.addItem(withTitle: FolioL10n.text("实际大小", "Actual Size"), action: #selector(zoomResetAction(_:)), keyEquivalent: "0")
         resetZoomItem.keyEquivalentModifierMask = [.command, .option]
         viewMenuItem.submenu = viewMenu
         mainMenu.addItem(viewMenuItem)
 
         // 7. Window Menu (窗口)
         let windowMenuItem = NSMenuItem()
-        let windowMenu = NSMenu(title: "窗口")
-        windowMenu.addItem(withTitle: "最小化", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
-        windowMenu.addItem(withTitle: "缩放", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
+        let windowMenu = NSMenu(title: FolioL10n.text("窗口", "Window"))
+        windowMenu.addItem(withTitle: FolioL10n.text("最小化", "Minimize"), action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        windowMenu.addItem(withTitle: FolioL10n.text("缩放", "Zoom"), action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
         windowMenu.addItem(.separator())
-        windowMenu.addItem(withTitle: "切换下一个窗口/标签页", action: #selector(cycleNextDocumentWindowAction(_:)), keyEquivalent: "`")
-        let prevCycleItem = windowMenu.addItem(withTitle: "切换上一个窗口/标签页", action: #selector(cyclePreviousDocumentWindowAction(_:)), keyEquivalent: "`")
+        windowMenu.addItem(withTitle: FolioL10n.text("切换下一个窗口/标签页", "Cycle to Next Window / Tab"), action: #selector(cycleNextDocumentWindowAction(_:)), keyEquivalent: "`")
+        let prevCycleItem = windowMenu.addItem(withTitle: FolioL10n.text("切换上一个窗口/标签页", "Cycle to Previous Window / Tab"), action: #selector(cyclePreviousDocumentWindowAction(_:)), keyEquivalent: "`")
         prevCycleItem.keyEquivalentModifierMask = [.command, .shift]
         windowMenu.addItem(.separator())
-        windowMenu.addItem(withTitle: "显示/隐藏标签页栏", action: #selector(NSWindow.toggleTabBar(_:)), keyEquivalent: "")
-        let prevTabItem = windowMenu.addItem(withTitle: "显示上一个标签页", action: #selector(NSWindow.selectPreviousTab(_:)), keyEquivalent: "[")
+        windowMenu.addItem(withTitle: FolioL10n.text("显示/隐藏标签页栏", "Show/Hide Tab Bar"), action: #selector(NSWindow.toggleTabBar(_:)), keyEquivalent: "")
+        let prevTabItem = windowMenu.addItem(withTitle: FolioL10n.text("显示上一个标签页", "Select Previous Tab"), action: #selector(NSWindow.selectPreviousTab(_:)), keyEquivalent: "[")
         prevTabItem.keyEquivalentModifierMask = [.command, .shift]
-        let nextTabItem = windowMenu.addItem(withTitle: "显示下一个标签页", action: #selector(NSWindow.selectNextTab(_:)), keyEquivalent: "]")
+        let nextTabItem = windowMenu.addItem(withTitle: FolioL10n.text("显示下一个标签页", "Select Next Tab"), action: #selector(NSWindow.selectNextTab(_:)), keyEquivalent: "]")
         nextTabItem.keyEquivalentModifierMask = [.command, .shift]
-        windowMenu.addItem(withTitle: "将标签页移到新窗口", action: #selector(NSWindow.moveTabToNewWindow(_:)), keyEquivalent: "")
-        windowMenu.addItem(withTitle: "合并所有窗口", action: #selector(NSWindow.mergeAllWindows(_:)), keyEquivalent: "")
+        windowMenu.addItem(withTitle: FolioL10n.text("将标签页移到新窗口", "Move Tab to New Window"), action: #selector(NSWindow.moveTabToNewWindow(_:)), keyEquivalent: "")
+        windowMenu.addItem(withTitle: FolioL10n.text("合并所有窗口", "Merge All Windows"), action: #selector(NSWindow.mergeAllWindows(_:)), keyEquivalent: "")
         windowMenu.addItem(.separator())
-        windowMenu.addItem(withTitle: "前置全部窗口", action: #selector(NSApplication.arrangeInFront(_:)), keyEquivalent: "")
+        windowMenu.addItem(withTitle: FolioL10n.text("前置全部窗口", "Bring All to Front"), action: #selector(NSApplication.arrangeInFront(_:)), keyEquivalent: "")
         windowMenuItem.submenu = windowMenu
         mainMenu.addItem(windowMenuItem)
 
         // 8. Help Menu (帮助)
         let helpMenuItem = NSMenuItem()
-        let helpMenu = NSMenu(title: "帮助")
-        helpMenu.addItem(withTitle: "Folio 快速指南", action: #selector(showHelpAction(_:)), keyEquivalent: "?")
+        let helpMenu = NSMenu(title: FolioL10n.text("帮助", "Help"))
+        helpMenu.addItem(withTitle: FolioL10n.text("Folio 快速指南", "Folio Quick Guide"), action: #selector(showHelpAction(_:)), keyEquivalent: "?")
         helpMenuItem.submenu = helpMenu
         mainMenu.addItem(helpMenuItem)
 
@@ -217,7 +244,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
             backing: .buffered,
             defer: false
         )
-        win.title = "Folio 偏好设置"
+        win.title = FolioL10n.text("Folio 偏好设置", "Folio Settings")
         win.center()
         win.isReleasedWhenClosed = false
         win.contentView = NSHostingView(rootView: SettingsView())
@@ -237,7 +264,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
             backing: .buffered,
             defer: false
         )
-        win.title = "新建总结文档"
+        win.title = FolioL10n.text("新建总结文档", "New Summary Document")
         win.center()
         win.isReleasedWhenClosed = false
         self.templatePickerWindow = win
@@ -261,7 +288,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false
-        panel.prompt = "选择总结目录"
+        panel.prompt = FolioL10n.text("选择总结目录", "Select Summary Folder")
 
         panel.begin { [weak self] response in
             guard response == .OK, let url = panel.url else { return }
@@ -316,7 +343,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
 
         let urls = RecentDocumentsStore.shared.recentURLs(existingOnly: true)
         if urls.isEmpty {
-            let emptyItem = NSMenuItem(title: "无最近打开的文档", action: nil, keyEquivalent: "")
+            let emptyItem = NSMenuItem(title: FolioL10n.text("无最近打开的文档", "No Recent Documents"), action: nil, keyEquivalent: "")
             emptyItem.isEnabled = false
             menu.addItem(emptyItem)
         } else {
@@ -349,7 +376,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
 
         menu.addItem(.separator())
         let clearItem = NSMenuItem(
-            title: "清除菜单",
+            title: FolioL10n.text("清除菜单", "Clear Menu"),
             action: #selector(clearRecentDocumentsAction(_:)),
             keyEquivalent: ""
         )
@@ -507,7 +534,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowedContentTypes = [.png, .jpeg, .gif, .svg, .webP]
-        panel.prompt = "插入图片"
+        panel.prompt = FolioL10n.text("插入图片", "Insert Image")
         panel.begin { [weak self] response in
             guard response == .OK, let url = panel.url,
                   let data = try? Data(contentsOf: url) else { return }
@@ -639,8 +666,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
 
     @objc public func showHelpAction(_ sender: Any?) {
         let alert = NSAlert()
-        alert.messageText = "Folio 原生 HTML 总结编辑器"
-        alert.informativeText = """
+        alert.messageText = FolioL10n.text("Folio 原生 HTML 总结编辑器", "Folio Native HTML Summary Editor")
+        alert.informativeText = FolioL10n.text("""
         快捷键与交互速查：
         • ⌘1 / ⌘2 / ⌘3：源码模式 / 分屏模式 / 阅读模式
         • ⌘E：切换可视化编辑模式
@@ -660,7 +687,27 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
         • ⌘0 / ⌥⌘I：切换左侧栏 / 切换右侧检查器
         • ⌘= / ⌘- / ⌥⌘0：放大 / 缩小 / 实际大小
         • 文件菜单支持「打包为单文件 HTML」与「导出为高清长图 PNG」
-        """
+        """, """
+        Shortcuts & Interactions Quick Reference:
+        • ⌘1 / ⌘2 / ⌘3: Source Mode / Split Mode / Read Mode
+        • ⌘E: Toggle Visual Editing Mode
+        • ⌃⌘H / ⌃⌘S: Version History & Diff / Create Version Snapshot
+        • Double-click body (Read Mode): Enter editing and position cursor
+        • Click image (Edit Mode): Show image toolbar and transparent PNG export
+        • ⌘ + Click: Bidirectional preview ↔ source navigation (and right-click "Locate in Preview")
+        • ⌘F / ⌥⌘F: Find / Find and Replace
+        • ⌘G / ⇧⌘G: Find Next / Find Previous
+        • ⌘/: Toggle comment in source
+        • ⌘B / ⌘I / ⌘U / ⇧⌘X / ⇧⌘H / ⌘K: Bold / Italic / Underline / Strikethrough / Highlight / Link
+        • ⌃`: Inline Code
+        • ⌘` / ⇧⌘`: Cycle Next / Previous document window and tab
+        • Drag window title bar to another window to merge into tabs
+        • ⇧⌥⌘V: Paste and Match Style (plain text)
+        • ⌘[ / ⌘]: Navigate Back / Forward
+        • ⌘0 / ⌥⌘I: Toggle Sidebar / Toggle Inspector
+        • ⌘= / ⌘- / ⌥⌘0: Zoom In / Zoom Out / Actual Size
+        • File menu supports "Bundle as Single-File HTML" and "Export as Full-Page PNG"
+        """)
         alert.runModal()
     }
 }

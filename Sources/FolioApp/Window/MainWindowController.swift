@@ -84,6 +84,12 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
             name: .folioPreferencesDidChange,
             object: nil
         )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleLanguageDidChange(_:)),
+            name: .folioLanguageDidChange,
+            object: nil
+        )
         applyWindowOpenModePreference()
 
         setupEditor()
@@ -134,6 +140,25 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         DispatchQueue.main.async { [weak self] in
             self?.applyWindowOpenModePreference()
         }
+    }
+
+    @objc private func handleLanguageDidChange(_ notification: Notification) {
+        if !Thread.isMainThread {
+            DispatchQueue.main.async { [weak self] in
+                self?.handleLanguageDidChange(notification)
+            }
+            return
+        }
+        workspaceState.languageRevision &+= 1
+        syncDocumentStatus()
+        let documentTitle = htmlDocument?.displayName ?? FolioL10n.text("未命名", "Untitled")
+        if versionHistorySheetWindow != nil {
+            versionHistorySheetWindow?.title = FolioL10n.text("历史版本与对比 · \(documentTitle)", "Version History & Diff · \(documentTitle)")
+        }
+        if securityReviewSheetWindow != nil {
+            securityReviewSheetWindow?.title = FolioL10n.text("安全检查 · \(documentTitle)", "Security Check · \(documentTitle)")
+        }
+        webEditorVC?.setLanguage(FolioL10n.languageCode)
     }
 
     public func applyWindowOpenModePreference() {
@@ -307,7 +332,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
                 let savePanel = NSSavePanel()
                 savePanel.nameFieldStringValue = defaultFilename
                 savePanel.allowedContentTypes = [.html]
-                savePanel.prompt = "存储"
+                savePanel.prompt = FolioL10n.text("存储", "Save")
 
                 let handleResponse: (NSApplication.ModalResponse) -> Void = { [weak self] response in
                     guard response == .OK, let targetURL = savePanel.url else { return }
@@ -413,11 +438,11 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         workspaceState.isDocumentEdited = htmlDocument.isDocumentEdited
         switch workspaceState.layoutMode {
         case .source:
-            workspaceState.statusText = "源码模式"
+            workspaceState.statusText = FolioL10n.text("源码模式", "Source Mode")
         case .split:
-            workspaceState.statusText = workspaceState.isVisualEditing ? "分屏 (可视化编辑)" : "分屏 (实时预览)"
+            workspaceState.statusText = workspaceState.isVisualEditing ? FolioL10n.text("分屏 (可视化编辑)", "Split (Visual Edit)") : FolioL10n.text("分屏 (实时预览)", "Split (Live Preview)")
         case .read:
-            workspaceState.statusText = workspaceState.isVisualEditing ? "可视化编辑" : "阅读模式"
+            workspaceState.statusText = workspaceState.isVisualEditing ? FolioL10n.text("可视化编辑", "Visual Edit") : FolioL10n.text("阅读模式", "Read Mode")
         }
         if let count = sourceEditorVC?.cachedCharCount {
             workspaceState.charCount = count
@@ -703,7 +728,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         guard let htmlDocument else { return }
         htmlDocument.model.headSection = StyleBlockManager.appendStyleBlock(
             to: htmlDocument.model.headSection,
-            css: "/* 自定义新样式块 */\nbody {\n}\n",
+            css: "/* \(FolioL10n.text("自定义新样式块", "Custom style block")) */\nbody {\n}\n",
             id: "custom-style-\(Int.random(in: 100...999))"
         )
         htmlDocument.markContentModified()
@@ -927,9 +952,9 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         guard let window = self.window, let webView = webEditorVC?.webView else { return }
         let savePanel = NSSavePanel()
         savePanel.allowedContentTypes = [.pdf]
-        let baseName = htmlDocument?.fileURL?.deletingPathExtension().lastPathComponent ?? "未命名总结"
+        let baseName = htmlDocument?.fileURL?.deletingPathExtension().lastPathComponent ?? FolioL10n.text("未命名总结", "Untitled")
         savePanel.nameFieldStringValue = "\(baseName).pdf"
-        savePanel.prompt = "导出为 PDF"
+        savePanel.prompt = FolioL10n.text("导出为 PDF", "Export as PDF")
 
         savePanel.beginSheetModal(for: window) { response in
             guard response == .OK, let destinationURL = savePanel.url else { return }
@@ -1015,24 +1040,30 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
 
         let savePanel = NSSavePanel()
         savePanel.allowedContentTypes = [.html]
-        let baseName = htmlDocument.fileURL?.deletingPathExtension().lastPathComponent ?? "未命名总结"
+        let baseName = htmlDocument.fileURL?.deletingPathExtension().lastPathComponent ?? FolioL10n.text("未命名总结", "Untitled")
         savePanel.nameFieldStringValue = "\(baseName)-standalone.html"
-        savePanel.prompt = "导出单文件 HTML"
+        savePanel.prompt = FolioL10n.text("导出单文件 HTML", "Export Single-File HTML")
 
         savePanel.beginSheetModal(for: window) { response in
             guard response == .OK, let destinationURL = savePanel.url else { return }
             do {
                 try report.bundledHTML.write(to: destinationURL, atomically: true, encoding: .utf8)
-                var info = "已内联图片: \(report.inlinedImageCount) 处，CSS: \(report.inlinedCSSCount) 处，JS: \(report.inlinedJSCount) 处；跳过远程资源: \(report.skippedRemoteCount) 处。"
+                var info = FolioL10n.text(
+                    "已内联图片: \(report.inlinedImageCount) 处，CSS: \(report.inlinedCSSCount) 处，JS: \(report.inlinedJSCount) 处；跳过远程资源: \(report.skippedRemoteCount) 处。",
+                    "Inlined images: \(report.inlinedImageCount), CSS: \(report.inlinedCSSCount), JS: \(report.inlinedJSCount); skipped remote resources: \(report.skippedRemoteCount)."
+                )
                 if !report.missingResources.isEmpty {
                     let missingPreview = report.missingResources.prefix(5).joined(separator: "\n")
-                    info += "\n\n未找到以下本地资源：\n\(missingPreview)"
+                    info += FolioL10n.text(
+                        "\n\n未找到以下本地资源：\n\(missingPreview)",
+                        "\n\nThe following local resources were not found:\n\(missingPreview)"
+                    )
                 }
                 let alert = NSAlert()
-                alert.messageText = "单文件 HTML 打包完成"
+                alert.messageText = FolioL10n.text("单文件 HTML 打包完成", "Single-File HTML Bundle Completed")
                 alert.informativeText = info
-                alert.addButton(withTitle: "在访达中显示")
-                alert.addButton(withTitle: "好")
+                alert.addButton(withTitle: FolioL10n.text("在访达中显示", "Show in Finder"))
+                alert.addButton(withTitle: FolioL10n.text("好", "OK"))
                 DispatchQueue.main.async {
                     alert.beginSheetModal(for: window) { modalResponse in
                         if modalResponse == .alertFirstButtonReturn {
@@ -1052,8 +1083,8 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         if workspaceState.layoutMode == .source {
             let alert = NSAlert()
             alert.alertStyle = .informational
-            alert.messageText = "请先切换到「阅读」或「分屏」模式后再导出高清长图。"
-            alert.addButton(withTitle: "好")
+            alert.messageText = FolioL10n.text("请先切换到「阅读」或「分屏」模式后再导出高清长图。", "Please switch to Read or Split mode before exporting full-page PNG.")
+            alert.addButton(withTitle: FolioL10n.text("好", "OK"))
             alert.beginSheetModal(for: window, completionHandler: nil)
             return
         }
@@ -1061,9 +1092,9 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
 
         let savePanel = NSSavePanel()
         savePanel.allowedContentTypes = [.png]
-        let baseName = htmlDocument?.fileURL?.deletingPathExtension().lastPathComponent ?? "未命名总结"
+        let baseName = htmlDocument?.fileURL?.deletingPathExtension().lastPathComponent ?? FolioL10n.text("未命名总结", "Untitled")
         savePanel.nameFieldStringValue = "\(baseName).png"
-        savePanel.prompt = "导出高清长图 PNG"
+        savePanel.prompt = FolioL10n.text("导出高清长图 PNG", "Export Full-Page PNG")
 
         savePanel.beginSheetModal(for: window) { response in
             guard response == .OK, let destinationURL = savePanel.url else { return }
@@ -1072,10 +1103,10 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
                     switch result {
                     case .success:
                         let alert = NSAlert()
-                        alert.messageText = "高清长图已导出"
+                        alert.messageText = FolioL10n.text("高清长图已导出", "Full-Page PNG Exported")
                         alert.informativeText = destinationURL.lastPathComponent
-                        alert.addButton(withTitle: "在访达中显示")
-                        alert.addButton(withTitle: "好")
+                        alert.addButton(withTitle: FolioL10n.text("在访达中显示", "Show in Finder"))
+                        alert.addButton(withTitle: FolioL10n.text("好", "OK"))
                         alert.beginSheetModal(for: window) { modalResponse in
                             if modalResponse == .alertFirstButtonReturn {
                                 NSWorkspace.shared.activateFileViewerSelecting([destinationURL])
@@ -1097,8 +1128,8 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         if htmlDocument?.fileURL == nil {
             let alert = NSAlert()
             alert.alertStyle = .informational
-            alert.messageText = "请先保存文档，再创建版本快照。"
-            alert.addButton(withTitle: "好")
+            alert.messageText = FolioL10n.text("请先保存文档，再创建版本快照。", "Please save the document first before creating a version snapshot.")
+            alert.addButton(withTitle: FolioL10n.text("好", "OK"))
             alert.beginSheetModal(for: window, completionHandler: nil)
             return
         }
@@ -1108,9 +1139,9 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
                 guard let self = self, let outcome = outcome else { return }
                 switch outcome {
                 case .created:
-                    self.workspaceState.statusText = "已保存版本快照"
+                    self.workspaceState.statusText = FolioL10n.text("已保存版本快照", "Version snapshot saved")
                 case .deduplicated:
-                    self.workspaceState.statusText = "内容未变化，已是最新快照"
+                    self.workspaceState.statusText = FolioL10n.text("内容未变化，已是最新快照", "No changes, already the latest snapshot")
                 }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { [weak self] in
                     self?.syncDocumentStatus()
@@ -1136,7 +1167,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
                     return
                 }
 
-                let documentTitle = doc.displayName ?? "未命名"
+                let documentTitle = doc.displayName ?? FolioL10n.text("未命名", "Untitled")
                 let vm = VersionHistoryViewModel(
                     documentURL: doc.fileURL,
                     documentTitle: documentTitle,
@@ -1166,7 +1197,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
                                     return
                                 }
                                 if success {
-                                    self.workspaceState.statusText = "已恢复到历史版本（已自动保存回滚前备份）"
+                                    self.workspaceState.statusText = FolioL10n.text("已恢复到历史版本（已自动保存回滚前备份）", "Restored to historical version (pre-restore backup auto-saved)")
                                     DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { [weak self] in
                                         self?.syncDocumentStatus()
                                     }
@@ -1204,7 +1235,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
                     backing: .buffered,
                     defer: false
                 )
-                historyWindow.title = "历史版本与对比 · \(documentTitle)"
+                historyWindow.title = FolioL10n.text("历史版本与对比 · \(documentTitle)", "Version History & Diff · \(documentTitle)")
                 historyWindow.titlebarAppearsTransparent = true
                 historyWindow.titleVisibility = .hidden
                 historyWindow.isMovableByWindowBackground = false
@@ -1272,7 +1303,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
                 self?.webEditorVC?.loadDocument(restoreScrollY: savedY)
             }
         }
-        workspaceState.statusText = "安全模式已切换：\(policy.title)"
+        workspaceState.statusText = FolioL10n.text("安全模式已切换：\(policy.title)", "Security mode switched: \(policy.title)")
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { [weak self] in
             self?.syncDocumentStatus()
         }
@@ -1282,7 +1313,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         if securityReviewSheetWindow != nil { return }
         guard let window = self.window, let doc = self.htmlDocument else { return }
 
-        let documentTitle = doc.displayName ?? "未命名"
+        let documentTitle = doc.displayName ?? FolioL10n.text("未命名", "Untitled")
         let hasSavedFileURL = (doc.fileURL != nil)
         let report = doc.securityReport
         let currentPolicy = doc.securityPolicy
@@ -1293,7 +1324,7 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
             backing: .buffered,
             defer: false
         )
-        sheetWindow.title = "安全检查 · \(documentTitle)"
+        sheetWindow.title = FolioL10n.text("安全检查 · \(documentTitle)", "Security Check · \(documentTitle)")
         sheetWindow.isReleasedWhenClosed = false
 
         let closeSheet: () -> Void = { [weak self, weak sheetWindow] in

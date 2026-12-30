@@ -153,6 +153,7 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
         // Inject system theme
         let isDark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         initialBootstrapJS += "window.__FOLIO_THEME__ = \"\(isDark ? "dark" : "light")\";\n"
+        initialBootstrapJS += "window.__FOLIO_LANG__ = \"\(escapeForJavaScriptString(FolioL10n.languageCode))\";\n"
         if let appearance = document?.activeMainWindowController?.workspaceState.readingAppearance {
             initialBootstrapJS += "window.__FOLIO_READING_APPEARANCE__ = \"\(appearance.rawValue)\";\n"
         }
@@ -291,6 +292,17 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
 
     public func setReadingAppearance(_ appearance: ReadingAppearance) {
         evaluateEditorJS("window.__folioAPI && window.__folioAPI.setReadingAppearance(\"\(appearance.rawValue)\")")
+    }
+
+    public func setLanguage(_ languageCode: String) {
+        let escaped = escapeForJavaScriptString(languageCode)
+        let js = """
+        window.__FOLIO_LANG__ = "\(escaped)";
+        if (window.__folioAPI && typeof window.__folioAPI.setLanguage === 'function') {
+            window.__folioAPI.setLanguage("\(escaped)");
+        }
+        """
+        webView?.evaluateJavaScript(js, in: nil, in: Self.editorContentWorld)
     }
 
     // MARK: - WKNavigationDelegate
@@ -466,9 +478,9 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
                 DispatchQueue.main.async { [weak self] in
                     let alert = NSAlert()
                     alert.alertStyle = .warning
-                    alert.messageText = "无法打开链接文件"
-                    alert.informativeText = "未找到目标文件：\n\(fileURL.path)"
-                    alert.addButton(withTitle: "好")
+                    alert.messageText = FolioL10n.text("无法打开链接文件", "Unable to Open Linked File")
+                    alert.informativeText = FolioL10n.text("未找到目标文件：\n\(fileURL.path)", "Target file not found:\n\(fileURL.path)")
+                    alert.addButton(withTitle: FolioL10n.text("好", "OK"))
                     if let window = self?.view.window {
                         alert.beginSheetModal(for: window, completionHandler: nil)
                     } else {
@@ -777,7 +789,7 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
         guard let window = self.view.window else { return }
         let openPanel = NSOpenPanel()
         openPanel.allowedContentTypes = [.png, .jpeg, .gif, .svg, .webP]
-        openPanel.prompt = "替换图片"
+        openPanel.prompt = FolioL10n.text("替换图片", "Replace Image")
         openPanel.canChooseFiles = true
         openPanel.canChooseDirectories = false
         openPanel.allowsMultipleSelection = false
@@ -810,9 +822,9 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
         guard let window = self.view.window, self.webView != nil else { return }
         let savePanel = NSSavePanel()
         savePanel.allowedContentTypes = [.png]
-        let baseName = document?.fileURL?.deletingPathExtension().lastPathComponent ?? "未命名"
+        let baseName = document?.fileURL?.deletingPathExtension().lastPathComponent ?? FolioL10n.text("未命名", "Untitled")
         savePanel.nameFieldStringValue = "\(baseName)-element.png"
-        savePanel.prompt = "导出透明 PNG"
+        savePanel.prompt = FolioL10n.text("导出透明 PNG", "Export Transparent PNG")
 
         savePanel.beginSheetModal(for: window) { [weak self] response in
             guard response == .OK, let destinationURL = savePanel.url else { return }
@@ -823,10 +835,10 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
                     switch result {
                     case .success:
                         let alert = NSAlert()
-                        alert.messageText = "透明 PNG 已导出"
+                        alert.messageText = FolioL10n.text("透明 PNG 已导出", "Transparent PNG Exported")
                         alert.informativeText = destinationURL.lastPathComponent
-                        alert.addButton(withTitle: "在访达中显示")
-                        alert.addButton(withTitle: "好")
+                        alert.addButton(withTitle: FolioL10n.text("在访达中显示", "Show in Finder"))
+                        alert.addButton(withTitle: FolioL10n.text("好", "OK"))
                         alert.beginSheetModal(for: window) { modalResponse in
                             if modalResponse == .alertFirstButtonReturn {
                                 NSWorkspace.shared.activateFileViewerSelecting([destinationURL])
@@ -898,8 +910,8 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
         let defaultFilename = ImageLinkDetector.suggestedFilename(for: trimmed, alt: suggestedName)
 
         let panel = NSSavePanel()
-        panel.title = "保存图片"
-        panel.prompt = "保存图片"
+        panel.title = FolioL10n.text("保存图片", "Save Image")
+        panel.prompt = FolioL10n.text("保存图片", "Save Image")
         panel.nameFieldStringValue = defaultFilename
         panel.canCreateDirectories = true
 
@@ -911,45 +923,45 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
             let lower = trimmed.lowercased()
             if lower.hasPrefix("data:") {
                 guard let commaIndex = trimmed.firstIndex(of: ",") else {
-                    self.showDownloadError(message: "无效的 Data URI 图片数据")
+                    self.showDownloadError(message: FolioL10n.text("无效的 Data URI 图片数据", "Invalid Data URI image data"))
                     return
                 }
                 let base64String = String(trimmed[trimmed.index(after: commaIndex)...])
                 guard let data = Data(base64Encoded: base64String, options: .ignoreUnknownCharacters) else {
-                    self.showDownloadError(message: "无法解析图片的 Base64 数据")
+                    self.showDownloadError(message: FolioL10n.text("无法解析图片的 Base64 数据", "Unable to parse image Base64 data"))
                     return
                 }
                 do {
                     try data.write(to: destinationURL)
                     self.showDownloadSuccess(destinationURL: destinationURL)
                 } catch {
-                    self.showDownloadError(message: "写入文件失败：\(error.localizedDescription)")
+                    self.showDownloadError(message: FolioL10n.text("写入文件失败：\(error.localizedDescription)", "Failed to write file: \(error.localizedDescription)"))
                 }
             } else if lower.hasPrefix("http://") || lower.hasPrefix("https://") {
                 guard let url = URL(string: trimmed) else {
-                    self.showDownloadError(message: "无效的图片下载 URL")
+                    self.showDownloadError(message: FolioL10n.text("无效的图片下载 URL", "Invalid image download URL"))
                     return
                 }
                 URLSession.shared.dataTask(with: url) { [weak self] data, response, error in
                     DispatchQueue.main.async {
                         guard let self = self else { return }
                         if let error = error {
-                            self.showDownloadError(message: "下载失败：\(error.localizedDescription)")
+                            self.showDownloadError(message: FolioL10n.text("下载失败：\(error.localizedDescription)", "Download failed: \(error.localizedDescription)"))
                             return
                         }
                         if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-                            self.showDownloadError(message: "服务器返回异常状态码：HTTP \(http.statusCode)")
+                            self.showDownloadError(message: FolioL10n.text("服务器返回异常状态码：HTTP \(http.statusCode)", "Server returned unexpected status code: HTTP \(http.statusCode)"))
                             return
                         }
                         guard let data = data else {
-                            self.showDownloadError(message: "未能获取到图片数据")
+                            self.showDownloadError(message: FolioL10n.text("未能获取到图片数据", "Failed to retrieve image data"))
                             return
                         }
                         do {
                             try data.write(to: destinationURL)
                             self.showDownloadSuccess(destinationURL: destinationURL)
                         } catch {
-                            self.showDownloadError(message: "保存文件失败：\(error.localizedDescription)")
+                            self.showDownloadError(message: FolioL10n.text("保存文件失败：\(error.localizedDescription)", "Failed to save file: \(error.localizedDescription)"))
                         }
                     }
                 }.resume()
@@ -961,7 +973,7 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
                         let canonicalLocal = localURL.resolvingSymlinksInPath().standardizedFileURL
                         let basePrefix = baseDir.path.hasSuffix("/") ? baseDir.path : baseDir.path + "/"
                         guard canonicalLocal.path.hasPrefix(basePrefix) else {
-                            self.showDownloadError(message: "出于安全限制，不允许读取文档目录以外的文件")
+                            self.showDownloadError(message: FolioL10n.text("出于安全限制，不允许读取文档目录以外的文件", "For security reasons, accessing files outside the document folder is not permitted"))
                             return
                         }
                     }
@@ -972,10 +984,10 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
                         try FileManager.default.copyItem(at: localURL, to: destinationURL)
                         self.showDownloadSuccess(destinationURL: destinationURL)
                     } catch {
-                        self.showDownloadError(message: "复制文件失败：\(error.localizedDescription)")
+                        self.showDownloadError(message: FolioL10n.text("复制文件失败：\(error.localizedDescription)", "Failed to copy file: \(error.localizedDescription)"))
                     }
                 default:
-                    self.showDownloadError(message: "无法定位本地图片源文件：\(trimmed)")
+                    self.showDownloadError(message: FolioL10n.text("无法定位本地图片源文件：\(trimmed)", "Unable to locate local image source file: \(trimmed)"))
                 }
             }
         }
@@ -997,10 +1009,10 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
         DispatchQueue.main.async { [weak self] in
             let alert = NSAlert()
             alert.alertStyle = .informational
-            alert.messageText = "图片已保存"
+            alert.messageText = FolioL10n.text("图片已保存", "Image Saved")
             alert.informativeText = destinationURL.lastPathComponent
-            alert.addButton(withTitle: "在访达中显示")
-            alert.addButton(withTitle: "好")
+            alert.addButton(withTitle: FolioL10n.text("在访达中显示", "Show in Finder"))
+            alert.addButton(withTitle: FolioL10n.text("好", "OK"))
 
             let handler: (NSApplication.ModalResponse) -> Void = { response in
                 if response == .alertFirstButtonReturn {
@@ -1021,9 +1033,9 @@ public final class WebEditorViewController: NSViewController, WKScriptMessageHan
         DispatchQueue.main.async { [weak self] in
             let alert = NSAlert()
             alert.alertStyle = .warning
-            alert.messageText = "保存图片失败"
+            alert.messageText = FolioL10n.text("保存图片失败", "Failed to Save Image")
             alert.informativeText = message
-            alert.addButton(withTitle: "好")
+            alert.addButton(withTitle: FolioL10n.text("好", "OK"))
 
             if let window = self?.view.window {
                 alert.beginSheetModal(for: window, completionHandler: nil)

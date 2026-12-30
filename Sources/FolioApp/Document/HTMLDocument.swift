@@ -61,7 +61,7 @@ public final class HTMLDocument: NSDocument {
     public func renameFile(to proposedName: String) throws -> URL {
         guard let oldURL = fileURL else {
             throw NSError(domain: "FolioErrorDomain", code: 1003, userInfo: [
-                NSLocalizedDescriptionKey: "尚未保存的文档无法直接重命名"
+                NSLocalizedDescriptionKey: FolioL10n.text("尚未保存的文档无法直接重命名", "Unsaved documents cannot be renamed directly")
             ])
         }
 
@@ -142,7 +142,7 @@ public final class HTMLDocument: NSDocument {
         let recomposed = HTMLRoundTripper.recompose(model: model, newBodyInnerHTML: latestBody)
         guard let data = recomposed.data(using: .utf8) else {
             throw NSError(domain: "FolioErrorDomain", code: 1001, userInfo: [
-                NSLocalizedDescriptionKey: "无法将文档编码为 UTF-8 格式"
+                NSLocalizedDescriptionKey: FolioL10n.text("无法将文档编码为 UTF-8 格式", "Unable to encode document as UTF-8")
             ])
         }
         return data
@@ -158,7 +158,7 @@ public final class HTMLDocument: NSDocument {
             htmlString = windows
         } else {
             throw NSError(domain: "FolioErrorDomain", code: 1002, userInfo: [
-                NSLocalizedDescriptionKey: "无法识别的文件编码"
+                NSLocalizedDescriptionKey: FolioL10n.text("无法识别的文件编码", "Unrecognized file encoding")
             ])
         }
 

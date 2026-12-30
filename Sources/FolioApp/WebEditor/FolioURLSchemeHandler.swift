@@ -13,7 +13,7 @@ public final class FolioURLSchemeHandler: NSObject, WKURLSchemeHandler {
 
     public func webView(_ webView: WKWebView, start urlSchemeTask: WKURLSchemeTask) {
         guard let url = urlSchemeTask.request.url else {
-            failTask(urlSchemeTask, code: 400, message: "无效的 URL")
+            failTask(urlSchemeTask, code: 400, message: FolioL10n.text("无效的 URL", "Invalid URL"))
             return
         }
 
@@ -37,7 +37,7 @@ public final class FolioURLSchemeHandler: NSObject, WKURLSchemeHandler {
 
     private func handleMainDocument(urlSchemeTask: WKURLSchemeTask) {
         guard let doc = self.document else {
-            failTask(urlSchemeTask, code: 500, message: "文档尚未就绪")
+            failTask(urlSchemeTask, code: 500, message: FolioL10n.text("文档尚未就绪", "Document not ready"))
             return
         }
 
@@ -55,7 +55,7 @@ public final class FolioURLSchemeHandler: NSObject, WKURLSchemeHandler {
         }
 
         guard let data = htmlString.data(using: .utf8) else {
-            failTask(urlSchemeTask, code: 500, message: "HTML 编码错误")
+            failTask(urlSchemeTask, code: 500, message: FolioL10n.text("HTML 编码错误", "HTML encoding error"))
             return
         }
 
@@ -84,7 +84,7 @@ public final class FolioURLSchemeHandler: NSObject, WKURLSchemeHandler {
         guard let doc = self.document,
               let docURL = doc.fileURL else {
             // Unsaved document has no local folder on disk
-            failTask(urlSchemeTask, code: 404, message: "未保存文档无法通过相对路径读取本地资源")
+            failTask(urlSchemeTask, code: 404, message: FolioL10n.text("未保存文档无法通过相对路径读取本地资源", "Unsaved documents cannot load local resources via relative paths"))
             return
         }
 
@@ -93,20 +93,20 @@ public final class FolioURLSchemeHandler: NSObject, WKURLSchemeHandler {
         let resolvedFile = baseDir.appendingPathComponent(decodedPath).standardizedFileURL
         let baseDirPrefix = baseDir.path.hasSuffix("/") ? baseDir.path : baseDir.path + "/"
         guard resolvedFile.path == baseDir.path || resolvedFile.path.hasPrefix(baseDirPrefix) else {
-            failTask(urlSchemeTask, code: 403, message: "越权访问被禁止")
+            failTask(urlSchemeTask, code: 403, message: FolioL10n.text("越权访问被禁止", "Access denied"))
             return
         }
 
         if !doc.securityPolicy.allowsExternalNetwork {
             guard DocumentSecurityPolicy.isSafeRelativeAssetExtension(resolvedFile.pathExtension) else {
-                failTask(urlSchemeTask, code: 403, message: "安全隔离模式下禁止作为子资源读取该类型文件")
+                failTask(urlSchemeTask, code: 403, message: FolioL10n.text("安全隔离模式下禁止作为子资源读取该类型文件", "Reading this file type as a subresource is blocked in security isolation mode"))
                 return
             }
         }
 
         guard FileManager.default.fileExists(atPath: resolvedFile.path),
               let fileData = try? Data(contentsOf: resolvedFile) else {
-            failTask(urlSchemeTask, code: 404, message: "文件未找到: \(decodedPath)")
+            failTask(urlSchemeTask, code: 404, message: FolioL10n.text("文件未找到: \(decodedPath)", "File not found: \(decodedPath)"))
             return
         }
 

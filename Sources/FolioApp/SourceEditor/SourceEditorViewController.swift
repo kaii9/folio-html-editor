@@ -39,7 +39,7 @@ public final class FolioSourceTextView: NSTextView {
         }
         self.contextClickOffset = effectiveOffset
 
-        let item = NSMenuItem(title: "在预览中定位", action: #selector(locateInPreviewAction(_:)), keyEquivalent: "")
+        let item = NSMenuItem(title: FolioL10n.text("在预览中定位", "Locate in Preview"), action: #selector(locateInPreviewAction(_:)), keyEquivalent: "")
         item.target = self
 
         baseMenu.insertItem(item, at: 0)

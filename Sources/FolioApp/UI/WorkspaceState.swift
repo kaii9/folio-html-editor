@@ -10,9 +10,9 @@ public enum ReadingAppearance: String, CaseIterable, Identifiable, Sendable {
     public var id: String { rawValue }
     public var title: String {
         switch self {
-        case .original: return "原样显示"
-        case .sepia: return "暖纸护眼"
-        case .dark: return "暗夜阅读"
+        case .original: return FolioL10n.text("原样显示", "Original")
+        case .sepia: return FolioL10n.text("暖纸护眼", "Sepia")
+        case .dark: return FolioL10n.text("暗夜阅读", "Dark")
         }
     }
     public var symbolName: String {
@@ -29,10 +29,11 @@ public final class WorkspaceState: ObservableObject {
     @Published public var isVisualEditing: Bool = false
     @Published public var isSidebarOpen: Bool = true
     @Published public var isInspectorOpen: Bool = false
+    @Published public var languageRevision: Int = 0
     @Published public var splitRatio: Double = SplitLayoutMath.defaultRatio
-    @Published public var documentTitle: String = "未命名.html"
+    @Published public var documentTitle: String = FolioL10n.text("未命名.html", "Untitled.html")
     @Published public var isDocumentEdited: Bool = false
-    @Published public var statusText: String = "阅读模式"
+    @Published public var statusText: String = FolioL10n.text("阅读模式", "Read Mode")
     @Published public var breadcrumb: [String] = []
     @Published public var wordCount: Int = 0
     @Published public var charCount: Int = 0

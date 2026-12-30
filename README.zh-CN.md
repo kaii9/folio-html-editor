@@ -13,12 +13,12 @@
 [![macOS 14+](https://img.shields.io/badge/macOS-14.0%2B-000000?logo=apple&logoColor=white)](#)
 [![Swift 6](https://img.shields.io/badge/Swift-6.0-F05138?logo=swift&logoColor=white)](#)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero-success)](Package.swift)
-[![128 Tests](https://img.shields.io/badge/Tests-128%20passed-brightgreen)](Tests)
+[![133 Tests](https://img.shields.io/badge/Tests-133%20passed-brightgreen)](Tests)
 [![MIT License](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
 
 <br />
 
-[**下载 v1.0.0**](https://github.com/kaii9/folio-html-editor/releases/tag/v1.0.0) &nbsp;•&nbsp;
+[**下载 v1.1.0**](https://github.com/kaii9/folio-html-editor/releases/tag/v1.1.0) &nbsp;•&nbsp;
 [核心特性](#核心特性) &nbsp;•&nbsp;
 [界面预览](#界面预览) &nbsp;•&nbsp;
 [快捷键速查](#快捷键速查表) &nbsp;•&nbsp;
@@ -45,6 +45,7 @@ HTML 是数字世界中最通用、生命力最持久的文档格式。然而，
 - **就地可视化无损编辑**：双击正文任意位置即可直接编辑文字、微调标题、修改表格、调整排版与处理图片，同时完整保留原有的 `<head>`、样式表与交互脚本。
 - **原生高性能代码编辑器**：随时一键切换或分屏查看纯净 HTML 源码，具备语法高亮、$O(\log N)$ 二分查找行号标尺，以及毫秒级预览/源码双向精准定位。
 - **严格 DOM 隔离与安全沙箱**：所有编辑浮层挂载于独立 Shadow DOM；原生通信桥运行在专属私有 `WKContentWorld`；陌生外链脚本与外发联网追踪默认隔离拦截。
+- **跟随系统的中英双语界面**：默认跟随 macOS 系统语言（`Locale.preferredLanguages`），支持在设置中即时切换英文与简体中文全界面，并可同步系统菜单语言。
 
 ---
 
@@ -144,6 +145,11 @@ HTML 是数字世界中最通用、生命力最持久的文档格式。然而，
   - **PDF 导出**：基于 macOS 原生打印通道生成矢量级清晰 PDF。
   - **高清长图与元素截图**：一键导出 2x Retina 全屏长图 PNG，或按元素精准导出透明底 PNG 图片。
 
+### 8. Bilingual UI & System Language Sync（中英双语界面与系统语言跟随）
+- **默认跟随系统语言**：自动读取 macOS 系统首选语言列表 `Locale.preferredLanguages`（`zh*` 解析为简体中文，`en*` 及其他兜底语言解析为英文）。
+- **全链路即时切换**：在设置（`⌘,`）中切换 **跟随系统**、**English** 或 **简体中文**，AppKit 菜单、SwiftUI 工具栏与面板、以及私有 `WKContentWorld` 内的 WebView 编辑画布均即时同步刷新。
+- **一键重启同步系统菜单**：自动同步 `AppleLanguages` 偏好，并在需要时提供「立即重启」按钮，确保 macOS 系统注入的 `File` / `Window` 等原生菜单项也与所选语言保持一致。
+
 ---
 
 ## 快捷键速查表
@@ -198,10 +204,10 @@ HTML 是数字世界中最通用、生命力最持久的文档格式。然而，
 
 ### 方式一：直接下载发布包 (GitHub Release)
 
-前往 [GitHub Releases v1.0.0](https://github.com/kaii9/folio-html-editor/releases/tag/v1.0.0) 下载预编译的 macOS 原生应用程序包（Apple Silicon `arm64`）：
+前往 [GitHub Releases v1.1.0](https://github.com/kaii9/folio-html-editor/releases/tag/v1.1.0) 下载预编译的 macOS 原生应用程序包（Apple Silicon `arm64`）：
 
-- **DMG 安装镜像**：[Folio-v1.0.0-macOS-arm64.dmg](https://github.com/kaii9/folio-html-editor/releases/download/v1.0.0/Folio-v1.0.0-macOS-arm64.dmg) — 双击打开后拖入 `/Applications` 应用程序文件夹。
-- **ZIP 压缩包**：[Folio-v1.0.0-macOS-arm64.zip](https://github.com/kaii9/folio-html-editor/releases/download/v1.0.0/Folio-v1.0.0-macOS-arm64.zip) — 解压后将 `Folio.app` 移动至 `/Applications`。
+- **DMG 安装镜像**：[Folio-v1.1.0-macOS-arm64.dmg](https://github.com/kaii9/folio-html-editor/releases/download/v1.1.0/Folio-v1.1.0-macOS-arm64.dmg) — 双击打开后拖入 `/Applications` 应用程序文件夹。
+- **ZIP 压缩包**：[Folio-v1.1.0-macOS-arm64.zip](https://github.com/kaii9/folio-html-editor/releases/download/v1.1.0/Folio-v1.1.0-macOS-arm64.zip) — 解压后将 `Folio.app` 移动至 `/Applications`。
 
 > **首次启动提示（Ad-hoc 本地签名）**：由于应用采用本地 ad-hoc 签名分发，macOS Gatekeeper 首次启动时可能会提示「无法验证开发者」。若遇此提示，在终端执行一次以下命令即可正常开启：
 > ```bash
@@ -221,7 +227,7 @@ HTML 是数字世界中最通用、生命力最持久的文档格式。然而，
 #### 构建命令
 
 ```bash
-# 1. 运行完整单元测试套件（128 个测试）
+# 1. 运行完整单元测试套件（133 个测试）
 swift test
 
 # 2. 编译打包 Release 原生应用程序包（产物位于 dist/Folio.app）
@@ -252,7 +258,8 @@ Folio/
 │   │   ├── StyleBlockManager.swift      # <style> 规则与 CSS 变量提取更新
 │   │   ├── VersionSnapshotStore.swift   # 版本快照落盘与迁移管理
 │   │   ├── DocumentTrustStore.swift     # 基于 (路径, SHA-256) 的安全策略记忆
-│   │   └── ReadingProgressStore.swift   # 阅读进度持久化存储
+│   │   ├── ReadingProgressStore.swift   # 阅读进度持久化存储
+│   │   └── FolioLocalization.swift      # 系统语言解析与中英双语本地化引擎
 │   │
 │   └── FolioApp/              # AppKit + SwiftUI + WebKit 宿主与原生界面
 │       ├── AppDelegate.swift            # 主菜单栏、系统级动作响应与快捷键绑定
@@ -272,7 +279,7 @@ Folio/
 │           └── folio-reader.js          # 阅读护眼主题与目录大纲追踪
 │
 ├── Tests/
-│   └── FolioCoreTests/        # 128 个 Swift Testing 现代化单元测试
+│   └── FolioCoreTests/        # 133 个 Swift Testing 现代化单元测试
 └── scripts/
     ├── build_app.sh           # 自动化打包与安装脚本
     └── generate_icon.swift    # 纯 Swift 渲染生成 squircle 应用图标

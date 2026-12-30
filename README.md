@@ -13,12 +13,12 @@
 [![macOS 14+](https://img.shields.io/badge/macOS-14.0%2B-000000?logo=apple&logoColor=white)](#)
 [![Swift 6](https://img.shields.io/badge/Swift-6.0-F05138?logo=swift&logoColor=white)](#)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero-success)](Package.swift)
-[![128 Tests](https://img.shields.io/badge/Tests-128%20passed-brightgreen)](Tests)
+[![133 Tests](https://img.shields.io/badge/Tests-133%20passed-brightgreen)](Tests)
 [![MIT License](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
 
 <br />
 
-[**Download v1.0.0**](https://github.com/kaii9/folio-html-editor/releases/tag/v1.0.0) &nbsp;•&nbsp;
+[**Download v1.1.0**](https://github.com/kaii9/folio-html-editor/releases/tag/v1.1.0) &nbsp;•&nbsp;
 [Features](#core-features) &nbsp;•&nbsp;
 [Screenshots](#screenshots) &nbsp;•&nbsp;
 [Keyboard Shortcuts](#keyboard-shortcuts) &nbsp;•&nbsp;
@@ -26,7 +26,7 @@
 
 <br /><br />
 
-<img src="docs/screenshots/split-mode.png" alt="Folio Split Mode Interface" width="920" />
+<img src="docs/screenshots/split-mode-en.png" alt="Folio Split Mode Interface" width="920" />
 
 <br />
 
@@ -45,6 +45,7 @@ HTML is the most universal and durable document format on the web. However, trad
 - **In-Place Visual Editing**: Double-click any element to edit text and headings, adjust tables, rearrange blocks, and format images—while keeping all underlying scripts and styles intact.
 - **Native High-Performance Code Editor**: Seamlessly switch or split-screen to inspect clean source code with syntax highlighting, an $O(\log N)$ line ruler, and instant bidirectional element locator.
 - **Strict DOM Isolation & Sandbox Security**: Overlays run in an independent Shadow DOM; bridge communications are isolated in a private `WKContentWorld`; untrusted scripts and outbound tracking are quarantined by default.
+- **Follow-System Bilingual UI (EN / 简体中文)**: Defaults to your macOS language (`Locale.preferredLanguages`) and supports instant switching between English and Simplified Chinese across native menus, panels, and the WebView editing canvas.
 
 ---
 
@@ -53,7 +54,7 @@ HTML is the most universal and durable document format on the web. However, trad
 <table align="center">
   <tr>
     <td width="50%" align="center">
-      <a href="docs/screenshots/split-mode.png"><img src="docs/screenshots/split-mode.png" alt="Split Mode" width="100%" /></a>
+      <a href="docs/screenshots/split-mode-en.png"><img src="docs/screenshots/split-mode-en.png" alt="Split Mode" width="100%" /></a>
       <br />
       <b>Split Mode</b>
       <br />
@@ -144,6 +145,11 @@ HTML is the most universal and durable document format on the web. However, trad
   - **PDF Export**: Clean vector document generation via macOS print pipeline.
   - **High-Resolution PNG**: Exports full-page 2x Retina screenshots or individual element snapshots with transparent backgrounds.
 
+### 8. Bilingual UI & System Language Sync
+- **Follow-System Default**: Automatically detects macOS preferred languages via `Locale.preferredLanguages` (resolving `zh*` to Simplified Chinese and `en*` or fallback locales to English).
+- **Instant Full-Stack Language Switching**: Switch between **Follow System**, **English**, and **简体中文** in Settings (`⌘,`) to immediately update AppKit menus, SwiftUI toolbars/panels, and the isolated WebView editing runtime (`FolioEditorWorld`).
+- **System Menu Synchronization**: Syncs `AppleLanguages` preferences and provides a one-click relaunch option when needed so macOS system-injected `File` / `Window` menu items match your chosen language.
+
 ---
 
 ## Keyboard Shortcuts
@@ -198,10 +204,10 @@ HTML is the most universal and durable document format on the web. However, trad
 
 ### Option 1: Direct Download (GitHub Release)
 
-Download pre-built binary packages for macOS (Apple Silicon `arm64`) from [GitHub Releases v1.0.0](https://github.com/kaii9/folio-html-editor/releases/tag/v1.0.0):
+Download pre-built binary packages for macOS (Apple Silicon `arm64`) from [GitHub Releases v1.1.0](https://github.com/kaii9/folio-html-editor/releases/tag/v1.1.0):
 
-- **DMG Installer**: [Folio-v1.0.0-macOS-arm64.dmg](https://github.com/kaii9/folio-html-editor/releases/download/v1.0.0/Folio-v1.0.0-macOS-arm64.dmg) — Open and drag `Folio.app` into `/Applications`.
-- **ZIP Archive**: [Folio-v1.0.0-macOS-arm64.zip](https://github.com/kaii9/folio-html-editor/releases/download/v1.0.0/Folio-v1.0.0-macOS-arm64.zip) — Decompress and move `Folio.app` to `/Applications`.
+- **DMG Installer**: [Folio-v1.1.0-macOS-arm64.dmg](https://github.com/kaii9/folio-html-editor/releases/download/v1.1.0/Folio-v1.1.0-macOS-arm64.dmg) — Open and drag `Folio.app` into `/Applications`.
+- **ZIP Archive**: [Folio-v1.1.0-macOS-arm64.zip](https://github.com/kaii9/folio-html-editor/releases/download/v1.1.0/Folio-v1.1.0-macOS-arm64.zip) — Decompress and move `Folio.app` to `/Applications`.
 
 > **Note on First Launch (Ad-Hoc Signature)**: Folio is signed locally using an ad-hoc certificate. On first launch, macOS Gatekeeper may present an "unidentified developer" notice. If prompted, run the following command once in Terminal:
 > ```bash
@@ -221,7 +227,7 @@ Download pre-built binary packages for macOS (Apple Silicon `arm64`) from [GitHu
 #### Build Commands
 
 ```bash
-# 1. Run unit test suite (128 tests)
+# 1. Run unit test suite (133 tests)
 swift test
 
 # 2. Build release bundle (outputs to dist/Folio.app)
@@ -252,7 +258,8 @@ Folio/
 │   │   ├── StyleBlockManager.swift      # <style> rules and CSS variable manipulation
 │   │   ├── VersionSnapshotStore.swift   # Version history and snapshot storage
 │   │   ├── DocumentTrustStore.swift     # Security policy memory by (Path, SHA-256)
-│   │   └── ReadingProgressStore.swift   # Scroll progress tracking and restoration
+│   │   ├── ReadingProgressStore.swift   # Scroll progress tracking and restoration
+│   │   └── FolioLocalization.swift      # System language resolution & EN/zh-Hans l10n
 │   │
 │   └── FolioApp/              # AppKit + SwiftUI + WebKit application host
 │       ├── AppDelegate.swift            # Menus, system actions, and keyboard shortcuts
@@ -272,7 +279,7 @@ Folio/
 │           └── folio-reader.js          # Reading themes and outline tracker
 │
 ├── Tests/
-│   └── FolioCoreTests/        # 128 Swift Testing unit tests
+│   └── FolioCoreTests/        # 133 Swift Testing unit tests
 └── scripts/
     ├── build_app.sh           # Automated packaging and installation script
     └── generate_icon.swift    # Procedural squircle icon generator

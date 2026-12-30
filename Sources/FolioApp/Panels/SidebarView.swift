@@ -56,18 +56,20 @@ public struct SidebarView: View {
     // MARK: - 42pt Header
 
     private var headerView: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 8) {
             // Triple text tabs: 文稿 (1) & 大纲 (0) & 批注 (2)
-            HStack(spacing: 12) {
+            HStack(spacing: FolioL10n.isChinese ? 12 : 10) {
                 Button {
                     let anim: Animation? = reduceMotion ? nil : .easeOut(duration: 0.14)
                     withAnimation(anim) {
                         viewModel.selectedTab = 1
                     }
                 } label: {
-                    Text(FolioL10n.text("文稿", "Documents"))
-                        .font(.system(size: 12.5, weight: viewModel.selectedTab == 1 ? .semibold : .regular))
+                    Text(FolioL10n.text("文稿", "Docs"))
+                        .font(.system(size: FolioL10n.isChinese ? 12.5 : 12, weight: viewModel.selectedTab == 1 ? .semibold : .regular))
                         .foregroundStyle(viewModel.selectedTab == 1 ? Color.primary : Color.secondary)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
                 .buttonStyle(.plain)
                 .help(FolioL10n.text("文稿文件列表", "Document Files"))
@@ -80,8 +82,10 @@ public struct SidebarView: View {
                     }
                 } label: {
                     Text(FolioL10n.text("大纲", "Outline"))
-                        .font(.system(size: 12.5, weight: viewModel.selectedTab == 0 ? .semibold : .regular))
+                        .font(.system(size: FolioL10n.isChinese ? 12.5 : 12, weight: viewModel.selectedTab == 0 ? .semibold : .regular))
                         .foregroundStyle(viewModel.selectedTab == 0 ? Color.primary : Color.secondary)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
                 .buttonStyle(.plain)
                 .help(FolioL10n.text("文档结构大纲", "Document Outline"))
@@ -93,15 +97,18 @@ public struct SidebarView: View {
                         viewModel.selectedTab = 2
                     }
                 } label: {
-                    HStack(spacing: 4) {
-                        Text(FolioL10n.text("批注", "Annotations"))
-                            .font(.system(size: 12.5, weight: viewModel.selectedTab == 2 ? .semibold : .regular))
+                    HStack(spacing: 3) {
+                        Text(FolioL10n.text("批注", "Notes"))
+                            .font(.system(size: FolioL10n.isChinese ? 12.5 : 12, weight: viewModel.selectedTab == 2 ? .semibold : .regular))
                             .foregroundStyle(viewModel.selectedTab == 2 ? Color.primary : Color.secondary)
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
 
                         if !viewModel.annotations.isEmpty {
                             Text("\(viewModel.annotations.count)")
                                 .font(.system(size: 11, weight: .medium))
                                 .foregroundStyle(Color.secondary.opacity(0.85))
+                                .fixedSize(horizontal: true, vertical: false)
                         }
                     }
                 }

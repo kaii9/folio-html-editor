@@ -199,9 +199,11 @@ public struct SplitWorkspaceView: View {
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(state.isVisualEditing ? Color.accentColor : Color.secondary)
 
-                Text(state.isVisualEditing ? FolioL10n.text("编辑中", "Editing") : FolioL10n.text("只读预览", "Read-only Preview"))
+                Text(state.isVisualEditing ? FolioL10n.text("编辑中", "Editing") : FolioL10n.text("只读预览", "Preview"))
                     .font(.system(size: 12.5, weight: .medium))
                     .foregroundStyle(state.isVisualEditing ? Color.accentColor : Color.primary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
 
                 if !state.isVisualEditing && state.readingProgress >= 0.01 {
                     Text("· \(Int((state.readingProgress * 100).rounded()))%")
@@ -220,12 +222,15 @@ public struct SplitWorkspaceView: View {
                     HStack(spacing: 5) {
                         Image(systemName: state.isVisualEditing ? "checkmark.circle.fill" : "square.and.pencil")
                             .font(.system(size: 11.5, weight: .semibold))
-                        Text(state.isVisualEditing ? FolioL10n.text("完成编辑", "Done") : FolioL10n.text("编辑正文", "Edit Body"))
+                        Text(state.isVisualEditing ? FolioL10n.text("完成编辑", "Done") : FolioL10n.text("编辑正文", "Edit"))
                             .font(.system(size: 12, weight: .semibold))
+                            .lineLimit(1)
                         Text("⌘E")
                             .font(.system(size: 10.5, weight: .medium, design: .rounded))
                             .opacity(state.isVisualEditing ? 0.85 : 0.72)
+                            .lineLimit(1)
                     }
+                    .fixedSize(horizontal: true, vertical: false)
                     .foregroundStyle(state.isVisualEditing ? Color.white : Color.accentColor)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4.5)
@@ -326,6 +331,8 @@ public struct SplitWorkspaceView: View {
                         Text(ZoomMath.percentageString(for: state.zoomLevel))
                             .font(.system(size: 12, weight: .medium))
                             .monospacedDigit()
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                             .contentTransition(reduceMotion ? .identity : .numericText(value: state.zoomLevel))
                             .animation(reduceMotion ? nil : .smooth(duration: 0.18), value: state.zoomLevel)
                             .padding(.horizontal, 4)

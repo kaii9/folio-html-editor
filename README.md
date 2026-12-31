@@ -4,16 +4,17 @@
 
 # Folio
 
-**Native macOS HTML Reader & Lossless Visual/Source Editor**
+**Native macOS & Lightweight Windows HTML Reader & Lossless Visual/Source Editor**
 <br />
 <sub>像浏览器一样流畅阅读，像 Word 一样就地无损修改，像原生 IDE 一样高效编辑代码。</sub>
 
 <br /><br />
 
 [![macOS 14+](https://img.shields.io/badge/macOS-14.0%2B-000000?logo=apple&logoColor=white)](#)
+[![Windows 10/11](https://img.shields.io/badge/Windows-10%2F11%20x64-0078D4?logo=windows&logoColor=white)](#)
 [![Swift 6](https://img.shields.io/badge/Swift-6.0-F05138?logo=swift&logoColor=white)](#)
-[![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero-success)](Package.swift)
-[![134 Tests](https://img.shields.io/badge/Tests-134%20passed-brightgreen)](Tests)
+[![Tauri 2](https://img.shields.io/badge/Tauri-2.0-FFC131?logo=tauri&logoColor=black)](windows)
+[![Tests](https://img.shields.io/badge/Tests-134%20macOS%20%7C%20169%20Win-brightgreen)](Tests)
 [![MIT License](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
 
 <br />
@@ -40,12 +41,12 @@
 
 HTML is the most universal and durable document format on the web. However, traditional editors either treat it as raw source code (losing interactive typography) or run it through heavy WYSIWYG sanitizers that strip custom styles, alter script tags, and discard document structures.
 
-**Folio** is built from the ground up for macOS to bridge this gap:
+**Folio** is built for **macOS** (Swift 6 / AppKit / SwiftUI / WebKit) and **Windows** (Tauri v2 / Rust / WebView2 / React / CodeMirror 6) to bridge this gap:
 - **Instant Browser-Grade Reading**: Browse articles, research summaries, and interactive technical reports with zero layout distortion, responsive layouts, and native scrolling performance.
 - **In-Place Visual Editing**: Double-click any element to edit text and headings, adjust tables, rearrange blocks, and format images—while keeping all underlying scripts and styles intact.
-- **Native High-Performance Code Editor**: Seamlessly switch or split-screen to inspect clean source code with syntax highlighting, an $O(\log N)$ line ruler, and instant bidirectional element locator.
-- **Strict DOM Isolation & Sandbox Security**: Overlays run in an independent Shadow DOM; bridge communications are isolated in a private `WKContentWorld`; untrusted scripts and outbound tracking are quarantined by default.
-- **Follow-System Bilingual UI (EN / 简体中文)**: Defaults to your macOS language (`Locale.preferredLanguages`) and supports instant switching between English and Simplified Chinese across native menus, panels, and the WebView editing canvas.
+- **High-Performance Code Editor**: Seamlessly switch or split-screen to inspect clean source code with syntax highlighting, an $O(\log N)$ line index (TextKit 1 on macOS, CodeMirror 6 on Windows), and instant bidirectional element locator.
+- **Strict DOM Isolation & Sandbox Security**: Overlays run in an independent Shadow DOM; bridge communications are isolated in a private `WKContentWorld` on macOS and a dedicated child WebView2 origin (`folio-doc://`) on Windows; untrusted scripts and outbound tracking are quarantined by default.
+- **Follow-System Bilingual UI (EN / 简体中文)**: Defaults to your OS language (`Locale.preferredLanguages` on macOS, `GetUserDefaultUILanguage` on Windows) and supports instant switching between English and Simplified Chinese across native menus, panels, and the WebView editing canvas.
 
 ---
 
@@ -100,20 +101,20 @@ HTML is the most universal and durable document format on the web. However, trad
 - **Floating Formatting Bar & Slash Commands**: Select text to reveal the inline typography toolbar (bold, italic, underline, strikethrough, inline code, highlight markers, links). Type `/` at the beginning of a line to trigger the block insertion menu (H1–H3, paragraphs, callout boxes, code blocks, bullet/numbered lists, task lists, tables, dividers).
 - **Inline Table Editor**: Navigate cells with `Tab` and `Shift-Tab`. Pressing `Enter` or `Tab` in the last cell automatically appends a new row. Hover over table edges to insert or remove rows and columns.
 - **Highlights & Marginalia**: Highlight text in multiple shades, attach notes, and navigate or search annotations directly from the left sidebar.
-- **Canvas Wireframe & Box-Model Overlay (`⌥⌘B`)**: Toggle Figma-style Shadow DOM hover outlines, Margin (orange) / Padding (green) bands, live dimensions badge, and a clickable bottom ancestor breadcrumb bar via the canvas popover, Settings (`⌘,`), or `⌥⌘B`—complete with interactive guides and status confirmation toasts.
+- **Canvas Wireframe & Box-Model Overlay (`⌥⌘B` / `Ctrl+Alt+B`)**: Toggle Figma-style Shadow DOM hover outlines, Margin (orange) / Padding (green) bands, live dimensions badge, and a clickable bottom ancestor breadcrumb bar via the canvas popover, Settings (`⌘,` / `Ctrl+,`), or keyboard shortcut—complete with interactive guides and status confirmation toasts.
 - **Rich Image Workspace**:
   - In both Read and Edit modes, click any image or GIF to open the native **Liquid Glass Lightbox** with smooth zoom, pan, image download, and external preview.
   - In Edit mode, clicking an image opens an action toolbar: zoom preview, file replacement, preset width buttons (50%, 75%, 100%), Alt text editor, transparent PNG extraction, and deletion.
 
-### 3. Native Code Editor & Bidirectional Locator
+### 3. Code Editor & Bidirectional Locator
 - **Three Fluid Workspace Layouts**:
-  - **Source Mode (`⌘1`)**: Full-width native code editing.
-  - **Split Mode (`⌘2`)**: Synchronized side-by-side source and rendered view. The split divider can be dragged freely; double-clicking restores the optimal 46% / 54% ratio.
-  - **Read Mode (`⌘3`)**: Distraction-free, pure rendering environment.
-- **Engineered for Large Documents**: Built on TextKit 1 non-contiguous layout with cached syntax tokens and an $O(\log N)$ binary-search line number ruler. Smoothly navigates documents with tens of thousands of lines.
+  - **Source Mode (`⌘1` / `Ctrl+1`)**: Full-width native code editing.
+  - **Split Mode (`⌘2` / `Ctrl+2`)**: Synchronized side-by-side source and rendered view. The split divider can be dragged freely; double-clicking restores the optimal 46% / 54% ratio.
+  - **Read Mode (`⌘3` / `Ctrl+3`)**: Distraction-free, pure rendering environment.
+- **Engineered for Large Documents**: Uses TextKit 1 non-contiguous layout with cached syntax tokens on macOS, CodeMirror 6 on Windows, and an $O(\log N)$ binary-search line index to smoothly navigate tens of thousands of lines.
 - **Bidirectional Element Locator**:
-  - **Preview to Source**: In Split mode, `⌘ + Click` any rendered element to highlight and scroll directly to its corresponding HTML source range without triggering hyperlink navigation.
-  - **Source to Preview**: `⌘ + Click` inside the code editor or right-click **Locate in Preview** to instantly highlight and scroll to the element in the rendered preview.
+  - **Preview to Source**: In Split mode, `⌘ + Click` (macOS) or `Ctrl + Click` (Windows) any rendered element to highlight and scroll directly to its corresponding HTML source range without triggering hyperlink navigation.
+  - **Source to Preview**: `⌘ + Click` (macOS) / `Ctrl + Click` (Windows) inside the code editor or right-click **Locate in Preview** to instantly highlight and scroll to the element in the rendered preview.
 
 ### 4. Smart Reading Experience
 - **Outline Navigation & Reading Memory**: Automatically parses heading hierarchies (`H1`–`H6`) into a navigable sidebar outline with real-time scroll tracking. Remembers and restores the exact scroll position upon reopening.
@@ -138,67 +139,64 @@ HTML is the most universal and durable document format on the web. However, trad
   - Decisions are memorized by `(Path, SHA-256)` and automatically re-evaluated if content changes.
 - **Enforced via Native HTTP CSP**: Security policies are enforced at the transport layer via native `Content-Security-Policy` headers and asset whitelists. The policy can be audited or changed at any time via the toolbar shield icon.
 
-### 7. macOS Native Multi-Window & Export
-- **Flexible Window Management**: Supports hybrid multi-window, tabbed windows, and standalone document windows. Seamlessly cycle across documents with `⌘\`` and `⇧⌘\``. Drag a window's title bar onto another window to combine them into native macOS tabs.
-- **Convenient File Operations**: Drag `.html` files directly into the app to open them, rename files in-place with automatic history migration, and access persistent recent documents.
+### 7. Multi-Window & Export (macOS & Windows)
+- **Flexible Window Management**:
+  - **macOS**: Supports hybrid multi-window, native tabbed windows, and standalone windows. Drag a title bar onto another window to merge tabs; cycle documents with `⌘\`` and `⇧⌘\``.
+  - **Windows**: Supports multi-window workspaces with native Win32 menus, `.html`/`.htm` file associations, and cycling with `Ctrl+Tab` / `Ctrl+Shift+Tab` or `Ctrl+\`` / `Ctrl+Shift+\``.
+- **Convenient File Operations**: Drag `.html` files directly into the app to open them, rename files in-place with automatic history migration, reveal files in Finder / File Explorer, and access persistent recent documents.
 - **Professional Export Capabilities**:
   - **Single-File HTML Bundle**: Automatically inlines local images, referenced stylesheets, and scripts into a standalone, portable HTML file.
-  - **PDF Export**: Clean vector document generation via macOS print pipeline.
-  - **High-Resolution PNG**: Exports full-page 2x Retina screenshots or individual element snapshots with transparent backgrounds.
+  - **PDF Export**: Clean vector document generation via macOS print pipeline or Windows WebView2 `PrintToPdf`.
+  - **High-Resolution PNG**: Exports full-page high-DPI screenshots or individual element snapshots with transparent backgrounds.
 
 ### 8. Bilingual UI & System Language Sync
-- **Follow-System Default**: Automatically detects macOS preferred languages via `Locale.preferredLanguages` (resolving `zh*` to Simplified Chinese and `en*` or fallback locales to English).
-- **Instant Full-Stack Language Switching**: Switch between **Follow System**, **English**, and **简体中文** in Settings (`⌘,`) to immediately update AppKit menus, SwiftUI toolbars/panels, and the isolated WebView editing runtime (`FolioEditorWorld`).
-- **System Menu Synchronization**: Syncs `AppleLanguages` preferences and provides a one-click relaunch option when needed so macOS system-injected `File` / `Window` menu items match your chosen language.
+- **Follow-System Default**: Automatically detects macOS preferred languages (`Locale.preferredLanguages`) and Windows UI language (`GetUserDefaultUILanguage`), resolving `zh*` to Simplified Chinese and `en*` or fallback locales to English.
+- **Instant Full-Stack Language Switching**: Switch between **Follow System**, **English**, and **简体中文** in Settings (`⌘,` / `Ctrl+,`) to immediately update native menus, toolbars/panels, and the isolated WebView editing runtime.
+- **System Menu Synchronization**: On macOS, syncs `AppleLanguages` preferences and provides a one-click relaunch option when needed; on Windows, rebuilds Win32 menus dynamically on language changes.
 
 ---
 
 ## Keyboard Shortcuts
 
-| Shortcut | Action |
-| :--- | :--- |
-| **Workspace & Views** | |
-| `⌘1` | Switch to Source Mode |
-| `⌘2` | Switch to Split Mode |
-| `⌘3` | Switch to Read Mode |
-| `⌘E` | Toggle Visual Editing / Read-only |
-| `⌘0` | Toggle Left Sidebar (Outline / Files / Notes) |
-| `⌥⌘I` | Toggle Right Style Inspector |
-| `⌥⌘B` | Toggle Element Wireframe & Box-Model Overlay |
-| `⌘[` / `⌘]` | Navigate Backward / Forward in Reading History |
-| `⌘+` (`⌘=`) | Zoom In |
-| `⌘-` | Zoom Out |
-| `⌥⌘0` | Actual Size (Reset Zoom) |
-| **File & Snapshot Operations** | |
-| `⌘N` | New Blank Document |
-| `⇧⌘N` | New Document from Template |
-| `⌘O` | Open File... |
-| `⇧⌘O` | Open Folder in Sidebar... |
-| `⌘S` | Save Document |
-| `⇧⌘S` | Save As... |
-| `⌃⌘S` | Create Version Snapshot |
-| `⌃⌘H` | Version History & Diff Viewer |
-| **Search & Code Editing** | |
-| `⌘F` | Find |
-| `⌥⌘F` | Find and Replace |
-| `⌘G` | Find Next |
-| `⇧⌘G` | Find Previous |
-| `⌘/` | Toggle Comment (Source Editor) |
-| `⇧⌥⌘V` | Paste and Match Style (Plain Text) |
-| `⌘,` | Preferences |
-| **Typography & Inline Formatting** | |
-| `⌘B` | Bold |
-| `⌘I` | Italic |
-| `⌘U` | Underline |
-| `⇧⌘X` | Strikethrough |
-| `⌃\`` | Inline Code (`<code>`) |
-| `⇧⌘H` | Highlight Mark (`<mark>`) |
-| `⌘K` | Insert / Edit Hyperlink |
-| `⌘\` | Clear Formatting |
-| **Window & Tab Management** | |
-| `⌘\`` | Cycle to Next Document Window / Tab |
-| `⇧⌘\`` | Cycle to Previous Document Window / Tab |
-| `⌘W` | Close Window |
+| Action | macOS | Windows |
+| :--- | :--- | :--- |
+| **Workspace & Views** | | |
+| Switch to Source Mode | `⌘1` | `Ctrl+1` |
+| Switch to Split Mode | `⌘2` | `Ctrl+2` |
+| Switch to Read Mode | `⌘3` | `Ctrl+3` |
+| Toggle Visual Editing / Read-only | `⌘E` | `Ctrl+E` |
+| Toggle Left Sidebar (Outline / Files / Notes) | `⌘0` | `Ctrl+Shift+B` |
+| Toggle Right Style Inspector | `⌥⌘I` | `Ctrl+Shift+I` |
+| Toggle Element Wireframe & Box-Model Overlay | `⌥⌘B` | `Ctrl+Alt+B` |
+| Navigate Backward / Forward in Reading History | `⌘[` / `⌘]` | `Alt+[` / `Alt+]` |
+| Zoom In | `⌘+` (`⌘=`) | `Ctrl+=` (`Ctrl++`) |
+| Zoom Out | `⌘-` | `Ctrl+-` |
+| Actual Size (Reset Zoom) | `⌥⌘0` | `Ctrl+0` |
+| **File & Snapshot Operations** | | |
+| New Blank Document | `⌘N` | `Ctrl+N` |
+| New Document from Template | `⇧⌘N` | `Ctrl+Shift+N` |
+| Open File... | `⌘O` | `Ctrl+O` |
+| Open Folder in Sidebar... | `⇧⌘O` | `Ctrl+Shift+O` |
+| Save Document | `⌘S` | `Ctrl+S` |
+| Save As... | `⇧⌘S` | `Ctrl+Shift+S` |
+| Create Version Snapshot | `⌃⌘S` | `Ctrl+Alt+S` |
+| Version History & Diff Viewer | `⌃⌘H` | `Ctrl+Alt+H` |
+| **Search & Code Editing** | | |
+| Find | `⌘F` | `Ctrl+F` |
+| Find and Replace | `⌥⌘F` | `Ctrl+H` |
+| Find Next | `⌘G` | `Ctrl+G` |
+| Find Previous | `⇧⌘G` | `Ctrl+Shift+G` |
+| Toggle Comment (Source Editor) | `⌘/` | `Ctrl+/` |
+| Paste and Match Style (Plain Text) | `⇧⌥⌘V` | `Ctrl+Shift+V` |
+| Settings / Quick Guide | `⌘,` / — | `Ctrl+,` / `F1` |
+| **Typography & Inline Formatting** | | |
+| Bold / Italic / Underline | `⌘B` / `⌘I` / `⌘U` | **Format** menu / Selection bar |
+| Strikethrough / Inline Code / Highlight | `⇧⌘X` / `⌃\`` / `⇧⌘H` | **Format** menu / Selection bar |
+| Insert Link / Clear Formatting | `⌘K` / `⌘\` | **Format** menu / Selection bar |
+| **Window & Tab Management** | | |
+| Cycle to Next Document Window / Tab | `⌘\`` | `Ctrl+Tab` / `Ctrl+\`` |
+| Cycle to Previous Document Window / Tab | `⇧⌘\`` | `Ctrl+Shift+Tab` / `Ctrl+Shift+\`` |
+| Close Window | `⌘W` | `Ctrl+W` |
 
 ---
 
@@ -206,27 +204,31 @@ HTML is the most universal and durable document format on the web. However, trad
 
 ### Option 1: Direct Download (GitHub Release)
 
-Download pre-built binary packages for macOS (Apple Silicon `arm64`) from [GitHub Releases v1.2.0](https://github.com/kaii9/folio-html-editor/releases/tag/v1.2.0):
+Download pre-built binary packages from [GitHub Releases v1.2.0](https://github.com/kaii9/folio-html-editor/releases/tag/v1.2.0):
 
+#### macOS (Apple Silicon `arm64`)
 - **DMG Installer**: [Folio-v1.2.0-macOS-arm64.dmg](https://github.com/kaii9/folio-html-editor/releases/download/v1.2.0/Folio-v1.2.0-macOS-arm64.dmg) — Open and drag `Folio.app` into `/Applications`.
 - **ZIP Archive**: [Folio-v1.2.0-macOS-arm64.zip](https://github.com/kaii9/folio-html-editor/releases/download/v1.2.0/Folio-v1.2.0-macOS-arm64.zip) — Decompress and move `Folio.app` to `/Applications`.
 
-> **Note on First Launch (Ad-Hoc Signature)**: Folio is signed locally using an ad-hoc certificate. On first launch, macOS Gatekeeper may present an "unidentified developer" notice. If prompted, run the following command once in Terminal:
+> **Note on macOS First Launch (Ad-Hoc Signature)**: Folio is signed locally using an ad-hoc certificate. On first launch, macOS Gatekeeper may present an "unidentified developer" notice. If prompted, run the following command once in Terminal:
 > ```bash
 > xattr -cr /Applications/Folio.app
 > ```
+
+#### Windows 10 / 11 (`x64`)
+- **NSIS Installer (`.exe`, Recommended)**: `Folio_1.2.0_x64-setup.exe` (`3.4 MiB`, per-user install with `.html`/`.htm` associations).
+- **MSI Installer (`.msi`)**: `Folio_1.2.0_x64_en-US.msi` (`5.0 MiB`, Windows Installer database).
+- **Checksums**: Verified in `dist/Folio-v1.2.0-Windows-x64-SHA256SUMS.txt`.
+
+> **Note on Windows First Launch (Unsigned Package)**: The Windows installer is currently unsigned, so Microsoft Defender SmartScreen may display a "Windows protected your PC" prompt. Click **More info → Run anyway** if you trust the package hash.
 
 ---
 
 <a id="build-from-source"></a>
 ### Option 2: Build from Source
 
-#### Requirements
-- **macOS**: 14.0+ (Sonoma or Sequoia)
-- **Architecture**: Apple Silicon (`arm64`) & Intel (`x86_64`)
-- **Toolchain**: Swift 6.0+ (Xcode Command Line Tools installed; **full Xcode.app is not required**)
-
-#### Build Commands
+#### macOS
+- **Requirements**: macOS 14.0+ (`arm64` or `x86_64`), Swift 6.0+ (Xcode Command Line Tools only; **full Xcode.app is not required**)
 
 ```bash
 # 1. Run unit test suite (134 tests)
@@ -239,7 +241,20 @@ swift test
 ./scripts/build_app.sh release --install
 ```
 
-The build script compiles SPM targets, generates high-resolution squircle application icons, assembles standard macOS bundle structures, applies local ad-hoc code signatures, and registers the app with LaunchServices.
+#### Windows
+- **Requirements**: Windows 10/11 (x64) with Microsoft Edge WebView2 Runtime, Rust (`rustc` + `cargo` + MSVC Build Tools), Node.js 18+
+
+```powershell
+cd windows
+npm ci
+
+# 1. Run frontend & Rust unit test suites (37 UI + 132 Rust tests)
+npm run test:ui
+cargo test --manifest-path src-tauri/Cargo.toml --workspace
+
+# 2. Build NSIS (.exe) & WiX (.msi) installers
+npx tauri build
+```
 
 ---
 
@@ -283,6 +298,11 @@ Folio/
 │
 ├── Tests/
 │   └── FolioCoreTests/        # 134 Swift Testing unit tests
+├── windows/                   # Lightweight Windows desktop app (Tauri v2 + Rust + WebView2)
+│   ├── src/                   # React/TypeScript workspace UI & CodeMirror 6 source editor
+│   └── src-tauri/
+│       ├── crates/folio-core/ # Rust pure-logic engine mirroring Swift FolioCore (105 tests)
+│       └── src/               # Tauri host, Win32 menus, isolated child WebView2, export (27 tests)
 └── scripts/
     ├── build_app.sh           # Automated packaging and installation script
     └── generate_icon.swift    # Procedural squircle icon generator

@@ -1,0 +1,265 @@
+:root {
+  color-scheme: light dark;
+  accent-color: var(--folio-accent);
+
+  /* Layout metrics aligned with FolioDesignSystem.swift */
+  --folio-toolbar-h: 56px;
+  --folio-pane-header-h: 42px;
+  --folio-status-bar-h: 30px;
+  --folio-sidebar-w: 200px;
+  --folio-inspector-w: 272px;
+  --folio-divider-hit-w: 12px;
+  --folio-radius-sm: 6px;
+  --folio-radius-md: 9px;
+  --folio-radius-lg: 12px;
+
+  /* Typography */
+  --folio-font-sans: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+  --folio-font-mono: "Cascadia Code", "Cascadia Mono", Consolas, "Courier New", monospace;
+
+  /* Raw light/dark palette pairs */
+  --folio-bg-light: #f6f6f8;
+  --folio-bg-dark: #161618;
+
+  --folio-surface-light: #ffffff;
+  --folio-surface-dark: #1c1c1e;
+
+  --folio-chrome-light: rgba(248, 248, 250, 0.94);
+  --folio-chrome-dark: rgba(30, 30, 34, 0.94);
+
+  --folio-chrome-elevated-light: #ffffff;
+  --folio-chrome-elevated-dark: #26262a;
+
+  --folio-fg-light: #1d1d1f;
+  --folio-fg-dark: #f5f5f7;
+
+  --folio-fg-secondary-light: #6e6e73;
+  --folio-fg-secondary-dark: #a1a1a6;
+
+  --folio-fg-tertiary-light: rgba(29, 29, 31, 0.42);
+  --folio-fg-tertiary-dark: rgba(245, 245, 247, 0.42);
+
+  --folio-hairline-light: rgba(0, 0, 0, 0.08);
+  --folio-hairline-dark: rgba(255, 255, 255, 0.10);
+
+  --folio-subtle-hover-light: rgba(0, 0, 0, 0.055);
+  --folio-subtle-hover-dark: rgba(255, 255, 255, 0.08);
+
+  --folio-subtle-active-light: rgba(0, 0, 0, 0.09);
+  --folio-subtle-active-dark: rgba(255, 255, 255, 0.14);
+
+  --folio-glass-track-light: rgba(0, 0, 0, 0.05);
+  --folio-glass-track-dark: rgba(255, 255, 255, 0.07);
+
+  --folio-glass-border-light: rgba(0, 0, 0, 0.10);
+  --folio-glass-border-dark: rgba(255, 255, 255, 0.14);
+
+  --folio-pill-bg-light: rgba(255, 255, 255, 0.88);
+  --folio-pill-bg-dark: rgba(46, 46, 52, 0.88);
+
+  --folio-pill-shadow-color-light: rgba(0, 0, 0, 0.08);
+  --folio-pill-shadow-color-dark: rgba(0, 0, 0, 0.36);
+
+  --folio-accent-light: #0067c0;
+  --folio-accent-dark: #0a84ff;
+
+  --folio-accent-fg-light: #ffffff;
+  --folio-accent-fg-dark: #ffffff;
+
+  --folio-accent-subtle-light: rgba(0, 103, 192, 0.11);
+  --folio-accent-subtle-dark: rgba(10, 132, 255, 0.18);
+
+  --folio-accent-border-light: rgba(0, 103, 192, 0.32);
+  --folio-accent-border-dark: rgba(10, 132, 255, 0.42);
+
+  --folio-ok-light: #1d7d35;
+  --folio-ok-dark: #5de37d;
+
+  --folio-ok-bg-light: rgba(52, 199, 89, 0.14);
+  --folio-ok-bg-dark: rgba(48, 209, 88, 0.16);
+
+  --folio-warn-light: #a15c00;
+  --folio-warn-dark: #ffb340;
+
+  --folio-warn-bg-light: rgba(255, 159, 10, 0.14);
+  --folio-warn-bg-dark: rgba(255, 159, 10, 0.18);
+
+  --folio-danger-light: #c42b1c;
+  --folio-danger-dark: #ff6961;
+
+  --folio-danger-bg-light: rgba(196, 43, 28, 0.12);
+  --folio-danger-bg-dark: rgba(255, 69, 58, 0.18);
+
+  --folio-scrollbar-thumb-light: #82828a;
+  --folio-scrollbar-thumb-dark: #76767f;
+
+  --folio-scrollbar-track-light: #eeeef1;
+  --folio-scrollbar-track-dark: #232327;
+
+  /* Raw syntax highlight pairs aligned with HTMLSyntaxHighlighter.swift */
+  --folio-syntax-bg-light: #ffffff;
+  --folio-syntax-bg-dark: #1c1c1e;
+
+  --folio-syntax-gutter-bg-light: #fafafa;
+  --folio-syntax-gutter-bg-dark: #18181a;
+
+  --folio-syntax-gutter-fg-light: #8e8e93;
+  --folio-syntax-gutter-fg-dark: #6e6e73;
+
+  --folio-syntax-fg-light: #1c1c1e;
+  --folio-syntax-fg-dark: #f5f5f7;
+
+  --folio-syntax-tag-light: #054fad;
+  --folio-syntax-tag-dark: #78bfff;
+
+  --folio-syntax-attr-light: #943800;
+  --folio-syntax-attr-dark: #ffa657;
+
+  --folio-syntax-str-light: #0a7a3d;
+  --folio-syntax-str-dark: #7de887;
+
+  --folio-syntax-comment-light: #6e7882;
+  --folio-syntax-comment-dark: #8c949e;
+
+  --folio-syntax-keyword-light: #824fde;
+  --folio-syntax-keyword-dark: #d1a8ff;
+
+  --folio-syntax-number-light: #0550ae;
+  --folio-syntax-number-dark: #79c0ff;
+
+  --folio-syntax-selection-light: rgba(0, 103, 192, 0.18);
+  --folio-syntax-selection-dark: rgba(76, 194, 255, 0.24);
+
+  --folio-syntax-active-line-light: rgba(0, 0, 0, 0.032);
+  --folio-syntax-active-line-dark: rgba(255, 255, 255, 0.04);
+
+  /* Semantic tokens (light default) */
+  --folio-bg: var(--folio-bg-light);
+  --folio-surface: var(--folio-surface-light);
+  --folio-chrome: var(--folio-chrome-light);
+  --folio-chrome-elevated: var(--folio-chrome-elevated-light);
+  --folio-fg: var(--folio-fg-light);
+  --folio-fg-secondary: var(--folio-fg-secondary-light);
+  --folio-fg-tertiary: var(--folio-fg-tertiary-light);
+  --folio-hairline: var(--folio-hairline-light);
+  --folio-subtle-hover: var(--folio-subtle-hover-light);
+  --folio-subtle-active: var(--folio-subtle-active-light);
+  --folio-glass-track: var(--folio-glass-track-light);
+  --folio-glass-border: var(--folio-glass-border-light);
+  --folio-pill-bg: var(--folio-pill-bg-light);
+  --folio-pill-shadow-color: var(--folio-pill-shadow-color-light);
+  --folio-pill-shadow: 0 1px 3px var(--folio-pill-shadow-color), 0 0 0 0.5px var(--folio-glass-border);
+  --folio-accent: var(--folio-accent-light);
+  --folio-accent-fg: var(--folio-accent-fg-light);
+  --folio-accent-subtle: var(--folio-accent-subtle-light);
+  --folio-accent-border: var(--folio-accent-border-light);
+  --folio-ok: var(--folio-ok-light);
+  --folio-ok-bg: var(--folio-ok-bg-light);
+  --folio-warn: var(--folio-warn-light);
+  --folio-warn-bg: var(--folio-warn-bg-light);
+  --folio-danger: var(--folio-danger-light);
+  --folio-danger-bg: var(--folio-danger-bg-light);
+  --folio-scrollbar-thumb: var(--folio-scrollbar-thumb-light);
+  --folio-scrollbar-track: var(--folio-scrollbar-track-light);
+
+  --folio-syntax-bg: var(--folio-syntax-bg-light);
+  --folio-syntax-gutter-bg: var(--folio-syntax-gutter-bg-light);
+  --folio-syntax-gutter-fg: var(--folio-syntax-gutter-fg-light);
+  --folio-syntax-fg: var(--folio-syntax-fg-light);
+  --folio-syntax-tag: var(--folio-syntax-tag-light);
+  --folio-syntax-attr: var(--folio-syntax-attr-light);
+  --folio-syntax-str: var(--folio-syntax-str-light);
+  --folio-syntax-comment: var(--folio-syntax-comment-light);
+  --folio-syntax-keyword: var(--folio-syntax-keyword-light);
+  --folio-syntax-number: var(--folio-syntax-number-light);
+  --folio-syntax-selection: var(--folio-syntax-selection-light);
+  --folio-syntax-active-line: var(--folio-syntax-active-line-light);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --folio-bg: var(--folio-bg-dark);
+    --folio-surface: var(--folio-surface-dark);
+    --folio-chrome: var(--folio-chrome-dark);
+    --folio-chrome-elevated: var(--folio-chrome-elevated-dark);
+    --folio-fg: var(--folio-fg-dark);
+    --folio-fg-secondary: var(--folio-fg-secondary-dark);
+    --folio-fg-tertiary: var(--folio-fg-tertiary-dark);
+    --folio-hairline: var(--folio-hairline-dark);
+    --folio-subtle-hover: var(--folio-subtle-hover-dark);
+    --folio-subtle-active: var(--folio-subtle-active-dark);
+    --folio-glass-track: var(--folio-glass-track-dark);
+    --folio-glass-border: var(--folio-glass-border-dark);
+    --folio-pill-bg: var(--folio-pill-bg-dark);
+    --folio-pill-shadow-color: var(--folio-pill-shadow-color-dark);
+    --folio-accent: var(--folio-accent-dark);
+    --folio-accent-fg: var(--folio-accent-fg-dark);
+    --folio-accent-subtle: var(--folio-accent-subtle-dark);
+    --folio-accent-border: var(--folio-accent-border-dark);
+    --folio-ok: var(--folio-ok-dark);
+    --folio-ok-bg: var(--folio-ok-bg-dark);
+    --folio-warn: var(--folio-warn-dark);
+    --folio-warn-bg: var(--folio-warn-bg-dark);
+    --folio-danger: var(--folio-danger-dark);
+    --folio-danger-bg: var(--folio-danger-bg-dark);
+    --folio-scrollbar-thumb: var(--folio-scrollbar-thumb-dark);
+    --folio-scrollbar-track: var(--folio-scrollbar-track-dark);
+
+    --folio-syntax-bg: var(--folio-syntax-bg-dark);
+    --folio-syntax-gutter-bg: var(--folio-syntax-gutter-bg-dark);
+    --folio-syntax-gutter-fg: var(--folio-syntax-gutter-fg-dark);
+    --folio-syntax-fg: var(--folio-syntax-fg-dark);
+    --folio-syntax-tag: var(--folio-syntax-tag-dark);
+    --folio-syntax-attr: var(--folio-syntax-attr-dark);
+    --folio-syntax-str: var(--folio-syntax-str-dark);
+    --folio-syntax-comment: var(--folio-syntax-comment-dark);
+    --folio-syntax-keyword: var(--folio-syntax-keyword-dark);
+    --folio-syntax-number: var(--folio-syntax-number-dark);
+    --folio-syntax-selection: var(--folio-syntax-selection-dark);
+    --folio-syntax-active-line: var(--folio-syntax-active-line-dark);
+  }
+}
+
+@supports (color: light-dark(white, black)) {
+  :root {
+    --folio-bg: light-dark(var(--folio-bg-light), var(--folio-bg-dark));
+    --folio-surface: light-dark(var(--folio-surface-light), var(--folio-surface-dark));
+    --folio-chrome: light-dark(var(--folio-chrome-light), var(--folio-chrome-dark));
+    --folio-chrome-elevated: light-dark(var(--folio-chrome-elevated-light), var(--folio-chrome-elevated-dark));
+    --folio-fg: light-dark(var(--folio-fg-light), var(--folio-fg-dark));
+    --folio-fg-secondary: light-dark(var(--folio-fg-secondary-light), var(--folio-fg-secondary-dark));
+    --folio-fg-tertiary: light-dark(var(--folio-fg-tertiary-light), var(--folio-fg-tertiary-dark));
+    --folio-hairline: light-dark(var(--folio-hairline-light), var(--folio-hairline-dark));
+    --folio-subtle-hover: light-dark(var(--folio-subtle-hover-light), var(--folio-subtle-hover-dark));
+    --folio-subtle-active: light-dark(var(--folio-subtle-active-light), var(--folio-subtle-active-dark));
+    --folio-glass-track: light-dark(var(--folio-glass-track-light), var(--folio-glass-track-dark));
+    --folio-glass-border: light-dark(var(--folio-glass-border-light), var(--folio-glass-border-dark));
+    --folio-pill-bg: light-dark(var(--folio-pill-bg-light), var(--folio-pill-bg-dark));
+    --folio-pill-shadow-color: light-dark(var(--folio-pill-shadow-color-light), var(--folio-pill-shadow-color-dark));
+    --folio-accent: light-dark(var(--folio-accent-light), var(--folio-accent-dark));
+    --folio-accent-fg: light-dark(var(--folio-accent-fg-light), var(--folio-accent-fg-dark));
+    --folio-accent-subtle: light-dark(var(--folio-accent-subtle-light), var(--folio-accent-subtle-dark));
+    --folio-accent-border: light-dark(var(--folio-accent-border-light), var(--folio-accent-border-dark));
+    --folio-ok: light-dark(var(--folio-ok-light), var(--folio-ok-dark));
+    --folio-ok-bg: light-dark(var(--folio-ok-bg-light), var(--folio-ok-bg-dark));
+    --folio-warn: light-dark(var(--folio-warn-light), var(--folio-warn-dark));
+    --folio-warn-bg: light-dark(var(--folio-warn-bg-light), var(--folio-warn-bg-dark));
+    --folio-danger: light-dark(var(--folio-danger-light), var(--folio-danger-dark));
+    --folio-danger-bg: light-dark(var(--folio-danger-bg-light), var(--folio-danger-bg-dark));
+    --folio-scrollbar-thumb: light-dark(var(--folio-scrollbar-thumb-light), var(--folio-scrollbar-thumb-dark));
+    --folio-scrollbar-track: light-dark(var(--folio-scrollbar-track-light), var(--folio-scrollbar-track-dark));
+
+    --folio-syntax-bg: light-dark(var(--folio-syntax-bg-light), var(--folio-syntax-bg-dark));
+    --folio-syntax-gutter-bg: light-dark(var(--folio-syntax-gutter-bg-light), var(--folio-syntax-gutter-bg-dark));
+    --folio-syntax-gutter-fg: light-dark(var(--folio-syntax-gutter-fg-light), var(--folio-syntax-gutter-fg-dark));
+    --folio-syntax-fg: light-dark(var(--folio-syntax-fg-light), var(--folio-syntax-fg-dark));
+    --folio-syntax-tag: light-dark(var(--folio-syntax-tag-light), var(--folio-syntax-tag-dark));
+    --folio-syntax-attr: light-dark(var(--folio-syntax-attr-light), var(--folio-syntax-attr-dark));
+    --folio-syntax-str: light-dark(var(--folio-syntax-str-light), var(--folio-syntax-str-dark));
+    --folio-syntax-comment: light-dark(var(--folio-syntax-comment-light), var(--folio-syntax-comment-dark));
+    --folio-syntax-keyword: light-dark(var(--folio-syntax-keyword-light), var(--folio-syntax-keyword-dark));
+    --folio-syntax-number: light-dark(var(--folio-syntax-number-light), var(--folio-syntax-number-dark));
+    --folio-syntax-selection: light-dark(var(--folio-syntax-selection-light), var(--folio-syntax-selection-dark));
+    --folio-syntax-active-line: light-dark(var(--folio-syntax-active-line-light), var(--folio-syntax-active-line-dark));
+  }
+}

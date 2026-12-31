@@ -4,16 +4,17 @@
 
 # Folio
 
-**原生 macOS HTML 阅读与无损编辑工具**
+**原生 macOS 与轻量级 Windows HTML 阅读与无损编辑工具**
 <br />
 <sub>Read HTML like a browser, edit content like Word, inspect/style like a design tool, and edit code like a native IDE.</sub>
 
 <br /><br />
 
 [![macOS 14+](https://img.shields.io/badge/macOS-14.0%2B-000000?logo=apple&logoColor=white)](#)
+[![Windows 10/11](https://img.shields.io/badge/Windows-10%2F11%20x64-0078D4?logo=windows&logoColor=white)](#)
 [![Swift 6](https://img.shields.io/badge/Swift-6.0-F05138?logo=swift&logoColor=white)](#)
-[![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero-success)](Package.swift)
-[![134 Tests](https://img.shields.io/badge/Tests-134%20passed-brightgreen)](Tests)
+[![Tauri 2](https://img.shields.io/badge/Tauri-2.0-FFC131?logo=tauri&logoColor=black)](windows)
+[![Tests](https://img.shields.io/badge/Tests-134%20macOS%20%7C%20169%20Win-brightgreen)](Tests)
 [![MIT License](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
 
 <br />
@@ -40,12 +41,12 @@
 
 HTML 是数字世界中最通用、生命力最持久的文档格式。然而，传统工具要么将其当作纯代码（丢失富文本排版与交互），要么使用破坏性的富文本清洗器——在保存时强行格式化、抹去自定义样式、破坏脚本交互并留下大量垃圾标签。
 
-**Folio** 专为 macOS 深度定制，完美填补了这一空白：
+**Folio** 为 **macOS**（Swift 6 + AppKit + SwiftUI + WebKit）与 **Windows**（Tauri v2 + Rust + WebView2 + React + CodeMirror 6）双端原生打造，共享同一套无损核心架构与安全 Shadow DOM 编辑引擎，完美填补了这一空白：
 - **浏览器级流畅阅读**：原生支持现代 HTML/CSS 特性，零排版形变、响应式排版自适应、极致平滑的阅读滚动体验。
 - **就地可视化无损编辑**：双击正文任意位置即可直接编辑文字、微调标题、修改表格、调整排版与处理图片，同时完整保留原有的 `<head>`、样式表与交互脚本。
-- **原生高性能代码编辑器**：随时一键切换或分屏查看纯净 HTML 源码，具备语法高亮、$O(\log N)$ 二分查找行号标尺，以及毫秒级预览/源码双向精准定位。
-- **严格 DOM 隔离与安全沙箱**：所有编辑浮层挂载于独立 Shadow DOM；原生通信桥运行在专属私有 `WKContentWorld`；陌生外链脚本与外发联网追踪默认隔离拦截。
-- **跟随系统的中英双语界面**：默认跟随 macOS 系统语言（`Locale.preferredLanguages`），支持在设置中即时切换英文与简体中文全界面，并可同步系统菜单语言。
+- **高性能代码编辑器**：随时一键切换或分屏查看纯净 HTML 源码，具备语法高亮、$O(\log N)$ 行号定位（macOS 采用 TextKit 1，Windows 采用 CodeMirror 6），以及毫秒级预览/源码双向精准定位。
+- **严格 DOM 隔离与安全沙箱**：所有编辑浮层挂载于独立 Shadow DOM；macOS 原生通信桥运行在专属私有 `WKContentWorld`，Windows 运行在独立隔离的子 WebView2（`folio-doc://` + CSP）；陌生外链脚本与外发联网追踪默认隔离拦截。
+- **跟随系统的中英双语界面**：默认跟随操作系统语言（macOS 读取 `Locale.preferredLanguages`，Windows 读取 `GetUserDefaultUILanguage`），支持在设置中即时切换英文与简体中文全界面。
 
 ---
 
@@ -100,20 +101,20 @@ HTML 是数字世界中最通用、生命力最持久的文档格式。然而，
 - **划词悬浮格式栏与斜杠命令**：划选文字即弹出悬浮格式栏（粗体、斜体、下划线、删除线、行内代码、多色荧光高亮、插入链接）。行首输入 `/` 快速唤起块级插入菜单（H1–H3、段落、提示框 Callout、代码块、无序/有序列表、待办清单、表格、分割线）。
 - **表格就地高效编辑**：使用 `Tab` / `Shift-Tab` 在单元格间顺畅切换，在末格按 `Enter` 或 `Tab` 自动新增一行。鼠标悬浮于表格边缘即可直观增删行列。
 - **高亮与批注笔记**：支持对重点文本应用荧光高亮并附加笔记，在左侧栏「批注」面板中集中浏览、快速搜索并一键跳回正文高亮处。
-- **画布元素线框与盒模型检查 (`⌥⌘B`)**：通过顶部工具栏专属小窗、设置（`⌘,`）或 `⌥⌘B` 随时开关 Shadow DOM 元素悬停/选中线框、Margin（橙）/ Padding（绿）色带与尺寸徽章，并在底部状态栏点击任意祖先面包屑反向选中父容器，切换时自动弹出状态提示。
+- **画布元素线框与盒模型检查 (`⌥⌘B` / `Ctrl+Alt+B`)**：通过顶部工具栏专属小窗、设置（`⌘,` / `Ctrl+,`）或快捷键随时开关 Shadow DOM 元素悬停/选中线框、Margin（橙）/ Padding（绿）色带与尺寸徽章，并在底部状态栏点击任意祖先面包屑反向选中父容器，切换时自动弹出状态提示。
 - **全能图片工作区**：
   - 阅读与编辑模式下均支持点击任意图片或 GIF 打开应用内 **Liquid Glass 灯箱**，支持平滑缩放、拖拽查看、原图下载与外部打开。
   - 编辑模式下点击图片弹出专用工具栏：灯箱放大、本地图片替换、预设宽度切换（50% / 75% / 100%）、Alt 文本编辑、一键导出透明背景 PNG，以及安全删除。
 
-### 3. Native Code Editor & Bidirectional Locator（高性能源码与双向定位）
+### 3. Code Editor & Bidirectional Locator（高性能源码与双向定位）
 - **三种工作区布局平滑切换**：
-  - **源码模式 (`⌘1`)**：纯净全宽等宽代码编辑。
-  - **分屏模式 (`⌘2`)**：源码与渲染视图左右联动，分屏线支持自由拖拽调节，双击分屏线即刻恢复默认 46% / 54% 黄金比例。
-  - **阅读模式 (`⌘3`)**：无干扰纯净渲染视图。
-- **大型文档流畅支撑**：基于 TextKit 1 非连续布局、语法高亮颜色缓存与 $O(\log N)$ 二分查找行号标尺，面对上万行复杂 HTML 依然流畅响应、零卡顿滚动。
+  - **源码模式 (`⌘1` / `Ctrl+1`)**：纯净全宽等宽代码编辑。
+  - **分屏模式 (`⌘2` / `Ctrl+2`)**：源码与渲染视图左右联动，分屏线支持自由拖拽调节，双击分屏线即刻恢复默认 46% / 54% 黄金比例。
+  - **阅读模式 (`⌘3` / `Ctrl+3`)**：无干扰纯净渲染视图。
+- **大型文档流畅支撑**：macOS 基于 TextKit 1 非连续布局与高亮缓存，Windows 基于 CodeMirror 6，配合 $O(\log N)$ 二分查找行号索引，面对上万行复杂 HTML 依然流畅响应、零卡顿滚动。
 - **双向元素精准定位**：
-  - **预览 → 源码**：分屏模式下按住 `⌘ + 点击` 预览区任一元素，源码区即刻高亮并滚动定位到对应的 HTML 代码段（且不会误触发链接跳转）。
-  - **源码 → 预览**：在源码区按住 `⌘ + 点击` 对应标签或右键选择「在预览中定位」，右侧预览视图立即高亮并平滑对齐该元素。
+  - **预览 → 源码**：分屏模式下按住 `⌘ + 点击`（macOS）或 `Ctrl + 点击`（Windows）预览区任一元素，源码区即刻高亮并滚动定位到对应的 HTML 代码段（且不会误触发链接跳转）。
+  - **源码 → 预览**：在源码区按住 `⌘ + 点击`（macOS）/ `Ctrl + 点击`（Windows）对应标签或右键选择「在预览中定位」，右侧预览视图立即高亮并平滑对齐该元素。
 
 ### 4. Smart Reading Experience（沉浸式阅读体验）
 - **目录大纲与阅读进度恢复**：自动提取文档 `H1`–`H6` 生成树状目录大纲，随正文滚动实时高亮当前小节。自动记忆每个文档的历史阅读进度并在下次打开时无缝恢复。
@@ -138,67 +139,64 @@ HTML 是数字世界中最通用、生命力最持久的文档格式。然而，
   - 用户的安全决策按 `(文件路径, SHA-256)` 智能记忆，文件内容发生变动时自动重新扫描审查。
 - **原生 HTTP CSP 级防护**：通过原生 `Content-Security-Policy` 响应头与相对路径资源白名单在协议层强制执行隔离，随时可通过顶部工具栏的盾牌图标查看与切换。
 
-### 7. macOS Native Multi-Window & Export（原生桌面交互与一键导出）
-- **多窗口与标签页自由组合**：支持混合模式、单窗多标签页模式与独立窗口模式。通过 `⌘\`` 和 `⇧⌘\`` 在所有文档窗口与标签页之间无缝循环切换。支持拖拽窗口顶栏直接合并为系统原生标签页。
-- **顺畅的桌面文件体验**：拖入 `.html` 文件即可直开，应用内直接重命名文件并同步历史快照，持久化「打开最近」菜单。
+### 7. Multi-Window & Export（双端原生多窗口与一键导出）
+- **多窗口与标签页自由组合**：
+  - **macOS**：支持混合模式、单窗多标签页与独立窗口；通过 `⌘\`` / `⇧⌘\`` 在文档窗口与标签页间循环切换，拖拽窗口顶栏即可合并为原生标签页。
+  - **Windows**：支持多文档工作区窗口、原生 Win32 菜单与 `.html`/`.htm` 文件关联，支持通过 `Ctrl+Tab` / `Ctrl+Shift+Tab` 或 `Ctrl+\`` / `Ctrl+Shift+\`` 切换窗口。
+- **顺畅的桌面文件体验**：拖入 `.html` 文件即可直开，应用内直接重命名文件并同步历史快照，支持在 Finder / 文件资源管理器中显示，持久化「打开最近」菜单。
 - **专业级导出能力**：
   - **单文件 HTML 打包**：自动将文档引用的本地图片、CSS 样式表与 JS 脚本转码内联，生成随时随地可直接分享的单文件 HTML。
-  - **PDF 导出**：基于 macOS 原生打印通道生成矢量级清晰 PDF。
-  - **高清长图与元素截图**：一键导出 2x Retina 全屏长图 PNG，或按元素精准导出透明底 PNG 图片。
+  - **PDF 导出**：macOS 基于原生打印通道、Windows 基于 WebView2 `PrintToPdf` 生成矢量级清晰 PDF。
+  - **高清长图与元素截图**：一键导出高分全屏长图 PNG，或按元素精准导出透明底 PNG 图片。
 
 ### 8. Bilingual UI & System Language Sync（中英双语界面与系统语言跟随）
-- **默认跟随系统语言**：自动读取 macOS 系统首选语言列表 `Locale.preferredLanguages`（`zh*` 解析为简体中文，`en*` 及其他兜底语言解析为英文）。
-- **全链路即时切换**：在设置（`⌘,`）中切换 **跟随系统**、**English** 或 **简体中文**，AppKit 菜单、SwiftUI 工具栏与面板、以及私有 `WKContentWorld` 内的 WebView 编辑画布均即时同步刷新。
-- **一键重启同步系统菜单**：自动同步 `AppleLanguages` 偏好，并在需要时提供「立即重启」按钮，确保 macOS 系统注入的 `File` / `Window` 等原生菜单项也与所选语言保持一致。
+- **默认跟随系统语言**：自动读取 macOS 系统首选语言 `Locale.preferredLanguages` 与 Windows 界面语言 `GetUserDefaultUILanguage`（`zh*` 解析为简体中文，`en*` 及其他兜底语言解析为英文）。
+- **全链路即时切换**：在设置（`⌘,` / `Ctrl+,`）中切换 **跟随系统**、**English** 或 **简体中文**，原生菜单、工具栏与面板、以及隔离 WebView 编辑画布均即时同步刷新。
+- **系统菜单语言同步**：macOS 可同步 `AppleLanguages` 并在需要时一键重启；Windows 端切换语言后实时重建 Win32 菜单项。
 
 ---
 
 ## 快捷键速查表
 
-| 快捷键 | 功能说明 |
-| :--- | :--- |
-| **工作区与视图** | |
-| `⌘1` | 切换至源码模式 |
-| `⌘2` | 切换至分屏模式 |
-| `⌘3` | 切换至阅读模式 |
-| `⌘E` | 切换可视化编辑 / 只读阅读 |
-| `⌘0` | 展开 / 折叠左侧栏（大纲 / 文件 / 批注） |
-| `⌥⌘I` | 展开 / 折叠右侧样式检查器 |
-| `⌥⌘B` | 显示 / 隐藏画布元素线框与盒模型 |
-| `⌘[` / `⌘]` | 阅读历史记录后退 / 前进 |
-| `⌘+` (`⌘=`) | 放大视图 |
-| `⌘-` | 缩小视图 |
-| `⌥⌘0` | 恢复实际大小（重置缩放） |
-| **文件与快照管理** | |
-| `⌘N` | 新建空白文档 |
-| `⇧⌘N` | 从内置模板新建... |
-| `⌘O` | 打开文件... |
-| `⇧⌘O` | 打开总结目录... |
-| `⌘S` | 保存文档 |
-| `⇧⌘S` | 另存为... |
-| `⌃⌘S` | 快速创建版本快照 |
-| `⌃⌘H` | 打开历史版本与 Diff 对比窗口 |
-| **搜索与代码编辑** | |
-| `⌘F` | 页内查找 |
-| `⌥⌘F` | 页内查找和替换 |
-| `⌘G` | 查找下一个 |
-| `⇧⌘G` | 查找上一个 |
-| `⌘/` | 源码切换注释 |
-| `⇧⌥⌘V` | 粘贴并匹配样式（纯文本粘贴） |
-| `⌘,` | 打开偏好设置 |
-| **排版与文字格式** | |
-| `⌘B` | 粗体 |
-| `⌘I` | 斜体 |
-| `⌘U` | 下划线 |
-| `⇧⌘X` | 删除线 |
-| `⌃\`` | 行内代码 (`<code>`) |
-| `⇧⌘H` | 高亮标记 (`<mark>`) |
-| `⌘K` | 插入或修改超链接 |
-| `⌘\` | 清除行内格式 |
-| **窗口与标签页控制** | |
-| `⌘\`` | 切换至下一个文档窗口 / 标签页 |
-| `⇧⌘\`` | 切换至上一个文档窗口 / 标签页 |
-| `⌘W` | 关闭当前窗口 |
+| 功能说明 | macOS | Windows |
+| :--- | :--- | :--- |
+| **工作区与视图** | | |
+| 切换至源码模式 | `⌘1` | `Ctrl+1` |
+| 切换至分屏模式 | `⌘2` | `Ctrl+2` |
+| 切换至阅读模式 | `⌘3` | `Ctrl+3` |
+| 切换可视化编辑 / 只读阅读 | `⌘E` | `Ctrl+E` |
+| 展开 / 折叠左侧栏（大纲 / 文件 / 批注） | `⌘0` | `Ctrl+Shift+B` |
+| 展开 / 折叠右侧样式检查器 | `⌥⌘I` | `Ctrl+Shift+I` |
+| 显示 / 隐藏画布元素线框与盒模型 | `⌥⌘B` | `Ctrl+Alt+B` |
+| 阅读历史记录后退 / 前进 | `⌘[` / `⌘]` | `Alt+[` / `Alt+]` |
+| 放大视图 | `⌘+` (`⌘=`) | `Ctrl+=` (`Ctrl++`) |
+| 缩小视图 | `⌘-` | `Ctrl+-` |
+| 恢复实际大小（重置缩放） | `⌥⌘0` | `Ctrl+0` |
+| **文件与快照管理** | | |
+| 新建空白文档 | `⌘N` | `Ctrl+N` |
+| 从内置模板新建... | `⇧⌘N` | `Ctrl+Shift+N` |
+| 打开文件... | `⌘O` | `Ctrl+O` |
+| 打开总结目录... | `⇧⌘O` | `Ctrl+Shift+O` |
+| 保存文档 | `⌘S` | `Ctrl+S` |
+| 另存为... | `⇧⌘S` | `Ctrl+Shift+S` |
+| 快速创建版本快照 | `⌃⌘S` | `Ctrl+Alt+S` |
+| 打开历史版本与 Diff 对比窗口 | `⌃⌘H` | `Ctrl+Alt+H` |
+| **搜索与代码编辑** | | |
+| 页内查找 | `⌘F` | `Ctrl+F` |
+| 页内查找和替换 | `⌥⌘F` | `Ctrl+H` |
+| 查找下一个 | `⌘G` | `Ctrl+G` |
+| 查找上一个 | `⇧⌘G` | `Ctrl+Shift+G` |
+| 源码切换注释 | `⌘/` | `Ctrl+/` |
+| 粘贴并匹配样式（纯文本粘贴） | `⇧⌥⌘V` | `Ctrl+Shift+V` |
+| 打开偏好设置 / 快速指南 | `⌘,` / — | `Ctrl+,` / `F1` |
+| **排版与文字格式** | | |
+| 粗体 / 斜体 / 下划线 | `⌘B` / `⌘I` / `⌘U` | **格式**菜单 / 悬浮工具栏 |
+| 删除线 / 行内代码 / 高亮标记 | `⇧⌘X` / `⌃\`` / `⇧⌘H` | **格式**菜单 / 悬浮工具栏 |
+| 插入超链接 / 清除行内格式 | `⌘K` / `⌘\` | **格式**菜单 / 悬浮工具栏 |
+| **窗口与标签页控制** | | |
+| 切换至下一个文档窗口 / 标签页 | `⌘\`` | `Ctrl+Tab` / `Ctrl+\`` |
+| 切换至上一个文档窗口 / 标签页 | `⇧⌘\`` | `Ctrl+Shift+Tab` / `Ctrl+Shift+\`` |
+| 关闭当前窗口 | `⌘W` | `Ctrl+W` |
 
 ---
 
@@ -206,27 +204,31 @@ HTML 是数字世界中最通用、生命力最持久的文档格式。然而，
 
 ### 方式一：直接下载发布包 (GitHub Release)
 
-前往 [GitHub Releases v1.2.0](https://github.com/kaii9/folio-html-editor/releases/tag/v1.2.0) 下载预编译的 macOS 原生应用程序包（Apple Silicon `arm64`）：
+前往 [GitHub Releases v1.2.0](https://github.com/kaii9/folio-html-editor/releases/tag/v1.2.0) 获取预编译安装包：
 
+#### macOS (Apple Silicon `arm64`)
 - **DMG 安装镜像**：[Folio-v1.2.0-macOS-arm64.dmg](https://github.com/kaii9/folio-html-editor/releases/download/v1.2.0/Folio-v1.2.0-macOS-arm64.dmg) — 双击打开后拖入 `/Applications` 应用程序文件夹。
 - **ZIP 压缩包**：[Folio-v1.2.0-macOS-arm64.zip](https://github.com/kaii9/folio-html-editor/releases/download/v1.2.0/Folio-v1.2.0-macOS-arm64.zip) — 解压后将 `Folio.app` 移动至 `/Applications`。
 
-> **首次启动提示（Ad-hoc 本地签名）**：由于应用采用本地 ad-hoc 签名分发，macOS Gatekeeper 首次启动时可能会提示「无法验证开发者」。若遇此提示，在终端执行一次以下命令即可正常开启：
+> **macOS 首次启动提示（Ad-hoc 本地签名）**：由于应用采用本地 ad-hoc 签名分发，macOS Gatekeeper 首次启动时可能会提示「无法验证开发者」。若遇此提示，在终端执行一次以下命令即可正常开启：
 > ```bash
 > xattr -cr /Applications/Folio.app
 > ```
+
+#### Windows 10 / 11 (`x64`)
+- **NSIS 安装包（`.exe`，推荐）**：`Folio_1.2.0_x64-setup.exe`（`3.4 MiB`，当前用户安装并自动注册 `.html`/`.htm` 文件关联）。
+- **MSI 安装包（`.msi`）**：`Folio_1.2.0_x64_en-US.msi`（`5.0 MiB`，Windows Installer 安装包）。
+- **校验文件**：详见 `dist/Folio-v1.2.0-Windows-x64-SHA256SUMS.txt`。
+
+> **Windows 首次启动提示（未签名安装包）**：Windows 安装包目前尚未进行商业代码签名，Windows Defender SmartScreen 首次运行可能提示「Windows 已保护你的电脑」，核对 SHA-256 后点击「更多信息 → 仍要运行」即可。
 
 ---
 
 <a id="build-from-source"></a>
 ### 方式二：从源码编译安装
 
-#### 系统要求
-- **操作系统**：macOS 14.0+ (Sonoma / Sequoia)
-- **支持架构**：Apple Silicon (`arm64`) 与 Intel (`x86_64`)
-- **开发工具链**：Swift 6.0+（安装 Command Line Tools 即可，**无需安装庞大的完整 Xcode.app**）
-
-#### 构建命令
+#### macOS 编译
+- **系统要求**：macOS 14.0+（`arm64` / `x86_64`）、Swift 6.0+（仅需 Command Line Tools，**无需完整 Xcode.app**）
 
 ```bash
 # 1. 运行完整单元测试套件（134 个测试）
@@ -239,7 +241,20 @@ swift test
 ./scripts/build_app.sh release --install
 ```
 
-打包脚本会自动编译 SwiftPM 二进制目标、调用原生矢量生成工具制作高分辨率 squircle 图标、组装标准的 macOS App Bundle 资源架构、注入本地 ad-hoc 签名并向系统 LaunchServices 注册关联。
+#### Windows 编译
+- **系统要求**：Windows 10/11 (x64)（需 Edge WebView2 Runtime）、Rust 工具链（`rustc` + `cargo` + MSVC Build Tools）、Node.js 18+
+
+```powershell
+cd windows
+npm ci
+
+# 1. 运行前端与 Rust 单元测试（37 个 UI + 132 个 Rust 测试）
+npm run test:ui
+cargo test --manifest-path src-tauri/Cargo.toml --workspace
+
+# 2. 编译打包 NSIS (.exe) 与 WiX (.msi) 安装包
+npx tauri build
+```
 
 ---
 
@@ -283,6 +298,11 @@ Folio/
 │
 ├── Tests/
 │   └── FolioCoreTests/        # 134 个 Swift Testing 现代化单元测试
+├── windows/                   # 轻量级 Windows 桌面端（Tauri v2 + Rust + WebView2）
+│   ├── src/                   # React/TypeScript 工作区界面与 CodeMirror 6 源码编辑器
+│   └── src-tauri/
+│       ├── crates/folio-core/ # 与 Swift FolioCore 对等的 Rust 纯逻辑引擎（105 个测试）
+│       └── src/               # Tauri 宿主、Win32 菜单、隔离文档 WebView2 与导出（27 个测试）
 └── scripts/
     ├── build_app.sh           # 自动化打包与安装脚本
     └── generate_icon.swift    # 纯 Swift 渲染生成 squircle 应用图标

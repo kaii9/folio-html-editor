@@ -1,0 +1,33 @@
+{
+  "name": "folio-windows",
+  "private": true,
+  "version": "1.2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "tauri": "tauri",
+    "test:ui": "esbuild src/utils/layoutMath.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/layoutMath.test.mjs && esbuild src/components/sourceEditorUtils.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/sourceEditorUtils.test.mjs && esbuild src/components/inspectorUtils.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/inspectorUtils.test.mjs && esbuild src/components/versionHistoryUtils.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/versionHistoryUtils.test.mjs && esbuild src/utils/popoverHelper.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/popoverHelper.test.mjs && esbuild src/utils/airspaceCoordinator.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/airspaceCoordinator.test.mjs && esbuild src/utils/modalDialog.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/modalDialog.test.mjs && node node_modules/.cache/layoutMath.test.mjs && node node_modules/.cache/sourceEditorUtils.test.mjs && node node_modules/.cache/inspectorUtils.test.mjs && node node_modules/.cache/versionHistoryUtils.test.mjs && node node_modules/.cache/popoverHelper.test.mjs && node node_modules/.cache/airspaceCoordinator.test.mjs && node node_modules/.cache/modalDialog.test.mjs"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "@tauri-apps/api": "^2.0.0",
+    "lucide-react": "^0.468.0",
+    "codemirror": "^6.0.1",
+    "@codemirror/view": "^6.35.0",
+    "@codemirror/state": "^6.5.0",
+    "@codemirror/lang-html": "^6.4.9",
+    "@codemirror/language": "^6.10.0",
+    "@codemirror/search": "^6.5.8",
+    "@codemirror/commands": "^6.7.1"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.0.0",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5"
+  }
+}

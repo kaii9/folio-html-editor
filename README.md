@@ -216,9 +216,9 @@ Download pre-built binary packages from [GitHub Releases v1.2.0](https://github.
 > ```
 
 #### Windows 10 / 11 (`x64`)
-- **NSIS Installer (`.exe`, Recommended)**: `Folio_1.2.0_x64-setup.exe` (`3.4 MiB`, per-user install with `.html`/`.htm` associations).
-- **MSI Installer (`.msi`)**: `Folio_1.2.0_x64_en-US.msi` (`5.0 MiB`, Windows Installer database).
-- **Checksums**: Verified in `dist/Folio-v1.2.0-Windows-x64-SHA256SUMS.txt`.
+- **NSIS Installer (`.exe`, Recommended)**: [Folio_1.2.0_x64-setup.exe](https://github.com/kaii9/folio-html-editor/releases/download/v1.2.0/Folio_1.2.0_x64-setup.exe) (`3.4 MiB`, per-user install with `.html`/`.htm` associations).
+- **MSI Installer (`.msi`)**: [Folio_1.2.0_x64_en-US.msi](https://github.com/kaii9/folio-html-editor/releases/download/v1.2.0/Folio_1.2.0_x64_en-US.msi) (`5.0 MiB`, Windows Installer database).
+- **Checksums**: [Folio-v1.2.0-Windows-x64-SHA256SUMS.txt](https://github.com/kaii9/folio-html-editor/releases/download/v1.2.0/Folio-v1.2.0-Windows-x64-SHA256SUMS.txt).
 
 > **Note on Windows First Launch (Unsigned Package)**: The Windows installer is currently unsigned, so Microsoft Defender SmartScreen may display a "Windows protected your PC" prompt. Click **More info → Run anyway** if you trust the package hash.
 

@@ -216,9 +216,9 @@ HTML 是数字世界中最通用、生命力最持久的文档格式。然而，
 > ```
 
 #### Windows 10 / 11 (`x64`)
-- **NSIS 安装包（`.exe`，推荐）**：`Folio_1.2.0_x64-setup.exe`（`3.4 MiB`，当前用户安装并自动注册 `.html`/`.htm` 文件关联）。
-- **MSI 安装包（`.msi`）**：`Folio_1.2.0_x64_en-US.msi`（`5.0 MiB`，Windows Installer 安装包）。
-- **校验文件**：详见 `dist/Folio-v1.2.0-Windows-x64-SHA256SUMS.txt`。
+- **NSIS 安装包（`.exe`，推荐）**：[Folio_1.2.0_x64-setup.exe](https://github.com/kaii9/folio-html-editor/releases/download/v1.2.0/Folio_1.2.0_x64-setup.exe)（`3.4 MiB`，当前用户安装并自动注册 `.html`/`.htm` 文件关联）。
+- **MSI 安装包（`.msi`）**：[Folio_1.2.0_x64_en-US.msi](https://github.com/kaii9/folio-html-editor/releases/download/v1.2.0/Folio_1.2.0_x64_en-US.msi)（`5.0 MiB`，Windows Installer 安装包）。
+- **校验文件**：[Folio-v1.2.0-Windows-x64-SHA256SUMS.txt](https://github.com/kaii9/folio-html-editor/releases/download/v1.2.0/Folio-v1.2.0-Windows-x64-SHA256SUMS.txt)。
 
 > **Windows 首次启动提示（未签名安装包）**：Windows 安装包目前尚未进行商业代码签名，Windows Defender SmartScreen 首次运行可能提示「Windows 已保护你的电脑」，核对 SHA-256 后点击「更多信息 → 仍要运行」即可。
 

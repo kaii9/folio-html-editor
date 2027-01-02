@@ -186,3 +186,52 @@ public enum ZoomMath {
         return "\(percent)%"
     }
 }
+
+public struct WindowChromeLayout: Equatable, Sendable {
+    public let topChromeInset: Double
+    public let toolbarLeadingInset: Double
+    public let showsNativeWindowTitle: Bool
+
+    public init(topChromeInset: Double, toolbarLeadingInset: Double, showsNativeWindowTitle: Bool) {
+        self.topChromeInset = topChromeInset
+        self.toolbarLeadingInset = toolbarLeadingInset
+        self.showsNativeWindowTitle = showsNativeWindowTitle
+    }
+}
+
+public enum WindowChromeMetrics {
+    public static let compactToolbarHeight: Double = 36.0
+    public static let compactPaneHeaderHeight: Double = 32.0
+    public static let compactStatusBarHeight: Double = 26.0
+    public static let standardTitlebarSafeTop: Double = 28.0
+    public static let multiTabFallbackSafeTop: Double = 56.0
+    public static let trafficLightLeadingInset: Double = 78.0
+    public static let standardLeadingInset: Double = 14.0
+
+    public static func layout(
+        isTabBarVisible: Bool,
+        isFullScreen: Bool,
+        reportedSafeAreaTop: Double
+    ) -> WindowChromeLayout {
+        if isFullScreen {
+            return WindowChromeLayout(
+                topChromeInset: 0.0,
+                toolbarLeadingInset: standardLeadingInset,
+                showsNativeWindowTitle: false
+            )
+        }
+        if isTabBarVisible {
+            let safeTop = reportedSafeAreaTop > 32.0 ? reportedSafeAreaTop : multiTabFallbackSafeTop
+            return WindowChromeLayout(
+                topChromeInset: safeTop,
+                toolbarLeadingInset: standardLeadingInset,
+                showsNativeWindowTitle: true
+            )
+        }
+        return WindowChromeLayout(
+            topChromeInset: 0.0,
+            toolbarLeadingInset: trafficLightLeadingInset,
+            showsNativeWindowTitle: false
+        )
+    }
+}

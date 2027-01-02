@@ -250,3 +250,49 @@ export function computeBreadcrumbScrollLeft(
     return safeCurrent;
   }
 }
+
+export interface WindowChromeLayout {
+  topChromeInset: number;
+  toolbarLeadingInset: number;
+  showsNativeWindowTitle: boolean;
+}
+
+export const WindowChromeMetrics = {
+  COMPACT_TOOLBAR_HEIGHT: 36,
+  COMPACT_PANE_HEADER_HEIGHT: 32,
+  COMPACT_STATUS_BAR_HEIGHT: 26,
+  STANDARD_TITLEBAR_SAFE_TOP: 28,
+  MULTI_TAB_FALLBACK_SAFE_TOP: 56,
+  TRAFFIC_LIGHT_LEADING_INSET: 78,
+  STANDARD_LEADING_INSET: 14,
+
+  layout(
+    isTabBarVisible: boolean,
+    isFullScreen: boolean,
+    reportedSafeAreaTop: number,
+  ): WindowChromeLayout {
+    if (isFullScreen) {
+      return {
+        topChromeInset: 0,
+        toolbarLeadingInset: WindowChromeMetrics.STANDARD_LEADING_INSET,
+        showsNativeWindowTitle: false,
+      };
+    }
+    if (isTabBarVisible) {
+      const safeTop =
+        Number.isFinite(reportedSafeAreaTop) && reportedSafeAreaTop > 32
+          ? reportedSafeAreaTop
+          : WindowChromeMetrics.MULTI_TAB_FALLBACK_SAFE_TOP;
+      return {
+        topChromeInset: safeTop,
+        toolbarLeadingInset: WindowChromeMetrics.STANDARD_LEADING_INSET,
+        showsNativeWindowTitle: true,
+      };
+    }
+    return {
+      topChromeInset: 0,
+      toolbarLeadingInset: WindowChromeMetrics.TRAFFIC_LIGHT_LEADING_INSET,
+      showsNativeWindowTitle: false,
+    };
+  },
+} as const;

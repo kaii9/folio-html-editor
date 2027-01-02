@@ -18,6 +18,7 @@ import {
 import {
   SHORTCUTS,
   layoutModeTitle,
+  resolveIsChinese,
   shortcutHint,
   t,
 } from "../l10n.ts";
@@ -49,11 +50,11 @@ const LAYOUT_MODES: readonly WorkspaceLayoutMode[] = ["source", "split", "read"]
 function modeIcon(mode: WorkspaceLayoutMode) {
   switch (mode) {
     case "source":
-      return <Code2 size={13} aria-hidden="true" />;
+      return <Code2 size={12} aria-hidden="true" />;
     case "split":
-      return <Columns2 size={13} aria-hidden="true" />;
+      return <Columns2 size={12} aria-hidden="true" />;
     case "read":
-      return <BookOpen size={13} aria-hidden="true" />;
+      return <BookOpen size={12} aria-hidden="true" />;
   }
 }
 
@@ -253,7 +254,7 @@ export function TopToolbar(props: TopToolbarProps) {
           )}
           onClick={onToggleSidebar}
         >
-          <PanelLeft size={15} aria-hidden="true" />
+          <PanelLeft size={14} aria-hidden="true" />
         </button>
 
         <div
@@ -283,7 +284,7 @@ export function TopToolbar(props: TopToolbarProps) {
             title={t("重命名文件", "Rename File", language)}
             onClick={openRenamePopover}
           >
-            <Pencil size={12} aria-hidden="true" />
+            <Pencil size={11} aria-hidden="true" />
           </button>
         </div>
 
@@ -358,18 +359,19 @@ export function TopToolbar(props: TopToolbarProps) {
         <button
           type="button"
           className={`folio-btn folio-copy-btn${copied ? " is-copied" : ""}`}
+          data-lang={resolveIsChinese(language) ? "zh" : "en"}
           aria-label={t("复制源码", "Copy Source", language)}
           title={t("复制整篇 HTML 源码", "Copy Entire HTML Source", language)}
           onClick={handleCopyClick}
         >
           {copied ? (
             <>
-              <Check size={13} aria-hidden="true" />
+              <Check size={12} aria-hidden="true" />
               <span>{t("已复制", "Copied", language)}</span>
             </>
           ) : (
             <>
-              <Copy size={13} aria-hidden="true" />
+              <Copy size={12} aria-hidden="true" />
               <span>{t("复制源码", "Copy Source", language)}</span>
             </>
           )}
@@ -386,7 +388,7 @@ export function TopToolbar(props: TopToolbarProps) {
           )}
           onClick={onOpenVersionHistory}
         >
-          <History size={15} aria-hidden="true" />
+          <History size={14} aria-hidden="true" />
         </button>
 
         <button
@@ -401,7 +403,7 @@ export function TopToolbar(props: TopToolbarProps) {
           )}
           onClick={onToggleInspector}
         >
-          <PanelRight size={15} aria-hidden="true" />
+          <PanelRight size={14} aria-hidden="true" />
         </button>
       </div>
     </header>

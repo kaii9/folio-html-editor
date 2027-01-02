@@ -114,7 +114,7 @@ export function BottomStatusBar(props: BottomStatusBarProps) {
           />
         ) : (
           <FileText
-            size={12}
+            size={11}
             className="folio-status-saved-icon"
             aria-label={t("已保存", "Saved", language)}
           />

@@ -137,11 +137,11 @@ public struct InspectorView: View {
         }
     }
 
-    // MARK: - 42pt Header
+    // MARK: - 32pt Header
 
     private var headerView: some View {
         HStack(spacing: 12) {
-            HStack(spacing: 12) {
+            HStack(spacing: 6) {
                 tabButton(title: FolioL10n.text("元素", "Element"), tabIndex: 0, tip: FolioL10n.text("元素属性检查器", "Element Inspector"))
                 tabButton(title: FolioL10n.text("主题", "Theme"), tabIndex: 1, tip: FolioL10n.text("主题变量与可视化调色", "Theme Variables & Color Palette"))
                 tabButton(title: "CSS", tabIndex: 2, tip: FolioL10n.text("文档样式块检查器", "Document Style Block Inspector"))
@@ -149,9 +149,10 @@ public struct InspectorView: View {
 
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 12)
         .frame(height: FolioMetrics.paneHeaderHeight)
         .frame(maxWidth: .infinity)
+        .background(FolioColors.secondaryBar)
         .background(.bar)
         .overlay(alignment: .bottom) {
             FolioHairline(.horizontal)
@@ -159,15 +160,22 @@ public struct InspectorView: View {
     }
 
     private func tabButton(title: String, tabIndex: Int, tip: String) -> some View {
-        Button {
+        let isSelected = viewModel.selectedTab == tabIndex
+        return Button {
             let anim: Animation? = reduceMotion ? nil : .easeOut(duration: 0.14)
             withAnimation(anim) {
                 viewModel.selectedTab = tabIndex
             }
         } label: {
             Text(title)
-                .font(.system(size: 12.5, weight: viewModel.selectedTab == tabIndex ? .semibold : .regular))
-                .foregroundStyle(viewModel.selectedTab == tabIndex ? Color.primary : Color.secondary)
+                .font(.system(size: 12, weight: isSelected ? .semibold : .regular))
+                .foregroundStyle(isSelected ? Color.primary : Color.secondary)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 3)
+                .background(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(isSelected ? FolioColors.subtleActive : .clear)
+                )
         }
         .buttonStyle(.plain)
         .help(tip)

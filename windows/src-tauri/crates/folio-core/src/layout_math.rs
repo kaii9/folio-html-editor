@@ -378,11 +378,62 @@ impl WindowTabCycleMath {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WindowChromeLayout {
+    pub top_chrome_inset: f64,
+    pub toolbar_leading_inset: f64,
+    pub shows_native_window_title: bool,
+}
+
+pub struct WindowChromeMetrics;
+
+impl WindowChromeMetrics {
+    pub const COMPACT_TOOLBAR_HEIGHT: f64 = 36.0;
+    pub const COMPACT_PANE_HEADER_HEIGHT: f64 = 32.0;
+    pub const COMPACT_STATUS_BAR_HEIGHT: f64 = 26.0;
+    pub const STANDARD_TITLEBAR_SAFE_TOP: f64 = 28.0;
+    pub const MULTI_TAB_FALLBACK_SAFE_TOP: f64 = 56.0;
+    pub const TRAFFIC_LIGHT_LEADING_INSET: f64 = 78.0;
+    pub const STANDARD_LEADING_INSET: f64 = 14.0;
+
+    pub fn layout(
+        is_tab_bar_visible: bool,
+        is_full_screen: bool,
+        reported_safe_area_top: f64,
+    ) -> WindowChromeLayout {
+        if is_full_screen {
+            return WindowChromeLayout {
+                top_chrome_inset: 0.0,
+                toolbar_leading_inset: Self::STANDARD_LEADING_INSET,
+                shows_native_window_title: false,
+            };
+        }
+        if is_tab_bar_visible {
+            let safe_top = if reported_safe_area_top.is_finite() && reported_safe_area_top > 32.0 {
+                reported_safe_area_top
+            } else {
+                Self::MULTI_TAB_FALLBACK_SAFE_TOP
+            };
+            return WindowChromeLayout {
+                top_chrome_inset: safe_top,
+                toolbar_leading_inset: Self::STANDARD_LEADING_INSET,
+                shows_native_window_title: true,
+            };
+        }
+        WindowChromeLayout {
+            top_chrome_inset: 0.0,
+            toolbar_leading_inset: Self::TRAFFIC_LIGHT_LEADING_INSET,
+            shows_native_window_title: false,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
-        ImageExportMath, LogicalPoint, LogicalRect, SplitLayoutMath, WindowTabCycleMath,
-        WorkspaceLayoutMode, ZoomMath,
+        ImageExportMath, LogicalPoint, LogicalRect, SplitLayoutMath, WindowChromeLayout,
+        WindowChromeMetrics, WindowTabCycleMath, WorkspaceLayoutMode, ZoomMath,
     };
     use crate::localization::{AppLanguage, FolioL10n};
 
@@ -824,5 +875,61 @@ mod tests {
             frame,
             68.0
         ));
+    }
+
+    #[test]
+    fn test_window_chrome_metrics_single_multi_tab_and_full_screen() {
+        assert_eq!(WindowChromeMetrics::COMPACT_TOOLBAR_HEIGHT, 36.0);
+        assert_eq!(WindowChromeMetrics::COMPACT_PANE_HEADER_HEIGHT, 32.0);
+        assert_eq!(WindowChromeMetrics::COMPACT_STATUS_BAR_HEIGHT, 26.0);
+
+        // Single window
+        assert_eq!(
+            WindowChromeMetrics::layout(false, false, 28.0),
+            WindowChromeLayout {
+                top_chrome_inset: 0.0,
+                toolbar_leading_inset: 78.0,
+                shows_native_window_title: false,
+            }
+        );
+
+        // Multi-tab
+        assert_eq!(
+            WindowChromeMetrics::layout(true, false, 56.0),
+            WindowChromeLayout {
+                top_chrome_inset: 56.0,
+                toolbar_leading_inset: 14.0,
+                shows_native_window_title: true,
+            }
+        );
+
+        // Multi-tab fallback when reported_safe_area_top <= 32.0 or non-finite
+        let expected_fallback = WindowChromeLayout {
+            top_chrome_inset: 56.0,
+            toolbar_leading_inset: 14.0,
+            shows_native_window_title: true,
+        };
+        assert_eq!(
+            WindowChromeMetrics::layout(true, false, 0.0),
+            expected_fallback
+        );
+        assert_eq!(
+            WindowChromeMetrics::layout(true, false, 32.0),
+            expected_fallback
+        );
+        assert_eq!(
+            WindowChromeMetrics::layout(true, false, f64::NAN),
+            expected_fallback
+        );
+
+        // Full screen
+        assert_eq!(
+            WindowChromeMetrics::layout(true, true, 56.0),
+            WindowChromeLayout {
+                top_chrome_inset: 0.0,
+                toolbar_leading_inset: 14.0,
+                shows_native_window_title: false,
+            }
+        );
     }
 }

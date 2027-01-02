@@ -20,10 +20,15 @@ public struct TopToolbarView: View {
 
     public var body: some View {
         let _ = state.languageRevision
+        let chromeLayout = WindowChromeMetrics.layout(
+            isTabBarVisible: state.isTabBarVisible,
+            isFullScreen: state.isFullScreen,
+            reportedSafeAreaTop: state.titlebarSafeAreaTop
+        )
         GeometryReader { geo in
-            let sideMaxWidth = max(110, (geo.size.width - 260) / 2 - 12)
+            let sideMaxWidth = max(110, (geo.size.width - 236) / 2 - 12)
             ZStack {
-                leftSection(maxWidth: sideMaxWidth)
+                leftSection(maxWidth: sideMaxWidth, leadingInset: CGFloat(chromeLayout.toolbarLeadingInset))
                 centerSection
                 rightSection
 
@@ -75,8 +80,8 @@ public struct TopToolbarView: View {
 
     // MARK: - Left Section
 
-    private func leftSection(maxWidth: CGFloat) -> some View {
-        HStack(spacing: 10) {
+    private func leftSection(maxWidth: CGFloat, leadingInset: CGFloat) -> some View {
+        HStack(spacing: 8) {
             Button {
                 if reduceMotion {
                     state.isSidebarOpen.toggle()
@@ -87,15 +92,15 @@ public struct TopToolbarView: View {
                 }
             } label: {
                 Image(systemName: "sidebar.left")
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.system(size: 12.5, weight: .medium))
             }
-            .buttonStyle(FolioInteractiveButtonStyle(isSelected: state.isSidebarOpen))
+            .buttonStyle(FolioInteractiveButtonStyle(isSelected: state.isSidebarOpen, horizontalPadding: 6, verticalPadding: 4))
             .help(FolioL10n.text("切换文稿侧栏 (⌘0)", "Toggle Document Sidebar (⌘0)"))
             .accessibilityLabel(FolioL10n.text("切换文稿侧栏", "Toggle Document Sidebar"))
 
-            HStack(spacing: 6) {
+            HStack(spacing: 5) {
                 Text(state.documentTitle)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.system(size: 12.5, weight: .medium))
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .contentShape(Rectangle())
@@ -115,7 +120,7 @@ public struct TopToolbarView: View {
                     openRenamePopover()
                 } label: {
                     Image(systemName: "pencil")
-                        .font(.system(size: 11.5, weight: .medium))
+                        .font(.system(size: 11, weight: .medium))
                         .opacity(isTitleHovered ? 0.95 : 0.48)
                 }
                 .buttonStyle(.plain)
@@ -129,7 +134,7 @@ public struct TopToolbarView: View {
                 renamePopoverContent
             }
         }
-        .padding(.leading, FolioMetrics.trafficLightLeadingInset)
+        .padding(.leading, leadingInset)
         .frame(maxWidth: maxWidth, alignment: .leading)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -199,41 +204,41 @@ public struct TopToolbarView: View {
                         state.layoutMode = mode
                     }
                 } label: {
-                    HStack(spacing: 5) {
+                    HStack(spacing: 4.5) {
                         Image(systemName: mode.symbolName)
-                            .font(.system(size: 12, weight: .medium))
+                            .font(.system(size: 11.5, weight: .medium))
                         Text(mode.title)
-                            .font(.system(size: 12.5, weight: .medium))
+                            .font(.system(size: 12, weight: .medium))
                     }
                     .foregroundStyle(isSelected ? Color.primary : Color.secondary)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 3.5)
                     .background {
                         if isSelected {
                             activePillView
                         }
                     }
-                    .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .contentShape(RoundedRectangle(cornerRadius: 6.5, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .help("\(mode.title) (\(mode.shortcutHint))")
                 .accessibilityLabel(mode.title)
             }
         }
-        .padding(3)
-        .folioGlassPill(cornerRadius: 10)
+        .padding(2.5)
+        .folioGlassPill(cornerRadius: 9)
         .animation(reduceMotion ? nil : .smooth(duration: 0.26, extraBounce: 0), value: state.layoutMode)
     }
 
     @ViewBuilder
     private var activePillView: some View {
         if colorScheme == .dark {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
+            RoundedRectangle(cornerRadius: 6.5, style: .continuous)
                 .fill(Color.white.opacity(0.18))
                 .matchedGeometryEffect(id: "active-mode-pill", in: modeNS)
                 .allowsHitTesting(false)
         } else {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
+            RoundedRectangle(cornerRadius: 6.5, style: .continuous)
                 .fill(Color.white)
                 .shadow(color: Color.black.opacity(0.10), radius: 2, x: 0, y: 1)
                 .matchedGeometryEffect(id: "active-mode-pill", in: modeNS)
@@ -244,7 +249,7 @@ public struct TopToolbarView: View {
     // MARK: - Right Section
 
     private var rightSection: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             Button {
                 state.copyFeedbackToken = UUID()
                 state.onCopySource?()
@@ -255,19 +260,19 @@ public struct TopToolbarView: View {
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(.green)
                         Text(FolioL10n.text("已复制", "Copied"))
-                            .font(.system(size: 12, weight: .medium))
+                            .font(.system(size: 11.5, weight: .medium))
                             .foregroundStyle(.green)
                     } else {
                         Image(systemName: "doc.on.doc")
                             .font(.system(size: 11, weight: .regular))
                         Text(FolioL10n.text("复制源码", "Copy Source"))
-                            .font(.system(size: 12, weight: .medium))
+                            .font(.system(size: 11.5, weight: .medium))
                     }
                 }
-                .frame(width: 96)
+                .frame(width: FolioL10n.isChinese ? 78 : 94)
                 .contentTransition(.opacity)
             }
-            .buttonStyle(FolioInteractiveButtonStyle(horizontalPadding: 4, verticalPadding: 5))
+            .buttonStyle(FolioInteractiveButtonStyle(horizontalPadding: 6, verticalPadding: 3.5))
             .help(FolioL10n.text("复制整篇 HTML 源码", "Copy Entire HTML Source"))
             .accessibilityLabel(FolioL10n.text("复制源码", "Copy Source"))
             .task(id: state.copyFeedbackToken) {
@@ -280,9 +285,9 @@ public struct TopToolbarView: View {
                 state.onOpenVersionHistory?()
             } label: {
                 Image(systemName: "clock.arrow.circlepath")
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.system(size: 12.5, weight: .medium))
             }
-            .buttonStyle(FolioInteractiveButtonStyle())
+            .buttonStyle(FolioInteractiveButtonStyle(horizontalPadding: 6, verticalPadding: 4))
             .help(FolioL10n.text("历史版本与对比 (⌃⌘H)", "Version History & Diff (⌃⌘H)"))
             .accessibilityLabel(FolioL10n.text("历史版本与对比", "Version History & Diff"))
 
@@ -296,9 +301,9 @@ public struct TopToolbarView: View {
                 }
             } label: {
                 Image(systemName: "sidebar.right")
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.system(size: 12.5, weight: .medium))
             }
-            .buttonStyle(FolioInteractiveButtonStyle(isSelected: state.isInspectorOpen))
+            .buttonStyle(FolioInteractiveButtonStyle(isSelected: state.isInspectorOpen, horizontalPadding: 6, verticalPadding: 4))
             .help(FolioL10n.text("切换样式与 CSS 检查器 (⌥⌘I)", "Toggle Style & CSS Inspector (⌥⌘I)"))
             .accessibilityLabel(FolioL10n.text("切换检查器", "Toggle Inspector"))
         }

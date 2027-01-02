@@ -61,6 +61,9 @@ public final class WorkspaceState: ObservableObject {
     @Published public var isHTMLDropTargeted: Bool = false
     @Published public var securityPolicy: DocumentSecurityPolicy = .trusted
     @Published public var securityReport: HTMLSecurityReport = HTMLSecurityReport(findings: [], externalDomains: [])
+    @Published public var isTabBarVisible: Bool = false
+    @Published public var isFullScreen: Bool = false
+    @Published public var titlebarSafeAreaTop: Double = 0
 
     public var onSelectSecurityPolicy: ((DocumentSecurityPolicy, Bool) -> Void)?
     public var onShowSecurityReport: (() -> Void)?

@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import {
   FileRenameHelper,
   SplitLayoutMath,
+  WindowChromeMetrics,
   ZoomMath,
   computeBreadcrumbScrollLeft,
   normalizeColorToHex,
@@ -399,4 +400,48 @@ test("test_breadcrumb_scroll_left_trailing_and_ancestor_clamping", () => {
     ),
     0,
   );
+});
+
+test("test_window_chrome_metrics_single_multi_tab_and_full_screen", () => {
+  assert.equal(WindowChromeMetrics.COMPACT_TOOLBAR_HEIGHT, 36);
+  assert.equal(WindowChromeMetrics.COMPACT_PANE_HEADER_HEIGHT, 32);
+  assert.equal(WindowChromeMetrics.COMPACT_STATUS_BAR_HEIGHT, 26);
+
+  // Single window
+  assert.deepEqual(WindowChromeMetrics.layout(false, false, 28), {
+    topChromeInset: 0,
+    toolbarLeadingInset: 78,
+    showsNativeWindowTitle: false,
+  });
+
+  // Multi-tab
+  assert.deepEqual(WindowChromeMetrics.layout(true, false, 56), {
+    topChromeInset: 56,
+    toolbarLeadingInset: 14,
+    showsNativeWindowTitle: true,
+  });
+
+  // Multi-tab fallback for <= 32 or non-finite reportedSafeAreaTop
+  const expectedFallback = {
+    topChromeInset: 56,
+    toolbarLeadingInset: 14,
+    showsNativeWindowTitle: true,
+  };
+  assert.deepEqual(WindowChromeMetrics.layout(true, false, 0), expectedFallback);
+  assert.deepEqual(WindowChromeMetrics.layout(true, false, 32), expectedFallback);
+  assert.deepEqual(
+    WindowChromeMetrics.layout(true, false, Number.NaN),
+    expectedFallback,
+  );
+  assert.deepEqual(
+    WindowChromeMetrics.layout(true, false, Number.POSITIVE_INFINITY),
+    expectedFallback,
+  );
+
+  // Full screen
+  assert.deepEqual(WindowChromeMetrics.layout(true, true, 56), {
+    topChromeInset: 0,
+    toolbarLeadingInset: 14,
+    showsNativeWindowTitle: false,
+  });
 });

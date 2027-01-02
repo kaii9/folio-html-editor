@@ -1,15 +1,16 @@
 import SwiftUI
+import FolioCore
 
 public enum FolioMetrics {
     public static let defaultWindowWidth: CGFloat = 1220
     public static let defaultWindowHeight: CGFloat = 750
-    public static let toolbarHeight: CGFloat = 56
-    public static let paneHeaderHeight: CGFloat = 42
-    public static let statusBarHeight: CGFloat = 30
+    public static let toolbarHeight: CGFloat = CGFloat(WindowChromeMetrics.compactToolbarHeight)
+    public static let paneHeaderHeight: CGFloat = CGFloat(WindowChromeMetrics.compactPaneHeaderHeight)
+    public static let statusBarHeight: CGFloat = CGFloat(WindowChromeMetrics.compactStatusBarHeight)
     public static let sidebarWidth: CGFloat = 200
     public static let inspectorWidth: CGFloat = 272
     public static let dividerHitWidth: CGFloat = 12
-    public static let trafficLightLeadingInset: CGFloat = 78
+    public static let trafficLightLeadingInset: CGFloat = CGFloat(WindowChromeMetrics.trafficLightLeadingInset)
     public static let cornerRadiusSM: CGFloat = 6
     public static let cornerRadiusMD: CGFloat = 9
     public static let cornerRadiusLG: CGFloat = 12
@@ -22,6 +23,9 @@ public enum FolioColors {
     public static let glassTrack: Color = Color.primary.opacity(0.05)
     public static let glassBorder: Color = Color.primary.opacity(0.10)
     public static let glassHighlight: Color = Color.white.opacity(0.45)
+    public static let secondaryBar: Color = Color.primary.opacity(0.028)
+    public static let controlGroupBackground: Color = Color.primary.opacity(0.042)
+    public static let controlGroupBorder: Color = Color.primary.opacity(0.08)
 }
 
 public struct FolioInteractiveButtonStyle: ButtonStyle {

@@ -29,7 +29,22 @@ public struct FolioWorkspaceView: View {
 
     public var body: some View {
         let _ = state.languageRevision
+        let chromeLayout = WindowChromeMetrics.layout(
+            isTabBarVisible: state.isTabBarVisible,
+            isFullScreen: state.isFullScreen,
+            reportedSafeAreaTop: state.titlebarSafeAreaTop
+        )
         VStack(spacing: 0) {
+            if chromeLayout.topChromeInset > 0 {
+                Color.clear
+                    .frame(height: CGFloat(chromeLayout.topChromeInset))
+                    .frame(maxWidth: .infinity)
+                    .background(.bar)
+                    .overlay(alignment: .bottom) {
+                        FolioHairline(.horizontal)
+                    }
+            }
+
             // 1. Top Liquid Glass Toolbar
             TopToolbarView(state: state)
                 .onDrop(of: [.fileURL], isTargeted: $isChromeHTMLDropTargeted) { handleHTMLDrop(providers: $0) }
@@ -85,6 +100,7 @@ public struct FolioWorkspaceView: View {
                 .onDrop(of: [.fileURL], isTargeted: $isChromeHTMLDropTargeted) { handleHTMLDrop(providers: $0) }
         }
         .frame(minWidth: 780, minHeight: 520)
+        .ignoresSafeArea(.container, edges: .top)
         .overlay {
             if state.isHTMLDropTargeted || isChromeHTMLDropTargeted {
                 htmlDropOverlay

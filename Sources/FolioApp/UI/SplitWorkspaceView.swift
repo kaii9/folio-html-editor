@@ -155,16 +155,16 @@ public struct SplitWorkspaceView: View {
         }
     }
 
-    // MARK: - Source Pane Header (42pt)
+    // MARK: - Source Pane Header (32pt)
 
     private var sourcePaneHeader: some View {
         HStack(spacing: 0) {
-            HStack(spacing: 6) {
+            HStack(spacing: 5) {
                 Image(systemName: "chevron.left.forwardslash.chevron.right")
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.secondary)
                 Text("HTML")
-                    .font(.system(size: 12.5, weight: .medium))
+                    .font(.system(size: 11.5, weight: .medium))
             }
 
             Spacer(minLength: 8)
@@ -176,35 +176,36 @@ public struct SplitWorkspaceView: View {
                     Text(FolioL10n.text("格式化", "Format"))
                         .font(.system(size: 11.5, weight: .medium))
                 }
-                .buttonStyle(FolioInteractiveButtonStyle(horizontalPadding: 8, verticalPadding: 4))
+                .buttonStyle(FolioInteractiveButtonStyle(horizontalPadding: 7, verticalPadding: 3))
                 .help(FolioL10n.text("格式化 HTML (对齐缩进)", "Format HTML (Indent & Align)"))
                 .accessibilityLabel(FolioL10n.text("格式化 HTML", "Format HTML"))
 
                 Text(FolioL10n.text("源码", "Source"))
-                    .font(.system(size: 12, weight: .regular))
+                    .font(.system(size: 11.5, weight: .regular))
                     .foregroundStyle(.secondary)
             }
         }
         .padding(.horizontal, 14)
         .frame(height: FolioMetrics.paneHeaderHeight)
         .frame(maxWidth: .infinity)
-        .background(.bar)
+        .background(FolioColors.secondaryBar)
+        .background(Color(nsColor: .windowBackgroundColor))
         .overlay(alignment: .bottom) {
             FolioHairline(.horizontal)
         }
     }
 
-    // MARK: - Canvas Pane Header (42pt)
+    // MARK: - Canvas Pane Header (32pt)
 
     private var canvasPaneHeader: some View {
         HStack(spacing: 0) {
-            HStack(spacing: 5) {
+            HStack(spacing: 4.5) {
                 Image(systemName: state.isVisualEditing ? "pencil.line" : "eye")
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(state.isVisualEditing ? Color.accentColor : Color.secondary)
 
                 Text(state.isVisualEditing ? FolioL10n.text("编辑中", "Editing") : FolioL10n.text("只读预览", "Preview"))
-                    .font(.system(size: 12.5, weight: .medium))
+                    .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(state.isVisualEditing ? Color.accentColor : Color.primary)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -216,28 +217,34 @@ public struct SplitWorkspaceView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2.5)
+            .background(
+                Capsule()
+                    .fill(state.isVisualEditing ? Color.accentColor.opacity(0.12) : Color.primary.opacity(0.05))
+            )
 
             Spacer(minLength: 8)
 
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 Button {
                     state.onToggleVisualEditing?()
                 } label: {
-                    HStack(spacing: 5) {
+                    HStack(spacing: 4.5) {
                         Image(systemName: state.isVisualEditing ? "checkmark.circle.fill" : "square.and.pencil")
-                            .font(.system(size: 11.5, weight: .semibold))
+                            .font(.system(size: 11, weight: .semibold))
                         Text(state.isVisualEditing ? FolioL10n.text("完成编辑", "Done") : FolioL10n.text("编辑正文", "Edit"))
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.system(size: 11.5, weight: .semibold))
                             .lineLimit(1)
                         Text("⌘E")
-                            .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                            .font(.system(size: 10, weight: .medium, design: .rounded))
                             .opacity(state.isVisualEditing ? 0.85 : 0.72)
                             .lineLimit(1)
                     }
                     .fixedSize(horizontal: true, vertical: false)
                     .foregroundStyle(state.isVisualEditing ? Color.white : Color.accentColor)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4.5)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 3)
                     .background(
                         Capsule()
                             .fill(state.isVisualEditing ? Color.accentColor : Color.accentColor.opacity(0.13))
@@ -254,19 +261,16 @@ public struct SplitWorkspaceView: View {
                 .help(state.isVisualEditing ? FolioL10n.text("退出可视化编辑回到只读阅读 (⌘E)", "Exit visual editing and return to read-only (⌘E)") : FolioL10n.text("进入可视化编辑修改正文 (⌘E)", "Enter visual editing to modify body (⌘E)"))
                 .accessibilityLabel(state.isVisualEditing ? FolioL10n.text("完成编辑", "Done Editing") : FolioL10n.text("编辑正文", "Edit Body"))
 
-                FolioHairline(.vertical)
-                    .frame(height: 14)
-
-                HStack(spacing: 4) {
+                HStack(spacing: 2) {
                     Button {
                         isSecurityPopoverPresented.toggle()
                     } label: {
                         Image(systemName: state.securityPolicy.symbolName)
-                            .font(.system(size: 12, weight: .medium))
+                            .font(.system(size: 11.5, weight: .medium))
                             .foregroundStyle(securityShieldColor)
-                            .frame(width: 24, height: 22)
+                            .frame(width: 20, height: 18)
                     }
-                    .buttonStyle(FolioInteractiveButtonStyle(isSelected: isSecurityPopoverPresented, horizontalPadding: 4, verticalPadding: 3))
+                    .buttonStyle(FolioInteractiveButtonStyle(isSelected: isSecurityPopoverPresented, cornerRadius: 5, horizontalPadding: 3, verticalPadding: 2))
                     .focusEffectDisabled()
                     .popover(isPresented: $isSecurityPopoverPresented, arrowEdge: .bottom) {
                         SecurityStatusPopoverView(
@@ -290,15 +294,15 @@ public struct SplitWorkspaceView: View {
                         isAppearancePopoverPresented.toggle()
                     } label: {
                         Image(systemName: state.readingAppearance.symbolName)
-                            .font(.system(size: 12, weight: .medium))
+                            .font(.system(size: 11.5, weight: .medium))
                             .foregroundStyle((state.readingAppearance == .original && !isHoveringAppearanceButton && !isAppearancePopoverPresented) ? Color.secondary : Color.accentColor)
                             .scaleEffect(reduceMotion ? 1.0 : (isHoveringAppearanceButton ? 1.12 : 1.0))
                             .rotationEffect(.degrees((!reduceMotion && isHoveringAppearanceButton && state.readingAppearance == .original) ? 18 : 0))
                             .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: isHoveringAppearanceButton)
                             .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
-                            .frame(width: 24, height: 22)
+                            .frame(width: 20, height: 18)
                     }
-                    .buttonStyle(FolioInteractiveButtonStyle(isSelected: isAppearancePopoverPresented || state.readingAppearance != .original, horizontalPadding: 4, verticalPadding: 3))
+                    .buttonStyle(FolioInteractiveButtonStyle(isSelected: isAppearancePopoverPresented || state.readingAppearance != .original, cornerRadius: 5, horizontalPadding: 3, verticalPadding: 2))
                     .onHover { hovering in
                         isHoveringAppearanceButton = hovering
                     }
@@ -320,13 +324,13 @@ public struct SplitWorkspaceView: View {
                         isDesignOverlayPopoverPresented.toggle()
                     } label: {
                         Image(systemName: "square.dashed")
-                            .font(.system(size: 12, weight: .medium))
+                            .font(.system(size: 11.5, weight: .medium))
                             .foregroundStyle((state.isDesignOverlayEnabled || isHoveringDesignButton || isDesignOverlayPopoverPresented) ? Color.accentColor : Color.secondary)
                             .scaleEffect(reduceMotion ? 1.0 : (isHoveringDesignButton ? 1.12 : 1.0))
                             .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: isHoveringDesignButton)
-                            .frame(width: 24, height: 22)
+                            .frame(width: 20, height: 18)
                     }
-                    .buttonStyle(FolioInteractiveButtonStyle(isSelected: isDesignOverlayPopoverPresented || state.isDesignOverlayEnabled, horizontalPadding: 4, verticalPadding: 3))
+                    .buttonStyle(FolioInteractiveButtonStyle(isSelected: isDesignOverlayPopoverPresented || state.isDesignOverlayEnabled, cornerRadius: 5, horizontalPadding: 3, verticalPadding: 2))
                     .onHover { hovering in
                         isHoveringDesignButton = hovering
                     }
@@ -349,20 +353,27 @@ public struct SplitWorkspaceView: View {
                     ))
                     .accessibilityLabel(FolioL10n.text("元素线框与盒模型", "Element Wireframe & Box Model"))
                 }
-
-                FolioHairline(.vertical)
-                    .frame(height: 14)
+                .padding(.horizontal, 3)
+                .padding(.vertical, 2)
+                .background(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(FolioColors.controlGroupBackground)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .strokeBorder(FolioColors.controlGroupBorder, lineWidth: 0.75)
+                )
 
                 // Zoom controls
-                HStack(spacing: 4) {
+                HStack(spacing: 1) {
                     Button {
                         state.onZoomOut?()
                     } label: {
                         Image(systemName: "minus")
-                            .font(.system(size: 11, weight: .medium))
-                            .frame(width: 20, height: 20)
+                            .font(.system(size: 10.5, weight: .medium))
+                            .frame(width: 18, height: 18)
                     }
-                    .buttonStyle(FolioInteractiveButtonStyle(horizontalPadding: 2, verticalPadding: 2))
+                    .buttonStyle(FolioInteractiveButtonStyle(cornerRadius: 5, horizontalPadding: 2, verticalPadding: 2))
                     .help(FolioL10n.text("缩小 (⌘-)", "Zoom Out (⌘-)"))
                     .accessibilityLabel(FolioL10n.text("缩小", "Zoom Out"))
 
@@ -370,7 +381,7 @@ public struct SplitWorkspaceView: View {
                         state.onZoomReset?()
                     } label: {
                         Text(ZoomMath.percentageString(for: state.zoomLevel))
-                            .font(.system(size: 12, weight: .medium))
+                            .font(.system(size: 11.5, weight: .medium))
                             .monospacedDigit()
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
@@ -378,7 +389,7 @@ public struct SplitWorkspaceView: View {
                             .animation(reduceMotion ? nil : .smooth(duration: 0.18), value: state.zoomLevel)
                             .padding(.horizontal, 4)
                     }
-                    .buttonStyle(FolioInteractiveButtonStyle(horizontalPadding: 4, verticalPadding: 2))
+                    .buttonStyle(FolioInteractiveButtonStyle(cornerRadius: 5, horizontalPadding: 3, verticalPadding: 2))
                     .help(FolioL10n.text("恢复 100%", "Reset to 100%"))
                     .accessibilityLabel(FolioL10n.text("恢复 100% 缩放", "Reset Zoom to 100%"))
 
@@ -386,19 +397,30 @@ public struct SplitWorkspaceView: View {
                         state.onZoomIn?()
                     } label: {
                         Image(systemName: "plus")
-                            .font(.system(size: 11, weight: .medium))
-                            .frame(width: 20, height: 20)
+                            .font(.system(size: 10.5, weight: .medium))
+                            .frame(width: 18, height: 18)
                     }
-                    .buttonStyle(FolioInteractiveButtonStyle(horizontalPadding: 2, verticalPadding: 2))
+                    .buttonStyle(FolioInteractiveButtonStyle(cornerRadius: 5, horizontalPadding: 2, verticalPadding: 2))
                     .help(FolioL10n.text("放大 (⌘+)", "Zoom In (⌘+)"))
                     .accessibilityLabel(FolioL10n.text("放大", "Zoom In"))
                 }
+                .padding(.horizontal, 3)
+                .padding(.vertical, 2)
+                .background(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(FolioColors.controlGroupBackground)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .strokeBorder(FolioColors.controlGroupBorder, lineWidth: 0.75)
+                )
             }
         }
         .padding(.horizontal, 14)
         .frame(height: FolioMetrics.paneHeaderHeight)
         .frame(maxWidth: .infinity)
-        .background(.bar)
+        .background(FolioColors.secondaryBar)
+        .background(Color(nsColor: .windowBackgroundColor))
         .overlay(alignment: .bottom) {
             FolioHairline(.horizontal)
         }

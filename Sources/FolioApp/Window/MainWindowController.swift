@@ -61,6 +61,9 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
     private var hasPresentedInitialSecurityPrompt: Bool = false
     private var lastObservedDesignOverlayEnabled: Bool? = nil
     private var cancellables = Set<AnyCancellable>()
+    private var tabBarObserver: NSKeyValueObservation?
+    private weak var observedTabGroup: NSWindowTabGroup?
+    private var chromeProbeView: TitlebarGeometryProbeView?
 
     public init(document: HTMLDocument) {
         self.htmlDocument = document
@@ -114,6 +117,11 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         classRuleDebounceTimer = nil
         lastObservedDesignOverlayEnabled = nil
         cancellables.removeAll()
+        tabBarObserver?.invalidate()
+        tabBarObserver = nil
+        observedTabGroup = nil
+        chromeProbeView?.onGeometryUpdate = nil
+        chromeProbeView = nil
     }
 
     public func windowWillClose(_ notification: Notification) {
@@ -181,6 +189,52 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         }
     }
 
+    @objc private func handleWindowChromeNotification(_ notification: Notification) {
+        DispatchQueue.main.async { [weak self] in
+            self?.syncWindowChromeState()
+        }
+    }
+
+    @MainActor
+    private func syncWindowChromeState(reportedSafeAreaTop: Double? = nil) {
+        if window?.tabGroup !== observedTabGroup {
+            tabBarObserver?.invalidate()
+            tabBarObserver = nil
+            observedTabGroup = window?.tabGroup
+            if let tabGroup = observedTabGroup {
+                tabBarObserver = tabGroup.observe(\.isTabBarVisible, options: [.new]) { [weak self] _, _ in
+                    DispatchQueue.main.async {
+                        self?.syncWindowChromeState()
+                    }
+                }
+            }
+        }
+
+        let isTabBar = window?.tabGroup?.isTabBarVisible ?? false
+        let isFull = window?.styleMask.contains(.fullScreen) ?? false
+        let safeTop = reportedSafeAreaTop ?? Double(chromeProbeView?.safeAreaInsets.top ?? window?.contentView?.safeAreaInsets.top ?? 0)
+
+        if workspaceState.isTabBarVisible != isTabBar {
+            workspaceState.isTabBarVisible = isTabBar
+        }
+        if workspaceState.isFullScreen != isFull {
+            workspaceState.isFullScreen = isFull
+        }
+        if workspaceState.titlebarSafeAreaTop != safeTop {
+            workspaceState.titlebarSafeAreaTop = safeTop
+        }
+
+        let chromeLayout = WindowChromeMetrics.layout(
+            isTabBarVisible: isTabBar,
+            isFullScreen: isFull,
+            reportedSafeAreaTop: safeTop
+        )
+        let targetVisibility: NSWindow.TitleVisibility = chromeLayout.showsNativeWindowTitle ? .visible : .hidden
+        if let win = window, win.titleVisibility != targetVisibility {
+            win.titleVisibility = targetVisibility
+        }
+    }
+
     public func windowDidMove(_ notification: Notification) {
         guard let win = window, (NSEvent.pressedMouseButtons & 1) != 0 else { return }
         WindowMergeCoordinator.shared.updateDragHover(for: win)
@@ -211,6 +265,42 @@ public final class MainWindowController: NSWindowController, NSWindowDelegate {
         window?.contentViewController = hostingController
         window?.setContentSize(NSSize(width: FolioMetrics.defaultWindowWidth, height: FolioMetrics.defaultWindowHeight))
         window?.center()
+
+        let probeView = TitlebarGeometryProbeView()
+        probeView.translatesAutoresizingMaskIntoConstraints = false
+        probeView.onGeometryUpdate = { [weak self] topInset in
+            self?.syncWindowChromeState(reportedSafeAreaTop: topInset)
+        }
+        hostingController.view.addSubview(probeView)
+        NSLayoutConstraint.activate([
+            probeView.topAnchor.constraint(equalTo: hostingController.view.topAnchor),
+            probeView.leadingAnchor.constraint(equalTo: hostingController.view.leadingAnchor),
+            probeView.widthAnchor.constraint(equalToConstant: 1),
+            probeView.heightAnchor.constraint(equalToConstant: 1)
+        ])
+        self.chromeProbeView = probeView
+
+        if let win = window {
+            NotificationCenter.default.addObserver(
+                self,
+                selector: #selector(handleWindowChromeNotification(_:)),
+                name: NSWindow.didEnterFullScreenNotification,
+                object: win
+            )
+            NotificationCenter.default.addObserver(
+                self,
+                selector: #selector(handleWindowChromeNotification(_:)),
+                name: NSWindow.didExitFullScreenNotification,
+                object: win
+            )
+            NotificationCenter.default.addObserver(
+                self,
+                selector: #selector(handleWindowChromeNotification(_:)),
+                name: NSWindow.didBecomeKeyNotification,
+                object: win
+            )
+        }
+        syncWindowChromeState()
 
         // Read default view mode preference
         workspaceState.isDesignOverlayEnabled = AppPreferences.shared.showDesignOverlay
@@ -1539,6 +1629,33 @@ public final class WindowMergeCoordinator {
                 targetWindow.toggleTabBar(nil)
             }
             draggedWindow.makeKeyAndOrderFront(nil)
+        }
+    }
+}
+
+// MARK: - Titlebar Geometry Probe
+
+private final class TitlebarGeometryProbeView: NSView {
+    var onGeometryUpdate: ((Double) -> Void)?
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        nil
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        scheduleGeometryReport()
+    }
+
+    override func layout() {
+        super.layout()
+        scheduleGeometryReport()
+    }
+
+    private func scheduleGeometryReport() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.onGeometryUpdate?(Double(self.safeAreaInsets.top))
         }
     }
 }

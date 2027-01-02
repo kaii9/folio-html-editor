@@ -30,7 +30,7 @@ pub use highlight_patcher::{HTMLHighlightPatcher, ReadingAnnotation};
 pub use html_formatter::HTMLFormatter;
 pub use layout_math::{
     ImageExportMath, LogicalPoint, LogicalRect, PaneWidthPlan, SnapshotTileRect, SplitLayoutMath,
-    WindowTabCycleMath, WorkspaceLayoutMode, ZoomMath,
+    WindowChromeLayout, WindowChromeMetrics, WindowTabCycleMath, WorkspaceLayoutMode, ZoomMath,
 };
 pub use link_resolver::{LinkResolver, ResolvedLink};
 pub use localization::{AppLanguage, FolioL10n};

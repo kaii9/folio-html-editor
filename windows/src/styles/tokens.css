@@ -3,9 +3,9 @@
   accent-color: var(--folio-accent);
 
   /* Layout metrics aligned with FolioDesignSystem.swift */
-  --folio-toolbar-h: 56px;
-  --folio-pane-header-h: 42px;
-  --folio-status-bar-h: 30px;
+  --folio-toolbar-h: 36px;
+  --folio-pane-header-h: 32px;
+  --folio-status-bar-h: 26px;
   --folio-sidebar-w: 200px;
   --folio-inspector-w: 272px;
   --folio-divider-hit-w: 12px;
@@ -29,6 +29,15 @@
 
   --folio-chrome-elevated-light: #ffffff;
   --folio-chrome-elevated-dark: #26262a;
+
+  --folio-secondary-bar-light: rgba(0, 0, 0, 0.028);
+  --folio-secondary-bar-dark: rgba(255, 255, 255, 0.032);
+
+  --folio-control-group-bg-light: rgba(0, 0, 0, 0.042);
+  --folio-control-group-bg-dark: rgba(255, 255, 255, 0.06);
+
+  --folio-control-group-border-light: rgba(0, 0, 0, 0.08);
+  --folio-control-group-border-dark: rgba(255, 255, 255, 0.11);
 
   --folio-fg-light: #1d1d1f;
   --folio-fg-dark: #f5f5f7;
@@ -138,6 +147,9 @@
   --folio-surface: var(--folio-surface-light);
   --folio-chrome: var(--folio-chrome-light);
   --folio-chrome-elevated: var(--folio-chrome-elevated-light);
+  --folio-secondary-bar: var(--folio-secondary-bar-light);
+  --folio-control-group-bg: var(--folio-control-group-bg-light);
+  --folio-control-group-border: var(--folio-control-group-border-light);
   --folio-fg: var(--folio-fg-light);
   --folio-fg-secondary: var(--folio-fg-secondary-light);
   --folio-fg-tertiary: var(--folio-fg-tertiary-light);
@@ -182,6 +194,9 @@
     --folio-surface: var(--folio-surface-dark);
     --folio-chrome: var(--folio-chrome-dark);
     --folio-chrome-elevated: var(--folio-chrome-elevated-dark);
+    --folio-secondary-bar: var(--folio-secondary-bar-dark);
+    --folio-control-group-bg: var(--folio-control-group-bg-dark);
+    --folio-control-group-border: var(--folio-control-group-border-dark);
     --folio-fg: var(--folio-fg-dark);
     --folio-fg-secondary: var(--folio-fg-secondary-dark);
     --folio-fg-tertiary: var(--folio-fg-tertiary-dark);
@@ -226,6 +241,9 @@
     --folio-surface: light-dark(var(--folio-surface-light), var(--folio-surface-dark));
     --folio-chrome: light-dark(var(--folio-chrome-light), var(--folio-chrome-dark));
     --folio-chrome-elevated: light-dark(var(--folio-chrome-elevated-light), var(--folio-chrome-elevated-dark));
+    --folio-secondary-bar: light-dark(var(--folio-secondary-bar-light), var(--folio-secondary-bar-dark));
+    --folio-control-group-bg: light-dark(var(--folio-control-group-bg-light), var(--folio-control-group-bg-dark));
+    --folio-control-group-border: light-dark(var(--folio-control-group-border-light), var(--folio-control-group-border-dark));
     --folio-fg: light-dark(var(--folio-fg-light), var(--folio-fg-dark));
     --folio-fg-secondary: light-dark(var(--folio-fg-secondary-light), var(--folio-fg-secondary-dark));
     --folio-fg-tertiary: light-dark(var(--folio-fg-tertiary-light), var(--folio-fg-tertiary-dark));

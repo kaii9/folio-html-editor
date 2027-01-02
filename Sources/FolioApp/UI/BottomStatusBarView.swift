@@ -43,13 +43,13 @@ public struct BottomStatusBarView: View {
             }
 
             Text(state.statusText)
-                .font(.system(size: 11.5, weight: .regular))
+                .font(.system(size: 11, weight: .regular))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: true, vertical: false)
 
             if (state.isVisualEditing || state.isInspectorOpen || state.isDesignOverlayEnabled) && state.layoutMode != .source && !state.breadcrumb.isEmpty {
                 Text("·")
-                    .font(.system(size: 11.5, weight: .regular))
+                    .font(.system(size: 11, weight: .regular))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: true, vertical: false)
 
@@ -112,7 +112,7 @@ public struct BottomStatusBarView: View {
             }
         }
         .defaultScrollAnchor(.trailing)
-        .frame(height: 22)
+        .frame(height: 20)
         .layoutPriority(-1)
     }
 
@@ -132,15 +132,15 @@ public struct BottomStatusBarView: View {
         HStack(spacing: 12) {
             Text(countText)
                 .monospacedDigit()
-                .font(.system(size: 11.5, weight: .regular))
+                .font(.system(size: 11, weight: .regular))
                 .foregroundStyle(.secondary)
 
             Text("HTML")
-                .font(.system(size: 11.5, weight: .regular))
+                .font(.system(size: 11, weight: .regular))
                 .foregroundStyle(.secondary)
 
             Text("UTF-8")
-                .font(.system(size: 11.5, weight: .regular))
+                .font(.system(size: 11, weight: .regular))
                 .foregroundStyle(.secondary)
         }
         .fixedSize(horizontal: true, vertical: false)

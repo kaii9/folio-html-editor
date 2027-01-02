@@ -9,7 +9,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { SHORTCUTS, t } from "../l10n.ts";
+import { SHORTCUTS, resolveIsChinese, t } from "../l10n.ts";
 import type {
   FolderFileDto,
   OutlineItem,
@@ -86,6 +86,7 @@ export function Sidebar(props: SidebarProps) {
           role="tablist"
           aria-label={t("侧栏视图", "Sidebar Views", language)}
           className="folio-sidebar-tabs"
+          data-lang={resolveIsChinese(language) ? "zh" : "en"}
         >
           <button
             type="button"
@@ -139,7 +140,7 @@ export function Sidebar(props: SidebarProps) {
           )}
           onClick={onOpenFolder}
         >
-          <FolderPlus size={14} aria-hidden="true" />
+          <FolderPlus size={13} aria-hidden="true" />
         </button>
       </div>
 

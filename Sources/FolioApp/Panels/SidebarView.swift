@@ -53,23 +53,30 @@ public struct SidebarView: View {
         }
     }
 
-    // MARK: - 42pt Header
+    // MARK: - 32pt Header
 
     private var headerView: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             // Triple text tabs: 文稿 (1) & 大纲 (0) & 批注 (2)
-            HStack(spacing: FolioL10n.isChinese ? 12 : 10) {
+            HStack(spacing: FolioL10n.isChinese ? 4 : 3) {
                 Button {
                     let anim: Animation? = reduceMotion ? nil : .easeOut(duration: 0.14)
                     withAnimation(anim) {
                         viewModel.selectedTab = 1
                     }
                 } label: {
+                    let isSelected = viewModel.selectedTab == 1
                     Text(FolioL10n.text("文稿", "Docs"))
-                        .font(.system(size: FolioL10n.isChinese ? 12.5 : 12, weight: viewModel.selectedTab == 1 ? .semibold : .regular))
-                        .foregroundStyle(viewModel.selectedTab == 1 ? Color.primary : Color.secondary)
+                        .font(.system(size: FolioL10n.isChinese ? 12 : 11.5, weight: isSelected ? .semibold : .regular))
+                        .foregroundStyle(isSelected ? Color.primary : Color.secondary)
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3)
+                        .background(
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .fill(isSelected ? FolioColors.subtleActive : .clear)
+                        )
                 }
                 .buttonStyle(.plain)
                 .help(FolioL10n.text("文稿文件列表", "Document Files"))
@@ -81,11 +88,18 @@ public struct SidebarView: View {
                         viewModel.selectedTab = 0
                     }
                 } label: {
+                    let isSelected = viewModel.selectedTab == 0
                     Text(FolioL10n.text("大纲", "Outline"))
-                        .font(.system(size: FolioL10n.isChinese ? 12.5 : 12, weight: viewModel.selectedTab == 0 ? .semibold : .regular))
-                        .foregroundStyle(viewModel.selectedTab == 0 ? Color.primary : Color.secondary)
+                        .font(.system(size: FolioL10n.isChinese ? 12 : 11.5, weight: isSelected ? .semibold : .regular))
+                        .foregroundStyle(isSelected ? Color.primary : Color.secondary)
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3)
+                        .background(
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .fill(isSelected ? FolioColors.subtleActive : .clear)
+                        )
                 }
                 .buttonStyle(.plain)
                 .help(FolioL10n.text("文档结构大纲", "Document Outline"))
@@ -97,20 +111,27 @@ public struct SidebarView: View {
                         viewModel.selectedTab = 2
                     }
                 } label: {
+                    let isSelected = viewModel.selectedTab == 2
                     HStack(spacing: 3) {
                         Text(FolioL10n.text("批注", "Notes"))
-                            .font(.system(size: FolioL10n.isChinese ? 12.5 : 12, weight: viewModel.selectedTab == 2 ? .semibold : .regular))
-                            .foregroundStyle(viewModel.selectedTab == 2 ? Color.primary : Color.secondary)
+                            .font(.system(size: FolioL10n.isChinese ? 12 : 11.5, weight: isSelected ? .semibold : .regular))
+                            .foregroundStyle(isSelected ? Color.primary : Color.secondary)
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
 
                         if !viewModel.annotations.isEmpty {
                             Text("\(viewModel.annotations.count)")
-                                .font(.system(size: 11, weight: .medium))
+                                .font(.system(size: 10.5, weight: .medium))
                                 .foregroundStyle(Color.secondary.opacity(0.85))
                                 .fixedSize(horizontal: true, vertical: false)
                         }
                     }
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3)
+                    .background(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(isSelected ? FolioColors.subtleActive : .clear)
+                    )
                 }
                 .buttonStyle(.plain)
                 .help(FolioL10n.text("文档批注与高亮列表", "Document Annotations and Highlights"))
@@ -123,16 +144,17 @@ public struct SidebarView: View {
                 viewModel.onOpenFolderPrompt?()
             } label: {
                 Image(systemName: "folder.badge.plus")
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(.secondary)
             }
-            .buttonStyle(FolioInteractiveButtonStyle(horizontalPadding: 5, verticalPadding: 4))
+            .buttonStyle(FolioInteractiveButtonStyle(horizontalPadding: 5, verticalPadding: 3))
             .help(FolioL10n.text("打开文件夹 (⇧⌘O)", "Open Folder (⇧⌘O)"))
             .accessibilityLabel(FolioL10n.text("打开文件夹", "Open Folder"))
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 10)
         .frame(height: FolioMetrics.paneHeaderHeight)
         .frame(maxWidth: .infinity)
+        .background(FolioColors.secondaryBar)
         .background(.bar)
         .overlay(alignment: .bottom) {
             FolioHairline(.horizontal)
@@ -182,7 +204,7 @@ public struct SidebarView: View {
                             }
                             .padding(.leading, CGFloat((item.level - 1) * 10 + 6))
                             .padding(.trailing, 6)
-                            .padding(.vertical, 5.5)
+                            .padding(.vertical, 4.5)
                             .background {
                                 if isActive {
                                     RoundedRectangle(cornerRadius: 7, style: .continuous)

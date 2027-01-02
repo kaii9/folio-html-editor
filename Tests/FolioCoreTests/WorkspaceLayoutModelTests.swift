@@ -194,4 +194,46 @@ import Testing
         #expect(readAfterSource.stableSourceWidth == totalWidth)
         #expect(readAfterSource.stableCanvasWidth == totalWidth)
     }
+
+    @Test func testWindowChromeMetricsSingleMultiTabAndFullScreen() {
+        #expect(WindowChromeMetrics.compactToolbarHeight == 36)
+        #expect(WindowChromeMetrics.compactPaneHeaderHeight == 32)
+        #expect(WindowChromeMetrics.compactStatusBarHeight == 26)
+
+        let singleWindow = WindowChromeMetrics.layout(
+            isTabBarVisible: false,
+            isFullScreen: false,
+            reportedSafeAreaTop: 28
+        )
+        #expect(singleWindow.topChromeInset == 0)
+        #expect(singleWindow.toolbarLeadingInset == 78)
+        #expect(singleWindow.showsNativeWindowTitle == false)
+
+        let multiTabWindow = WindowChromeMetrics.layout(
+            isTabBarVisible: true,
+            isFullScreen: false,
+            reportedSafeAreaTop: 56
+        )
+        #expect(multiTabWindow.topChromeInset == 56)
+        #expect(multiTabWindow.toolbarLeadingInset == 14)
+        #expect(multiTabWindow.showsNativeWindowTitle == true)
+
+        let multiTabFallback = WindowChromeMetrics.layout(
+            isTabBarVisible: true,
+            isFullScreen: false,
+            reportedSafeAreaTop: 0
+        )
+        #expect(multiTabFallback.topChromeInset == 56)
+        #expect(multiTabFallback.toolbarLeadingInset == 14)
+        #expect(multiTabFallback.showsNativeWindowTitle == true)
+
+        let fullScreenWindow = WindowChromeMetrics.layout(
+            isTabBarVisible: true,
+            isFullScreen: true,
+            reportedSafeAreaTop: 56
+        )
+        #expect(fullScreenWindow.topChromeInset == 0)
+        #expect(fullScreenWindow.toolbarLeadingInset == 14)
+        #expect(fullScreenWindow.showsNativeWindowTitle == false)
+    }
 }

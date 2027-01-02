@@ -485,7 +485,7 @@ export function SplitWorkspace(props: SplitWorkspaceProps) {
         <div className="folio-pane-header">
           <div className="folio-pane-header-left">
             <Code2
-              size={13}
+              size={12}
               className="folio-pane-header-icon"
               aria-hidden="true"
             />
@@ -569,22 +569,21 @@ export function SplitWorkspace(props: SplitWorkspaceProps) {
               className={`folio-canvas-status${isVisualEditing ? " is-editing" : ""}`}
             >
               {isVisualEditing ? (
-                <PencilLine size={13} aria-hidden="true" />
+                <PencilLine size={12} aria-hidden="true" />
               ) : (
-                <Eye size={13} aria-hidden="true" />
+                <Eye size={12} aria-hidden="true" />
               )}
               <span>
                 {isVisualEditing
                   ? t("编辑中", "Editing", language)
                   : t("只读预览", "Preview", language)}
               </span>
+              {!isVisualEditing && readingProgress >= 0.01 && (
+                <span className="folio-canvas-progress">
+                  · {Math.round(readingProgress * 100)}%
+                </span>
+              )}
             </span>
-
-            {!isVisualEditing && readingProgress >= 0.01 && (
-              <span className="folio-canvas-progress">
-                · {Math.round(readingProgress * 100)}%
-              </span>
-            )}
           </div>
 
           <div className="folio-pane-header-right">
@@ -613,9 +612,9 @@ export function SplitWorkspace(props: SplitWorkspaceProps) {
               onClick={onToggleVisualEditing}
             >
               {isVisualEditing ? (
-                <CheckCircle2 size={13} aria-hidden="true" />
+                <CheckCircle2 size={12} aria-hidden="true" />
               ) : (
-                <SquarePen size={13} aria-hidden="true" />
+                <SquarePen size={12} aria-hidden="true" />
               )}
               <span>
                 {isVisualEditing
@@ -626,8 +625,6 @@ export function SplitWorkspace(props: SplitWorkspaceProps) {
                 {SHORTCUTS.toggleEdit}
               </span>
             </button>
-
-            <span className="folio-pane-header-sep" aria-hidden="true" />
 
             <div className="folio-canvas-popover-group">
               {/* 1. Security Status Popover */}
@@ -644,7 +641,7 @@ export function SplitWorkspace(props: SplitWorkspaceProps) {
                 )}
                 onClick={securityPopover.togglePopover}
               >
-                {securityShieldIcon(securityPolicy, isSecurityClean, 14)}
+                {securityShieldIcon(securityPolicy, isSecurityClean, 13)}
               </button>
 
               <div
@@ -747,7 +744,7 @@ export function SplitWorkspace(props: SplitWorkspaceProps) {
                 )}
                 onClick={appearancePopover.togglePopover}
               >
-                {appearanceIcon(readingAppearance, 14)}
+                {appearanceIcon(readingAppearance, 13)}
               </button>
 
               <div
@@ -835,7 +832,7 @@ export function SplitWorkspace(props: SplitWorkspaceProps) {
                 )}
                 onClick={designPopover.togglePopover}
               >
-                <SquareDashed size={14} aria-hidden="true" />
+                <SquareDashed size={13} aria-hidden="true" />
               </button>
 
               <div
@@ -989,8 +986,6 @@ export function SplitWorkspace(props: SplitWorkspaceProps) {
               </div>
             </div>
 
-            <span className="folio-pane-header-sep" aria-hidden="true" />
-
             {/* Zoom Controls */}
             <div className="folio-canvas-zoom-group">
               <button
@@ -1004,7 +999,7 @@ export function SplitWorkspace(props: SplitWorkspaceProps) {
                 )}
                 onClick={onZoomOut}
               >
-                <Minus size={12} aria-hidden="true" />
+                <Minus size={11} aria-hidden="true" />
               </button>
 
               <button
@@ -1032,7 +1027,7 @@ export function SplitWorkspace(props: SplitWorkspaceProps) {
                 )}
                 onClick={onZoomIn}
               >
-                <Plus size={12} aria-hidden="true" />
+                <Plus size={11} aria-hidden="true" />
               </button>
             </div>
           </div>

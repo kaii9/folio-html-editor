@@ -249,11 +249,16 @@ dialog::backdrop {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   padding: 0 12px;
   background: var(--folio-chrome);
   border-bottom: 1px solid var(--folio-hairline);
   user-select: none;
+}
+
+.folio-toolbar .folio-icon-btn {
+  width: 24px;
+  height: 24px;
 }
 
 .folio-pane-header {
@@ -263,8 +268,8 @@ dialog::backdrop {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 0 12px;
-  background: var(--folio-chrome);
+  padding: 0 14px;
+  background: linear-gradient(var(--folio-secondary-bar), var(--folio-secondary-bar)), var(--folio-chrome);
   border-bottom: 1px solid var(--folio-hairline);
   font-size: 12px;
   color: var(--folio-fg-secondary);
@@ -280,7 +285,7 @@ dialog::backdrop {
   padding: 0 12px;
   background: var(--folio-chrome);
   border-top: 1px solid var(--folio-hairline);
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--folio-fg-secondary);
   user-select: none;
 }
@@ -309,8 +314,8 @@ dialog::backdrop {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  padding: 3px;
-  border-radius: var(--folio-radius-md);
+  padding: 2.5px;
+  border-radius: 9px;
   background: var(--folio-glass-track);
   border: 1px solid var(--folio-glass-border);
 }
@@ -323,12 +328,13 @@ dialog::backdrop {
   font-family: var(--folio-font-sans);
   font-size: 12px;
   font-weight: 500;
-  padding: 4px 10px;
-  border-radius: var(--folio-radius-sm);
+  line-height: 1.2;
+  padding: 3.5px 9px;
+  border-radius: 6.5px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4.5px;
 }
 
 .folio-segmented-btn:hover {
@@ -655,7 +661,7 @@ dialog::backdrop {
 .folio-toolbar-left {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
   flex: 1 1 0;
 }
@@ -663,7 +669,7 @@ dialog::backdrop {
 .folio-toolbar-title-group {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
   max-width: 100%;
 }
@@ -679,7 +685,7 @@ dialog::backdrop {
 }
 
 .folio-toolbar-title {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
   color: var(--folio-fg);
   overflow: hidden;
@@ -696,16 +702,17 @@ dialog::backdrop {
   flex-shrink: 0;
 }
 
+.folio-toolbar .folio-rename-trigger,
 .folio-rename-trigger {
-  width: 24px;
-  height: 24px;
-  opacity: 0.6;
+  width: 22px;
+  height: 22px;
+  opacity: 0.48;
   flex-shrink: 0;
 }
 
 .folio-toolbar-title-group:hover .folio-rename-trigger,
 .folio-rename-trigger:focus-visible {
-  opacity: 1;
+  opacity: 0.95;
 }
 
 [popover="auto"].folio-rename-popover {
@@ -742,16 +749,21 @@ dialog::backdrop {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 6px;
   flex: 1 1 0;
   min-width: 0;
 }
 
 .folio-copy-btn {
-  min-width: 92px;
-  height: 28px;
-  padding: 0 10px;
-  font-size: 12px;
+  min-width: 94px;
+  height: 24px;
+  padding: 0 6px;
+  font-size: 11.5px;
+  gap: 4.5px;
+}
+
+.folio-copy-btn[data-lang="zh"] {
+  min-width: 78px;
 }
 
 .folio-copy-btn.is-copied {
@@ -762,37 +774,52 @@ dialog::backdrop {
 
 /* Sidebar */
 .folio-sidebar-header {
-  padding: 0 8px 0 12px;
+  padding: 0 10px;
 }
 
 .folio-sidebar-tabs {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 3px;
   min-width: 0;
+}
+
+.folio-sidebar-tabs[data-lang="zh"] {
+  gap: 4px;
 }
 
 .folio-sidebar-tab {
   appearance: none;
   border: none;
   background: transparent;
-  padding: 4px 2px;
+  padding: 3px 6px;
+  border-radius: 6px;
   font-family: var(--folio-font-sans);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 400;
+  line-height: 1.2;
   color: var(--folio-fg-secondary);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   white-space: nowrap;
+}
+
+.folio-sidebar-tabs[data-lang="zh"] .folio-sidebar-tab {
+  font-size: 12px;
 }
 
 .folio-sidebar-tab:hover {
   color: var(--folio-fg);
 }
 
+.folio-sidebar-tab:hover:not(.is-active) {
+  background: var(--folio-subtle-hover);
+}
+
 .folio-sidebar-tab.is-active {
+  background: var(--folio-subtle-active);
   color: var(--folio-fg);
   font-weight: 600;
 }
@@ -801,15 +828,15 @@ dialog::backdrop {
   font-size: 10.5px;
   font-weight: 500;
   color: var(--folio-fg-secondary);
-  background: var(--folio-subtle-hover);
-  border-radius: 999px;
-  padding: 0 5px;
-  line-height: 15px;
+  opacity: 0.85;
+  background: transparent;
+  padding: 0;
+  line-height: 1;
 }
 
 .folio-sidebar-folder-btn {
-  width: 26px;
-  height: 26px;
+  width: 22px;
+  height: 22px;
   flex-shrink: 0;
 }
 
@@ -916,6 +943,11 @@ dialog::backdrop {
   background: var(--folio-subtle-active);
   color: var(--folio-fg);
   font-weight: 500;
+}
+
+.folio-outline-row {
+  padding-top: 4.5px;
+  padding-bottom: 4.5px;
 }
 
 .folio-sidebar-row-text {
@@ -1111,6 +1143,7 @@ dialog::backdrop {
   display: flex;
   align-items: center;
   gap: 2px;
+  height: 20px;
   min-width: 0;
   overflow-x: auto;
   overflow-y: hidden;
@@ -1458,14 +1491,14 @@ dialog::backdrop {
 .folio-pane-header-left {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
 }
 
 .folio-pane-header-right {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
   flex-shrink: 0;
 }
@@ -1476,19 +1509,19 @@ dialog::backdrop {
 }
 
 .folio-pane-header-label {
-  font-size: 12.5px;
+  font-size: 11.5px;
   font-weight: 500;
   color: var(--folio-fg);
 }
 
 .folio-pane-header-meta {
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--folio-fg-secondary);
 }
 
 .folio-pane-format-btn {
-  height: 24px;
-  padding: 0 8px;
+  height: 22px;
+  padding: 0 7px;
   font-size: 11.5px;
 }
 
@@ -1551,19 +1584,31 @@ dialog::backdrop {
 .folio-canvas-status {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 12.5px;
+  gap: 4.5px;
+  padding: 2.5px 7px;
+  border-radius: 999px;
+  background: var(--folio-glass-track);
+  font-size: 11.5px;
   font-weight: 500;
+  line-height: 1.2;
   color: var(--folio-fg);
   white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.folio-canvas-status:not(.is-editing) svg {
+  color: var(--folio-fg-secondary);
+  flex-shrink: 0;
 }
 
 .folio-canvas-status.is-editing {
   color: var(--folio-accent);
+  background: var(--folio-accent-subtle);
 }
 
 .folio-canvas-progress {
-  font-size: 11.5px;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
   color: var(--folio-fg-secondary);
   white-space: nowrap;
@@ -1573,11 +1618,11 @@ dialog::backdrop {
   appearance: none;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
+  gap: 4.5px;
+  padding: 3px 9px;
   border-radius: 999px;
   font-family: var(--folio-font-sans);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   line-height: 1.2;
   white-space: nowrap;
@@ -1603,7 +1648,7 @@ dialog::backdrop {
 }
 
 .folio-canvas-edit-kbd {
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 500;
   opacity: 0.78;
 }
@@ -1612,12 +1657,24 @@ dialog::backdrop {
 .folio-canvas-zoom-group {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  padding: 2px 3px;
+  border-radius: 7px;
+  background: var(--folio-control-group-bg);
+  border: 0.75px solid var(--folio-control-group-border);
+}
+
+.folio-canvas-popover-group {
+  gap: 2px;
+}
+
+.folio-canvas-zoom-group {
+  gap: 1px;
 }
 
 .folio-canvas-tool-btn {
-  width: 26px;
-  height: 24px;
+  width: 24px;
+  height: 20px;
+  border-radius: 5px;
 }
 
 .folio-appearance-anchor:hover:not(:disabled),
@@ -1642,8 +1699,9 @@ dialog::backdrop {
 }
 
 .folio-canvas-zoom-icon-btn {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
 }
 
 .folio-canvas-zoom-btn {
@@ -1652,11 +1710,13 @@ dialog::backdrop {
   background: transparent;
   color: var(--folio-fg);
   font-family: var(--folio-font-sans);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  padding: 2px 6px;
-  border-radius: var(--folio-radius-sm);
+  height: 20px;
+  line-height: 20px;
+  padding: 0 5px;
+  border-radius: 5px;
   cursor: pointer;
   white-space: nowrap;
 }
@@ -2107,14 +2167,14 @@ input[type="range"].folio-range::-moz-range-thumb {
 
 /* InspectorPanel */
 .folio-inspector-header {
-  padding: 0 14px;
+  padding: 0 12px;
   justify-content: flex-start;
 }
 
 .folio-inspector-tabs {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: 6px;
   min-width: 0;
 }
 
@@ -2122,10 +2182,12 @@ input[type="range"].folio-range::-moz-range-thumb {
   appearance: none;
   border: none;
   background: transparent;
-  padding: 4px 2px;
+  padding: 3px 6px;
+  border-radius: 6px;
   font-family: var(--folio-font-sans);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 400;
+  line-height: 1.2;
   color: var(--folio-fg-secondary);
   cursor: pointer;
   white-space: nowrap;
@@ -2135,7 +2197,12 @@ input[type="range"].folio-range::-moz-range-thumb {
   color: var(--folio-fg);
 }
 
+.folio-inspector-tab:hover:not(.is-active) {
+  background: var(--folio-subtle-hover);
+}
+
 .folio-inspector-tab.is-active {
+  background: var(--folio-subtle-active);
   color: var(--folio-fg);
   font-weight: 600;
 }

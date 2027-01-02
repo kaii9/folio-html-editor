@@ -1,0 +1,250 @@
+name: Build & Release Folio (macOS & Windows)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional GitHub Release tag to attach assets to (e.g. v1.2.1). Leave empty to only upload workflow artifacts."
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-macos:
+    name: Build macOS (arm64)
+    runs-on: macos-15
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: meta
+        shell: bash
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            RAW_TAG="${{ github.ref_name }}"
+            VERSION="${RAW_TAG#v}"
+          elif [ -n "${{ inputs.release_tag }}" ]; then
+            RAW_TAG="${{ inputs.release_tag }}"
+            VERSION="${RAW_TAG#v}"
+          else
+            VERSION="$(node -p "require('./windows/package.json').version")"
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Resolved version: ${VERSION}"
+
+      - name: Check Swift & JS syntax
+        shell: bash
+        run: |
+          swift --version
+          for f in Sources/FolioApp/Resources/*.js; do
+            node --check "$f"
+          done
+
+      - name: Run Swift unit tests
+        shell: bash
+        run: swift test
+
+      - name: Build macOS app bundle
+        shell: bash
+        run: ./scripts/build_app.sh release
+
+      - name: Package ZIP, DMG, and SHA-256 checksums
+        shell: bash
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          ZIP_NAME="Folio-v${VERSION}-macOS-arm64.zip"
+          DMG_NAME="Folio-v${VERSION}-macOS-arm64.dmg"
+          OUT_DIR="${RUNNER_TEMP}/macos-assets"
+          STAGE_DIR="${RUNNER_TEMP}/dmg-stage"
+
+          rm -rf "$OUT_DIR" "$STAGE_DIR"
+          mkdir -p "$OUT_DIR" "$STAGE_DIR"
+
+          ditto -c -k --sequesterRsrc --keepParent dist/Folio.app "${OUT_DIR}/${ZIP_NAME}"
+
+          cp -R dist/Folio.app "${STAGE_DIR}/Folio.app"
+          ln -s /Applications "${STAGE_DIR}/Applications"
+
+          for attempt in 1 2 3; do
+            if hdiutil create -volname "Folio" -srcfolder "$STAGE_DIR" -ov -format UDZO "${OUT_DIR}/${DMG_NAME}"; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "hdiutil failed after 3 attempts" >&2
+              exit 1
+            fi
+            sleep 5
+          done
+
+          (
+            cd "$OUT_DIR"
+            shasum -a 256 "${DMG_NAME}" "${ZIP_NAME}" > "Folio-v${VERSION}-macOS-arm64-SHA256SUMS.txt"
+            shasum -a 256 -c "Folio-v${VERSION}-macOS-arm64-SHA256SUMS.txt"
+            ls -lh
+          )
+
+      - name: Upload macOS build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: folio-macos-arm64
+          path: ${{ runner.temp }}/macos-assets/*
+          if-no-files-found: error
+
+  build-windows:
+    name: Build Windows (x64)
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: windows/package-lock.json
+
+      - name: Resolve version
+        id: meta
+        shell: pwsh
+        run: |
+          if ("${{ github.ref_type }}" -eq "tag") {
+            $version = "${{ github.ref_name }}".TrimStart("v")
+          } elseif ("${{ inputs.release_tag }}" -ne "") {
+            $version = "${{ inputs.release_tag }}".TrimStart("v")
+          } else {
+            $version = (Get-Content -Raw windows/package.json | ConvertFrom-Json).version
+          }
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Resolved version: $version"
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: windows/src-tauri
+
+      - name: Install frontend dependencies
+        working-directory: windows
+        shell: pwsh
+        run: npm ci
+
+      - name: Run frontend unit tests
+        working-directory: windows
+        shell: pwsh
+        run: npm run test:ui
+
+      - name: Run Rust workspace unit tests
+        shell: pwsh
+        run: cargo test --manifest-path windows/src-tauri/Cargo.toml --workspace
+
+      - name: Build Tauri NSIS and MSI installers
+        working-directory: windows
+        shell: pwsh
+        run: npx tauri build
+
+      - name: Collect Windows installers and SHA-256 checksums
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $outDir = Join-Path $env:RUNNER_TEMP "windows-assets"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+
+          $nsis = Get-ChildItem -Path "windows/src-tauri/target/release/bundle/nsis" -Filter "*-setup.exe" | Select-Object -First 1
+          $msi = Get-ChildItem -Path "windows/src-tauri/target/release/bundle/msi" -Filter "*.msi" | Select-Object -First 1
+
+          if (-not $nsis) { throw "NSIS installer not found" }
+          if (-not $msi) { throw "MSI installer not found" }
+
+          Copy-Item $nsis.FullName -Destination (Join-Path $outDir $nsis.Name)
+          Copy-Item $msi.FullName -Destination (Join-Path $outDir $msi.Name)
+
+          $lines = @()
+          foreach ($file in @($nsis.Name, $msi.Name)) {
+            $hash = (Get-FileHash -Path (Join-Path $outDir $file) -Algorithm SHA256).Hash.ToLowerInvariant()
+            $lines += "$hash  $file"
+          }
+          $sumFile = Join-Path $outDir "Folio-v$env:VERSION-Windows-x64-SHA256SUMS.txt"
+          [System.IO.File]::WriteAllText($sumFile, ($lines -join "`n") + "`n", [System.Text.UTF8Encoding]::new($false))
+
+          Get-ChildItem $outDir | Format-Table Name, Length
+          Get-Content $sumFile
+
+      - name: Upload Windows build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: folio-windows-x64
+          path: ${{ runner.temp }}/windows-assets/*
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-macos, build-windows]
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
+    steps:
+      - name: Download macOS artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: folio-macos-arm64
+          path: release-assets
+
+      - name: Download Windows artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: folio-windows-x64
+          path: release-assets
+
+      - name: Build combined SHA-256 manifest
+        shell: bash
+        env:
+          VERSION: ${{ needs.build-macos.outputs.version }}
+        run: |
+          set -euo pipefail
+          cd release-assets
+          cat "Folio-v${VERSION}-macOS-arm64-SHA256SUMS.txt" \
+              "Folio-v${VERSION}-Windows-x64-SHA256SUMS.txt" \
+              > "Folio-v${VERSION}-SHA256SUMS.txt"
+          sha256sum -c "Folio-v${VERSION}-SHA256SUMS.txt"
+          ls -lh
+
+      - name: Create or update GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            TAG="${{ github.ref_name }}"
+          else
+            TAG="${{ inputs.release_tag }}"
+          fi
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/* --clobber
+          else
+            gh release create "$TAG" release-assets/* \
+              --title "Folio ${TAG}" \
+              --generate-notes
+          fi

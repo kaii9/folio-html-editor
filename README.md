@@ -14,12 +14,12 @@
 [![Windows 10/11](https://img.shields.io/badge/Windows-10%2F11%20x64-0078D4?logo=windows&logoColor=white)](#)
 [![Swift 6](https://img.shields.io/badge/Swift-6.0-F05138?logo=swift&logoColor=white)](#)
 [![Tauri 2](https://img.shields.io/badge/Tauri-2.0-FFC131?logo=tauri&logoColor=black)](windows)
-[![Tests](https://img.shields.io/badge/Tests-134%20macOS%20%7C%20169%20Win-brightgreen)](Tests)
+[![Tests](https://img.shields.io/badge/Tests-135%20macOS%20%7C%20171%20Win-brightgreen)](Tests)
 [![MIT License](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
 
 <br />
 
-[**Download v1.2.0**](https://github.com/kaii9/folio-html-editor/releases/tag/v1.2.0) &nbsp;•&nbsp;
+[**Download v1.3.0**](https://github.com/kaii9/folio-html-editor/releases/tag/v1.3.0) &nbsp;•&nbsp;
 [Features](#core-features) &nbsp;•&nbsp;
 [Screenshots](#screenshots) &nbsp;•&nbsp;
 [Keyboard Shortcuts](#keyboard-shortcuts) &nbsp;•&nbsp;
@@ -204,11 +204,11 @@ HTML is the most universal and durable document format on the web. However, trad
 
 ### Option 1: Direct Download (GitHub Release)
 
-Download pre-built binary packages from [GitHub Releases v1.2.0](https://github.com/kaii9/folio-html-editor/releases/tag/v1.2.0):
+Download pre-built binary packages from [GitHub Releases v1.3.0](https://github.com/kaii9/folio-html-editor/releases/tag/v1.3.0):
 
 #### macOS (Apple Silicon `arm64`)
-- **DMG Installer**: [Folio-v1.2.0-macOS-arm64.dmg](https://github.com/kaii9/folio-html-editor/releases/download/v1.2.0/Folio-v1.2.0-macOS-arm64.dmg) — Open and drag `Folio.app` into `/Applications`.
-- **ZIP Archive**: [Folio-v1.2.0-macOS-arm64.zip](https://github.com/kaii9/folio-html-editor/releases/download/v1.2.0/Folio-v1.2.0-macOS-arm64.zip) — Decompress and move `Folio.app` to `/Applications`.
+- **DMG Installer**: [Folio-v1.3.0-macOS-arm64.dmg](https://github.com/kaii9/folio-html-editor/releases/download/v1.3.0/Folio-v1.3.0-macOS-arm64.dmg) — Open and drag `Folio.app` into `/Applications`.
+- **ZIP Archive**: [Folio-v1.3.0-macOS-arm64.zip](https://github.com/kaii9/folio-html-editor/releases/download/v1.3.0/Folio-v1.3.0-macOS-arm64.zip) — Decompress and move `Folio.app` to `/Applications`.
 
 > **Note on macOS First Launch (Ad-Hoc Signature)**: Folio is signed locally using an ad-hoc certificate. On first launch, macOS Gatekeeper may present an "unidentified developer" notice. If prompted, run the following command once in Terminal:
 > ```bash
@@ -216,9 +216,9 @@ Download pre-built binary packages from [GitHub Releases v1.2.0](https://github.
 > ```
 
 #### Windows 10 / 11 (`x64`)
-- **NSIS Installer (`.exe`, Recommended)**: [Folio_1.2.0_x64-setup.exe](https://github.com/kaii9/folio-html-editor/releases/download/v1.2.0/Folio_1.2.0_x64-setup.exe) (`3.4 MiB`, per-user install with `.html`/`.htm` associations).
-- **MSI Installer (`.msi`)**: [Folio_1.2.0_x64_en-US.msi](https://github.com/kaii9/folio-html-editor/releases/download/v1.2.0/Folio_1.2.0_x64_en-US.msi) (`5.0 MiB`, Windows Installer database).
-- **Checksums**: [Folio-v1.2.0-Windows-x64-SHA256SUMS.txt](https://github.com/kaii9/folio-html-editor/releases/download/v1.2.0/Folio-v1.2.0-Windows-x64-SHA256SUMS.txt).
+- **NSIS Installer (`.exe`, Recommended)**: [Folio_1.3.0_x64-setup.exe](https://github.com/kaii9/folio-html-editor/releases/download/v1.3.0/Folio_1.3.0_x64-setup.exe) (`3.4 MiB`, per-user install with `.html`/`.htm` associations).
+- **MSI Installer (`.msi`)**: [Folio_1.3.0_x64_en-US.msi](https://github.com/kaii9/folio-html-editor/releases/download/v1.3.0/Folio_1.3.0_x64_en-US.msi) (`5.0 MiB`, Windows Installer database).
+- **Checksums**: [Folio-v1.3.0-SHA256SUMS.txt](https://github.com/kaii9/folio-html-editor/releases/download/v1.3.0/Folio-v1.3.0-SHA256SUMS.txt).
 
 > **Note on Windows First Launch (Unsigned Package)**: The Windows installer is currently unsigned, so Microsoft Defender SmartScreen may display a "Windows protected your PC" prompt. Click **More info → Run anyway** if you trust the package hash.
 
@@ -231,7 +231,7 @@ Download pre-built binary packages from [GitHub Releases v1.2.0](https://github.
 - **Requirements**: macOS 14.0+ (`arm64` or `x86_64`), Swift 6.0+ (Xcode Command Line Tools only; **full Xcode.app is not required**)
 
 ```bash
-# 1. Run unit test suite (134 tests)
+# 1. Run unit test suite (135 tests)
 swift test
 
 # 2. Build release bundle (outputs to dist/Folio.app)
@@ -248,7 +248,7 @@ swift test
 cd windows
 npm ci
 
-# 1. Run frontend & Rust unit test suites (37 UI + 132 Rust tests)
+# 1. Run frontend & Rust unit test suites (38 UI + 133 Rust tests)
 npm run test:ui
 cargo test --manifest-path src-tauri/Cargo.toml --workspace
 
@@ -297,11 +297,11 @@ Folio/
 │           └── folio-reader.js          # Reading themes and outline tracker
 │
 ├── Tests/
-│   └── FolioCoreTests/        # 134 Swift Testing unit tests
+│   └── FolioCoreTests/        # 135 Swift Testing unit tests
 ├── windows/                   # Lightweight Windows desktop app (Tauri v2 + Rust + WebView2)
 │   ├── src/                   # React/TypeScript workspace UI & CodeMirror 6 source editor
 │   └── src-tauri/
-│       ├── crates/folio-core/ # Rust pure-logic engine mirroring Swift FolioCore (105 tests)
+│       ├── crates/folio-core/ # Rust pure-logic engine mirroring Swift FolioCore (106 tests)
 │       └── src/               # Tauri host, Win32 menus, isolated child WebView2, export (27 tests)
 └── scripts/
     ├── build_app.sh           # Automated packaging and installation script

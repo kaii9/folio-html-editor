@@ -29,10 +29,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Resolve version
+      - name: Resolve and verify cross-platform version parity
         id: meta
         shell: bash
         run: |
+          set -euo pipefail
           if [ "${{ github.ref_type }}" = "tag" ]; then
             RAW_TAG="${{ github.ref_name }}"
             VERSION="${RAW_TAG#v}"
@@ -42,8 +43,22 @@ jobs:
           else
             VERSION="$(node -p "require('./windows/package.json').version")"
           fi
+
+          MAC_VER="$(awk '/<key>CFBundleShortVersionString<\/key>/{getline; gsub(/.*<string>|<\/string>.*/, ""); print; exit}' scripts/build_app.sh)"
+          WIN_PKG_VER="$(node -p "require('./windows/package.json').version")"
+          WIN_TAURI_VER="$(node -p "require('./windows/src-tauri/tauri.conf.json').version")"
+          WIN_CARGO_VER="$(awk -F'\"' '/^version = /{print $2; exit}' windows/src-tauri/Cargo.toml)"
+          WIN_CORE_VER="$(awk -F'\"' '/^version = /{print $2; exit}' windows/src-tauri/crates/folio-core/Cargo.toml)"
+
+          echo "Expected: ${VERSION} | macOS: ${MAC_VER} | pkg: ${WIN_PKG_VER} | tauri: ${WIN_TAURI_VER} | cargo: ${WIN_CARGO_VER} | core: ${WIN_CORE_VER}"
+          for v in "$MAC_VER" "$WIN_PKG_VER" "$WIN_TAURI_VER" "$WIN_CARGO_VER" "$WIN_CORE_VER"; do
+            if [ "$v" != "$VERSION" ]; then
+              echo "Version mismatch detected: expected ${VERSION}, got ${v}" >&2
+              exit 1
+            fi
+          done
+
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "Resolved version: ${VERSION}"
 
       - name: Check Swift & JS syntax
         shell: bash

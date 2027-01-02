@@ -20,13 +20,13 @@ export interface AboutModalProps {
 const DEFAULT_CORE: CoreStatus = {
   ready: true,
   engine: "folio-core",
-  version: "1.2.0",
+  version: "1.3.0",
 };
 
 const DEFAULT_GUIDE: QuickGuideDto = {
   title: "Folio HTML Summary Editor",
   body: "",
-  version: "1.2.0",
+  version: "1.3.0",
   appName: "Folio",
 };
 

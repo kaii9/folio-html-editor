@@ -246,7 +246,7 @@ test("test_tauri_api_non_tauri_safety", async () => {
   const core = await getCoreStatus();
   assert.equal(core.ready, true);
   assert.equal(core.engine, "folio-core");
-  assert.equal(core.version, "1.2.0");
+  assert.equal(core.version, "1.3.0");
 
   const snap = await getWorkspaceSnapshot();
   assert.equal(snap.winLabel, "win-1");
@@ -267,7 +267,7 @@ test("test_tauri_api_non_tauri_safety", async () => {
 
   const guide = await getQuickGuideInfo();
   assert.equal(guide.appName, "Folio");
-  assert.equal(guide.version, "1.2.0");
+  assert.equal(guide.version, "1.3.0");
 
   const snapshots = await listVersionSnapshots();
   assert.deepEqual(snapshots, []);

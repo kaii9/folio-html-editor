@@ -14,7 +14,7 @@ export interface QuickGuideModalProps {
 const DEFAULT_GUIDE: QuickGuideDto = {
   title: "Folio HTML Summary Editor",
   body: "Ctrl+1 / Ctrl+2 / Ctrl+3: Source / Split / Read Mode",
-  version: "1.2.0",
+  version: "1.3.0",
   appName: "Folio",
 };
 

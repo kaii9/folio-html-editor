@@ -14,12 +14,12 @@
 [![Windows 10/11](https://img.shields.io/badge/Windows-10%2F11%20x64-0078D4?logo=windows&logoColor=white)](#)
 [![Swift 6](https://img.shields.io/badge/Swift-6.0-F05138?logo=swift&logoColor=white)](#)
 [![Tauri 2](https://img.shields.io/badge/Tauri-2.0-FFC131?logo=tauri&logoColor=black)](windows)
-[![Tests](https://img.shields.io/badge/Tests-134%20macOS%20%7C%20169%20Win-brightgreen)](Tests)
+[![Tests](https://img.shields.io/badge/Tests-135%20macOS%20%7C%20171%20Win-brightgreen)](Tests)
 [![MIT License](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
 
 <br />
 
-[**下载 v1.2.0**](https://github.com/kaii9/folio-html-editor/releases/tag/v1.2.0) &nbsp;•&nbsp;
+[**下载 v1.3.0**](https://github.com/kaii9/folio-html-editor/releases/tag/v1.3.0) &nbsp;•&nbsp;
 [核心特性](#核心特性) &nbsp;•&nbsp;
 [界面预览](#界面预览) &nbsp;•&nbsp;
 [快捷键速查](#快捷键速查表) &nbsp;•&nbsp;
@@ -204,11 +204,11 @@ HTML 是数字世界中最通用、生命力最持久的文档格式。然而，
 
 ### 方式一：直接下载发布包 (GitHub Release)
 
-前往 [GitHub Releases v1.2.0](https://github.com/kaii9/folio-html-editor/releases/tag/v1.2.0) 获取预编译安装包：
+前往 [GitHub Releases v1.3.0](https://github.com/kaii9/folio-html-editor/releases/tag/v1.3.0) 获取预编译安装包：
 
 #### macOS (Apple Silicon `arm64`)
-- **DMG 安装镜像**：[Folio-v1.2.0-macOS-arm64.dmg](https://github.com/kaii9/folio-html-editor/releases/download/v1.2.0/Folio-v1.2.0-macOS-arm64.dmg) — 双击打开后拖入 `/Applications` 应用程序文件夹。
-- **ZIP 压缩包**：[Folio-v1.2.0-macOS-arm64.zip](https://github.com/kaii9/folio-html-editor/releases/download/v1.2.0/Folio-v1.2.0-macOS-arm64.zip) — 解压后将 `Folio.app` 移动至 `/Applications`。
+- **DMG 安装镜像**：[Folio-v1.3.0-macOS-arm64.dmg](https://github.com/kaii9/folio-html-editor/releases/download/v1.3.0/Folio-v1.3.0-macOS-arm64.dmg) — 双击打开后拖入 `/Applications` 应用程序文件夹。
+- **ZIP 压缩包**：[Folio-v1.3.0-macOS-arm64.zip](https://github.com/kaii9/folio-html-editor/releases/download/v1.3.0/Folio-v1.3.0-macOS-arm64.zip) — 解压后将 `Folio.app` 移动至 `/Applications`。
 
 > **macOS 首次启动提示（Ad-hoc 本地签名）**：由于应用采用本地 ad-hoc 签名分发，macOS Gatekeeper 首次启动时可能会提示「无法验证开发者」。若遇此提示，在终端执行一次以下命令即可正常开启：
 > ```bash
@@ -216,9 +216,9 @@ HTML 是数字世界中最通用、生命力最持久的文档格式。然而，
 > ```
 
 #### Windows 10 / 11 (`x64`)
-- **NSIS 安装包（`.exe`，推荐）**：[Folio_1.2.0_x64-setup.exe](https://github.com/kaii9/folio-html-editor/releases/download/v1.2.0/Folio_1.2.0_x64-setup.exe)（`3.4 MiB`，当前用户安装并自动注册 `.html`/`.htm` 文件关联）。
-- **MSI 安装包（`.msi`）**：[Folio_1.2.0_x64_en-US.msi](https://github.com/kaii9/folio-html-editor/releases/download/v1.2.0/Folio_1.2.0_x64_en-US.msi)（`5.0 MiB`，Windows Installer 安装包）。
-- **校验文件**：[Folio-v1.2.0-Windows-x64-SHA256SUMS.txt](https://github.com/kaii9/folio-html-editor/releases/download/v1.2.0/Folio-v1.2.0-Windows-x64-SHA256SUMS.txt)。
+- **NSIS 安装包（`.exe`，推荐）**：[Folio_1.3.0_x64-setup.exe](https://github.com/kaii9/folio-html-editor/releases/download/v1.3.0/Folio_1.3.0_x64-setup.exe)（`3.4 MiB`，当前用户安装并自动注册 `.html`/`.htm` 文件关联）。
+- **MSI 安装包（`.msi`）**：[Folio_1.3.0_x64_en-US.msi](https://github.com/kaii9/folio-html-editor/releases/download/v1.3.0/Folio_1.3.0_x64_en-US.msi)（`5.0 MiB`，Windows Installer 安装包）。
+- **校验文件**：[Folio-v1.3.0-SHA256SUMS.txt](https://github.com/kaii9/folio-html-editor/releases/download/v1.3.0/Folio-v1.3.0-SHA256SUMS.txt)。
 
 > **Windows 首次启动提示（未签名安装包）**：Windows 安装包目前尚未进行商业代码签名，Windows Defender SmartScreen 首次运行可能提示「Windows 已保护你的电脑」，核对 SHA-256 后点击「更多信息 → 仍要运行」即可。
 
@@ -231,7 +231,7 @@ HTML 是数字世界中最通用、生命力最持久的文档格式。然而，
 - **系统要求**：macOS 14.0+（`arm64` / `x86_64`）、Swift 6.0+（仅需 Command Line Tools，**无需完整 Xcode.app**）
 
 ```bash
-# 1. 运行完整单元测试套件（134 个测试）
+# 1. 运行完整单元测试套件（135 个测试）
 swift test
 
 # 2. 编译打包 Release 原生应用程序包（产物位于 dist/Folio.app）
@@ -248,7 +248,7 @@ swift test
 cd windows
 npm ci
 
-# 1. 运行前端与 Rust 单元测试（37 个 UI + 132 个 Rust 测试）
+# 1. 运行前端与 Rust 单元测试（38 个 UI + 133 个 Rust 测试）
 npm run test:ui
 cargo test --manifest-path src-tauri/Cargo.toml --workspace
 
@@ -297,11 +297,11 @@ Folio/
 │           └── folio-reader.js          # 阅读护眼主题与目录大纲追踪
 │
 ├── Tests/
-│   └── FolioCoreTests/        # 134 个 Swift Testing 现代化单元测试
+│   └── FolioCoreTests/        # 135 个 Swift Testing 现代化单元测试
 ├── windows/                   # 轻量级 Windows 桌面端（Tauri v2 + Rust + WebView2）
 │   ├── src/                   # React/TypeScript 工作区界面与 CodeMirror 6 源码编辑器
 │   └── src-tauri/
-│       ├── crates/folio-core/ # 与 Swift FolioCore 对等的 Rust 纯逻辑引擎（105 个测试）
+│       ├── crates/folio-core/ # 与 Swift FolioCore 对等的 Rust 纯逻辑引擎（106 个测试）
 │       └── src/               # Tauri 宿主、Win32 菜单、隔离文档 WebView2 与导出（27 个测试）
 └── scripts/
     ├── build_app.sh           # 自动化打包与安装脚本

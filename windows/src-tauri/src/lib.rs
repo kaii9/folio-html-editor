@@ -196,7 +196,8 @@ mod tests {
             serde_json::from_str(raw).expect("tauri.conf.json should be valid JSON");
 
         assert_eq!(conf["productName"].as_str(), Some("Folio"));
-        assert_eq!(conf["version"].as_str(), Some("1.2.0"));
+        assert_eq!(conf["version"].as_str(), Some("1.3.0"));
+        assert_eq!(conf["version"].as_str(), Some(env!("CARGO_PKG_VERSION")));
         assert_eq!(conf["identifier"].as_str(), Some("com.folio.html-editor"));
 
         let bundle = &conf["bundle"];

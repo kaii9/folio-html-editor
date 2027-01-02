@@ -59,7 +59,7 @@ function fallbackCoreStatus(): CoreStatus {
   return {
     ready: true,
     engine: "folio-core",
-    version: "1.2.0",
+    version: "1.3.0",
   };
 }
 
@@ -602,7 +602,7 @@ export function getQuickGuideInfo(): Promise<QuickGuideDto> {
   return invokeOrFallback("get_quick_guide_info", undefined, () => ({
     title: "Folio HTML Summary Editor",
     body: "Ctrl+1 / Ctrl+2 / Ctrl+3: Source / Split / Read Mode",
-    version: "1.2.0",
+    version: "1.3.0",
     appName: "Folio",
   }));
 }
